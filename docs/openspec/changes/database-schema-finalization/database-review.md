@@ -323,3 +323,17 @@ DB09–DB13 字段字典已补充到逻辑工作稿，但 DB01–DB08 仍需逐�
 详见同目录 `field-audit-round2.md`。第二轮完成了 54 张表文档基线的跨模块一致性复核，发现 DB13 九表对话方案与 OpenSpec 十表/54 表基线不一致、系统配置作用域定义存在两套方案、文件存储键/哈希/状态定义存在差异，以及 Outbox 旧 Worker 防覆盖需 fencing token 等问题。当前暂保留 OpenSpec 54 表基线，不擅自新增 FileReferences 或删除 AdministrativeRegions、BackgroundJobExecutionRecords。
 
 **结论仍为 DDL 不通过。** DB01–DB03 缺完整字段表，DB04–DB08 字段资料不完整，DB09–DB13 仍有字段级差异；本轮未执行 SQL Server、EF Core 或 OpenSpec CLI 验证。
+
+## V1.0 当前范围决策（第三轮更新）
+
+**本节为当前版本范围的权威约束，优先于本文档中尚未清理的企业组织历史描述。**
+
+- 城际物流平台 V1.0 当前仅按个人用户模式建设；同一用户可同时作为货主和司机。
+- 企业组织、企业成员、企业认证、企业级角色授权及企业级业务数据范围暂缓，不纳入 V1.0 当前开发范围。
+- 原 DB01–DB13 的 **54 张逻辑表基线继续保留为历史设计目录**；其中 DB02 的 `Organizations`、`OrganizationMembers` 两张表标记为“暂缓”，不计入当前 V1.0 实施范围。因此当前实施范围为 52 张逻辑表，不代表已批准删除 DB02 或重写历史基线。
+- DB03 的 Roles、Permissions、UserRoles、RolePermissions 继续保留，但只支持平台级系统角色与个人用户授权；UserRoles 不使用组织/企业授权作用域。司机/货主是业务身份，不是必须授予的系统角色。
+- DB05 Vehicles 当前只采用 `OwnerUserId` 个人所有者；`OwnerOrganizationId` 及企业所有者二选一约束不属于 V1.0 当前模型。
+- DB06 FreightTargets 当前只支持指定司机目标；企业目标类型及 `OrganizationId` 不属于 V1.0 当前模型。公开货源仍不创建指定目标记录。
+- DB13 SystemConfigurations 当前只保留全局和用户两个配置作用域；企业作用域暂缓。字段字典中的旧 ScopeType 编码必须在最终字段字典阶段统一，不能继续把企业作用域作为 V1.0 有效枚举。建议当前编码为 1=全局、2=用户，且全局 ScopeId 固定为 0；如已有数据或迁移脚本依赖旧编码，须在实施前编写显式迁移映射。
+- 任何未纳入 V1.0 的企业表/字段不得通过 FK、必填字段、CHECK 或权限校验反向成为个人用户主流程的前置条件。
+- 本次范围更新不自动补齐未知字段，不代表 54/52 张表字段字典完整，也不代表 DDL 门槛通过。

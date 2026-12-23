@@ -64,3 +64,10 @@ DB09–DB13 的 26 张表已补充字段级逻辑工作稿，并更新设计说�
 第二轮发现近期对话中 DB13 九表方案与现有 OpenSpec DB13 十表/全库 54 表基线不一致。为避免未经批准改变数据库范围，当前继续保留 54 表文档基线；`FileReferences` 及 `OperationLogs`/`AuditLogs`/`Dictionaries` 命名方案作为待统一差异，不视为已批准的表增删/重命名。
 
 本轮复核不等于完整逐字段定稿：DB01–DB03 缺完整原始字段表，DB04–DB08 字段资料不完整，DB09–DB13 尚有字段类型、唯一键、状态和租约细节待落实。正式 SQL Server DDL 门槛仍不通过。本轮未运行 OpenSpec CLI、SQL Server、EF Core 迁移或数据库集成测试。
+
+
+## V1.0 当前范围（第三轮更新）
+
+V1.0 当前按个人用户模式推进，企业组织、企业成员及企业级角色授权暂缓。原 DB01–DB13 的 54 张逻辑表基线保留，其中 DB02 的 Organizations、OrganizationMembers 两张表暂缓实施；当前实施范围为 52 张逻辑表。DB03 仅保留平台级 RBAC，DB05 车辆仅采用个人所有者，DB06 指定货源目标仅支持司机，DB13 系统配置仅保留全局和用户作用域。
+
+第三轮范围复核记录见 `openspec/changes/database-schema-finalization/field-audit-round3.md`。字段字典仍有证据缺口，未生成 SQL Server DDL/EF Core Migration，未执行数据库集成测试或 OpenSpec CLI validate。
