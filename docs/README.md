@@ -80,3 +80,8 @@ V1.0 当前按个人用户模式推进，企业组织、企业成员及企业级
 成交后的关键运输节点、签收和异常保留为轻量级信息记录与双方协同，不代表建设完整物流运营系统。平台不承运、不代收/托管运费、不负责司机结算，不提供拼货拆单、车队调度、运力排班、完整 TMS、复杂财务理赔或强制持续 GPS 追踪。
 
 范围复核详见 `openspec/changes/database-schema-finalization/matching-platform-scope-review.md`。后续数据库字段复核必须先按该边界判断字段是否属于 V1.0，不得仅凭既有表名推定所有高级物流能力都要实施。
+
+
+## 最新数据库复核
+
+信息撮合平台 DB01–DB13 第一轮逐表范围复核见 `openspec/changes/database-schema-finalization/matching-platform-audit-round1.md`。该复核已分类 54 张历史逻辑表，并明确 DB02 暂缓、GPS 可选，以及 DB09–DB11 轻量化边界；不代表字段字典和 DDL 已定稿。

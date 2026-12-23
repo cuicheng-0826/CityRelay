@@ -680,3 +680,17 @@ NodeType：1开始运输、2到达装货地、3开始装货、4装货完成、5�
 - DB13 SystemConfigurations 当前只保留全局和用户两个配置作用域；企业作用域暂缓。字段字典中的旧 ScopeType 编码必须在最终字段字典阶段统一，不能继续把企业作用域作为 V1.0 有效枚举。建议当前编码为 1=全局、2=用户，且全局 ScopeId 固定为 0；如已有数据或迁移脚本依赖旧编码，须在实施前编写显式迁移映射。
 - 任何未纳入 V1.0 的企业表/字段不得通过 FK、必填字段、CHECK 或权限校验反向成为个人用户主流程的前置条件。
 - 本次范围更新不自动补齐未知字段，不代表 54/52 张表字段字典完整，也不代表 DDL 门槛通过。
+
+
+## 信息撮合平台 V1.0 字段范围覆盖规则
+
+本节与 `matching-platform-audit-round1.md` 配套，优先于本文早期字段表中尚未清理的企业/综合物流旧描述。
+
+- DB02 Organizations、OrganizationMembers 暂缓，不进入 V1.0 建库。
+- DB03 UserRoles 仅为个人用户的平台角色授权；任何 OrganizationId、组织角色或组织范围索引均不属于 V1.0。
+- DB05 Vehicles 仅保留个人所有者 OwnerUserId；OwnerOrganizationId 和所有者二选一 CHECK 不属于 V1.0。
+- DB06 FreightTargets 仅支持指定司机；企业目标类型、OrganizationId 和企业目标检查均不属于 V1.0。
+- DB09–DB11 按轻量级成交后协同设计；持续 GPS、车队调度、TMS 级节点、理赔责任字段不属于 V1.0。
+- TransportLocationRecords 为可选/可暂缓表；如首发不启用 GPS，不应因该表字段而引入定位采集或权限前置条件。
+- 字段字典中任何历史字段名称仍需区分“历史候选”“V1.0 当前有效”“可选/暂缓”“待恢复”；本节不自动证明历史字段已经恢复。
+- 具体逐表范围和 DB09–DB11 字段处置见 `matching-platform-audit-round1.md`。
