@@ -71,3 +71,12 @@ DB09–DB13 的 26 张表已补充字段级逻辑工作稿，并更新设计说�
 V1.0 当前按个人用户模式推进，企业组织、企业成员及企业级角色授权暂缓。原 DB01–DB13 的 54 张逻辑表基线保留，其中 DB02 的 Organizations、OrganizationMembers 两张表暂缓实施；当前实施范围为 52 张逻辑表。DB03 仅保留平台级 RBAC，DB05 车辆仅采用个人所有者，DB06 指定货源目标仅支持司机，DB13 系统配置仅保留全局和用户作用域。
 
 第三轮范围复核记录见 `openspec/changes/database-schema-finalization/field-audit-round3.md`。字段字典仍有证据缺口，未生成 SQL Server DDL/EF Core Migration，未执行数据库集成测试或 OpenSpec CLI validate。
+
+
+## 第一阶段业务定位：信息撮合平台
+
+城际物流平台 V1.0 第一阶段定位为个人货主与司机之间的城际货运信息撮合平台。核心包括个人用户、司机资格、车辆基础资料、货源发布审核与检索、报价/议价/接单、货主确认成交及订单信息记录。
+
+成交后的关键运输节点、签收和异常保留为轻量级信息记录与双方协同，不代表建设完整物流运营系统。平台不承运、不代收/托管运费、不负责司机结算，不提供拼货拆单、车队调度、运力排班、完整 TMS、复杂财务理赔或强制持续 GPS 追踪。
+
+范围复核详见 `openspec/changes/database-schema-finalization/matching-platform-scope-review.md`。后续数据库字段复核必须先按该边界判断字段是否属于 V1.0，不得仅凭既有表名推定所有高级物流能力都要实施。
