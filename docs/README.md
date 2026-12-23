@@ -1,0 +1,57 @@
+# 城际物流平台 V1.0 — OpenSpec 文档包
+
+本仓库文档以 OpenSpec 的项目配置、能力规格（specs）和变更提案（changes）组织。
+
+## 目录约定
+
+```text
+.
+├── AGENTS.md
+└── openspec/
+    ├── config.yaml
+    ├── specs/
+    └── changes/
+```
+
+- `AGENTS.md`：项目级 AI 编程代理指令，使用中文编写；它不是 OpenSpec 核心工件。
+- `openspec/config.yaml`：OpenSpec 项目配置。
+- `openspec/specs/`：当前已确认的系统能力基线。
+- `openspec/changes/`：待评审、实施或归档的变更提案；能力变化通过变更目录下 `specs/<capability>/spec.md` 描述 delta。
+
+## 数据库设计变更状态
+
+`openspec/changes/database-schema-finalization/` 当前记录 DB01–DB13 的逻辑设计定稿工作，包含：
+
+- `database-review.md`：全库一致性审查报告，列出 P0 必须修正、P1 建议优化和 P2 暂不纳入事项。
+- `design.md`：统一后的 54 张逻辑表清单、关键关系、约束、事务、安全和待确认事项。
+- `tasks.md`：逻辑审查、约束定稿、SQL Server/EF Core 实施、集成测试和 OpenSpec 验证任务。
+- `specs/`：本次数据库约束对相关能力规格的增量要求。
+
+当前状态为逻辑设计审查与文档更新阶段；尚未生成 SQL Server DDL、EF Core 迁移，也未运行 OpenSpec CLI 或数据库集成测试。
+
+## 使用原则
+
+1. 先阅读根目录 `AGENTS.md` 和 `openspec/config.yaml`。
+2. 再阅读与任务相关的 `openspec/specs/<capability>/spec.md`。
+3. 新增或修改需求时，先在 `openspec/changes/<change-id>/` 建立变更工件。
+4. 按项目实际采用的 OpenSpec CLI 版本执行校验；不要仅凭目录存在就宣称验证通过。
+5. 变更实施并验收后，按团队使用的 OpenSpec 工作流归档变更，并同步更新能力规格。
+
+> 本包提供项目文档基线。由于未在用户本地仓库运行 OpenSpec CLI，不能声称已通过 CLI 校验。
+
+
+## 数据库设计推进状态
+
+DB01–DB13 全库审查已形成审查报告；字段字典工作稿位于 `openspec/changes/database-schema-finalization/database-field-dictionary.md`。该工作稿用于逐列核对，不代表 SQL Server DDL 已定稿。
+
+
+## DB09–DB13 推进结果
+
+DB09–DB13 的 26 张表已补充字段级逻辑工作稿，并更新设计说明、审查报告、任务清单及相关 OpenSpec delta。DB01–DB13 合计 54 张表的逻辑设计材料已汇总到 `database-field-dictionary.md`。
+
+**重要状态说明：** 这是字段级逻辑工作稿，不是最终 SQL Server DDL；DB01–DB08 仍需逐字段复核，DB09–DB13 也需在实际建库前完成枚举、外键删除行为、过滤索引和容量验证。本次未执行 SQL Server、EF Core 迁移、集成测试或 OpenSpec CLI validate，因此不得宣称这些验证通过。
+
+
+## 全库字段审查第一轮
+
+已新增 `openspec/changes/database-schema-finalization/field-audit-round1.md`，记录 DB09–DB13 文档级逐字段审查意见及 DB01–DB08 字段资料缺口。当前不满足正式 SQL Server DDL 生成门槛；不得将 54 张表目录覆盖误读为 54 张表完整字段已定稿。
