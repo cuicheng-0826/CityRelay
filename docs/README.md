@@ -85,3 +85,15 @@ V1.0 当前按个人用户模式推进，企业组织、企业成员及企业级
 ## 最新数据库复核
 
 信息撮合平台 DB01–DB13 第一轮逐表范围复核见 `openspec/changes/database-schema-finalization/matching-platform-audit-round1.md`。该复核已分类 54 张历史逻辑表，并明确 DB02 暂缓、GPS 可选，以及 DB09–DB11 轻量化边界；不代表字段字典和 DDL 已定稿。
+
+
+## 本阶段数据库字段复核成果
+
+- `openspec/changes/database-schema-finalization/db01-db08-field-recovery-register.md`：DB01–DB08 字段恢复与证据登记。
+- `openspec/changes/database-schema-finalization/db09-db13-field-audit.md`：DB09–DB13 字段级审查和阻断差异。
+- `openspec/changes/database-schema-finalization/database-field-dictionary.md`：撮合平台 V1.0 统一字段字典工作稿。
+- 当前字段字典不是最终 DDL；DB01–DB08 缺完整原稿，DB09–DB13 仍有 P0 差异。
+
+- `openspec/changes/database-schema-finalization/db09-db13-detailed-field-dictionary-baseline.md`：保留 DB09–DB13 原详细字段底稿用于差异追踪，非权威定义。
+
+- `openspec/changes/database-schema-finalization/db01-db08-source-recovery-round1.md`：DB01–DB08 历史资料追溯与证据分级记录；明确原稿缺失及不可推断项。

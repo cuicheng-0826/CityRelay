@@ -180,8 +180,8 @@ SQL Server 不具备通用时间区间排斥约束。创建/延长授权时，�
 
 ### P1-04 货源目标与车辆所有者 CHECK
 
-- FreightTargets：TargetType 与 DriverId/OrganizationId 二选一，必须用 CHECK 约束；目标记录按货源和目标对象建立过滤唯一索引。
-- Vehicles：OwnerUserId 与 OwnerOrganizationId 必须恰好一个非空，使用 CHECK 约束。
+- FreightTargets：仅允许指定司机目标，按 FreightId + DriverId 唯一；不建立企业目标分支。
+- Vehicles：OwnerUserId NOT NULL；不设置 OwnerOrganizationId，不建立个人/企业所有者二选一 CHECK。
 
 ### P1-05 报价与成交唯一性
 
@@ -239,7 +239,7 @@ BackgroundJobs 仅存任务定义和调度配置；BackgroundJobExecutionRecords
 | 领域 | 必须落实的约束 |
 |---|---|
 | 身份 | Users 登录标识唯一；UserIdentities 提供方+AppScope+外部标识唯一；UserSessions 凭据哈希唯一或满足轮换规则 |
-| 组织权限 | OrganizationMembers(OrganizationId, UserId) 唯一；UserRoles/RolePermissions 关联唯一；企业范围角色校验组织边界 |
+| 权限 | DB02 暂缓；UserRoles/RolePermissions 关联唯一；平台角色仅授权个人用户 |
 | 司机车辆 | Drivers.UserId 唯一；证件当前版本过滤唯一；Vehicles 个人/企业所有者二选一；DriverVehicles 当前授权唯一且有效期无重叠 |
 | 货源 | FreightNo 唯一；FreightTargets 目标对象二选一且不重复；附件关联不重复；审核历史只追加 |
 | 报价 | QuotationNo 唯一；(FreightId, DriverId) 唯一；报价历史只追加 |
@@ -411,3 +411,15 @@ DB09–DB13 字段字典已补充到逻辑工作稿，但 DB01–DB08 仍需逐�
 - 若字段只服务于明确排除的运营能力，应标记为 V1.0 不实施/待移出，而不是直接删除历史表或重写 54 表基线。
 - 复核所有跨表外键、索引、状态、事务、权限、隐私和保留期限。
 - 完成范围核对后，再判断字段字典是否足以生成 DDL；当前仍不满足 DDL 门槛。
+
+
+## V1.0 撮合平台范围清理（权威覆盖）
+
+本节优先于本文较早的综合平台历史描述：
+- DB02 Organizations、OrganizationMembers 暂缓，不实施、不建立运行时依赖。
+- DB03 只保留平台后台 RBAC；UserRoles 不含 OrganizationId/组织作用域。
+- DB05 Vehicles 只保留个人所有者 OwnerUserId；不含 OwnerOrganizationId。
+- DB06 FreightTargets 只支持公开或指定司机；不含企业目标、OrganizationId。
+- DB12 Notifications 不包含企业收件对象、企业发送者类型或企业关联字段。
+- DB13 SystemConfigurations 仅全局/用户作用域；FileRecords 不含 UploadOrganizationId；OperationAuditRecords 不含 OrganizationId。
+- 订单、运输、签收、异常仅为成交后轻量信息记录，不表示平台承运或完整 TMS。
