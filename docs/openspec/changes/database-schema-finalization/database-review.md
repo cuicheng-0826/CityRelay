@@ -316,3 +316,10 @@ DB09–DB13 字段字典已补充到逻辑工作稿，但 DB01–DB08 仍需逐�
 详见同目录 `field-audit-round1.md`。本轮对 DB09–DB13 的字段工作稿进行了文档级审查，记录了运输司机/车辆当前记录组合约束、节点附件计数冗余、GPS 授权证据、签收跨表一致性、异常附件 NULL 唯一索引、通知幂等键范围、文件存储键组合唯一性、配置加密密钥版本、字典父子复合外键及 Outbox 租约等问题。
 
 **DDL 门槛仍不通过。** DB01–DB08 完整字段字典缺失或不完整；本轮不推测补造。恢复原始字段资料并完成差异修订后，方可重新评估。
+
+
+## 11. DB01–DB13 全库第二轮统一复核（本轮）
+
+详见同目录 `field-audit-round2.md`。第二轮完成了 54 张表文档基线的跨模块一致性复核，发现 DB13 九表对话方案与 OpenSpec 十表/54 表基线不一致、系统配置作用域定义存在两套方案、文件存储键/哈希/状态定义存在差异，以及 Outbox 旧 Worker 防覆盖需 fencing token 等问题。当前暂保留 OpenSpec 54 表基线，不擅自新增 FileReferences 或删除 AdministrativeRegions、BackgroundJobExecutionRecords。
+
+**结论仍为 DDL 不通过。** DB01–DB03 缺完整字段表，DB04–DB08 字段资料不完整，DB09–DB13 仍有字段级差异；本轮未执行 SQL Server、EF Core 或 OpenSpec CLI 验证。

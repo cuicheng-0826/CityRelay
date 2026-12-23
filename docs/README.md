@@ -55,3 +55,12 @@ DB09–DB13 的 26 张表已补充字段级逻辑工作稿，并更新设计说�
 ## 全库字段审查第一轮
 
 已新增 `openspec/changes/database-schema-finalization/field-audit-round1.md`，记录 DB09–DB13 文档级逐字段审查意见及 DB01–DB08 字段资料缺口。当前不满足正式 SQL Server DDL 生成门槛；不得将 54 张表目录覆盖误读为 54 张表完整字段已定稿。
+
+
+## 全库字段审查第二轮
+
+已新增 `openspec/changes/database-schema-finalization/field-audit-round2.md`，完成 DB01–DB13 当前 54 张表文档基线的第二轮跨模块一致性复核，并同步更新字段字典、数据库审查报告和任务清单。
+
+第二轮发现近期对话中 DB13 九表方案与现有 OpenSpec DB13 十表/全库 54 表基线不一致。为避免未经批准改变数据库范围，当前继续保留 54 表文档基线；`FileReferences` 及 `OperationLogs`/`AuditLogs`/`Dictionaries` 命名方案作为待统一差异，不视为已批准的表增删/重命名。
+
+本轮复核不等于完整逐字段定稿：DB01–DB03 缺完整原始字段表，DB04–DB08 字段资料不完整，DB09–DB13 尚有字段类型、唯一键、状态和租约细节待落实。正式 SQL Server DDL 门槛仍不通过。本轮未运行 OpenSpec CLI、SQL Server、EF Core 迁移或数据库集成测试。

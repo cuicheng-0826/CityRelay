@@ -55,3 +55,24 @@
 - **WHEN** 系统持久化该时间
 - **THEN** 系统按 UTC 规范保存
 - **AND** 展示层按用户时区转换
+
+### Requirement: Outbox 租约必须阻止过期 Worker 覆盖新处理结果
+
+系统 MUST 在事务内原子领取 Outbox 事件，并为每次领取分配可验证的租约所有权标识或等效 fencing token。处理结果更新 MUST 同时校验事件状态、租约所有权和租约有效性；租约失效的旧 Worker MUST NOT 覆盖新 Worker 的处理结果。
+
+#### Scenario: 旧 Worker 在租约过期后返回
+
+- **GIVEN** Worker A 领取事件后租约过期，Worker B 已重新领取该事件
+- **WHEN** Worker A 延迟返回并尝试写入成功状态
+- **THEN** 系统拒绝 Worker A 的状态更新
+- **AND** 事件状态仍由当前租约所有者 Worker B 控制
+
+### Requirement: 核心业务历史和关联不得通过级联删除丢失
+
+系统 MUST 对交易、状态历史、审核、审计、签收、异常、文件引用和消息发件箱等数据使用受控删除策略；普通业务删除 MUST NOT 级联清除历史记录。
+
+#### Scenario: 删除仍有关联历史的业务主体
+
+- **GIVEN** 业务主体存在订单、审计或其他历史关联
+- **WHEN** 普通业务流程尝试删除该主体
+- **THEN** 数据库关系约束阻止历史数据被级联删除

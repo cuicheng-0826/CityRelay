@@ -1,6 +1,6 @@
 # DB01–DB13 数据库字段字典与统一类型基线（全库工作稿）
 
-> 状态：54 张表目录已覆盖；DB09–DB13 已完成文档级逐表逐字段第一轮审查。DB01–DB08 的完整逐字段资料尚不齐全，不能声称 54 张表均已逐字段核实。差异详见同目录 field-audit-round1.md。本文不代表 SQL Server DDL、EF Core 迁移或数据库集成测试已完成。
+> 状态：当前 OpenSpec 保持 54 张逻辑表基线。已完成 DB01–DB13 第二轮跨模块一致性复核，但 DB01–DB08 完整逐字段资料尚不齐全，DB09–DB13 仍有字段类型/约束差异待落实，不能声称 54 张表均已逐字段定稿。差异详见同目录 field-audit-round1.md 与 field-audit-round2.md。本文不代表 SQL Server DDL、EF Core 迁移或数据库集成测试已完成。
 
 ## 1. 全局类型与命名规范
 
@@ -36,6 +36,10 @@
 | DB12 消息中心 | Notifications, UserNotifications, NotificationTemplates, NotificationDeliveryRecords, UserNotificationSettings | 5 |
 | DB13 系统管理与基础设施 | SystemConfigurations, FileRecords, OperationAuditRecords, LoginAuditRecords, DictionaryTypes, DictionaryItems, AdministrativeRegions, BackgroundJobs, BackgroundJobExecutionRecords, OutboxMessages | 10 |
 | **合计** | **54 张逻辑表** | **54** |
+
+### 2.1 第二轮复核：DB13 表清单基线
+
+当前文档仍以本节 54 张表清单为准，DB13 保持 10 张：SystemConfigurations、FileRecords、OperationAuditRecords、LoginAuditRecords、DictionaryTypes、DictionaryItems、AdministrativeRegions、BackgroundJobs、BackgroundJobExecutionRecords、OutboxMessages。近期对话中的 FileReferences/OperationLogs/AuditLogs/Dictionaries 九表方案属于待统一差异，尚未批准替换当前表清单。详细差异见 field-audit-round2.md。未经正式决策不得增删表或改变总数。
 
 ## 3. DB01–DB08 既有设计基线
 
@@ -411,7 +415,7 @@ NodeType：1开始运输、2到达装货地、3开始装货、4装货完成、5�
 | ValueType | TINYINT | 否 | 1 | 1字符串、2整数、3小数、4布尔、5JSON |
 | ConfigGroup | VARCHAR(64) | 否 | — | 配置分组 |
 | ScopeType | TINYINT | 否 | 1 | 1全局、2企业、3用户 |
-| ScopeId | BIGINT | 否 | 0 | 全局使用 0；其他范围为主体 ID |
+| ScopeId | BIGINT | 否 | 0 | 全局固定使用 0；企业/用户范围为对应主体 ID，不使用 NULL 表示全局 |
 | IsEncrypted | BIT | 否 | 0 | 是否加密 |
 | EncryptionKeyVersion | VARCHAR(32) | 是 | NULL | 密钥版本 |
 | IsEnabled | BIT | 否 | 1 | 是否启用 |
@@ -452,7 +456,7 @@ NodeType：1开始运输、2到达装货地、3开始装货、4装货完成、5�
 | CreatedAt | DATETIME2(3) | 否 | SYSUTCDATETIME() | 创建时间 |
 | RowVersion | ROWVERSION | 否 | 系统生成 | 并发令牌 |
 
-唯一 FileNo、StorageKey；索引 `(UploadUserId, UploadedAt)`、`(FileStatus, ScanStatus, UploadedAt)`、FileHash。CHECK FileSize>=0、状态/访问级别枚举。普通下载要求 FileStatus=可用 且 ScanStatus=通过，并重新校验业务对象权限；解除关联不代表物理删除，清理任务须检查全部业务引用。上传扫描失败进入隔离，不允许普通下载。
+唯一 FileNo；存储定位唯一范围按 StorageProvider + StorageContainer + StorageKey 复合键落实（StorageContainer 可空语义需在 DDL 前规范化）；索引 `(UploadUserId, UploadedAt)`、`(FileStatus, ScanStatus, UploadedAt)`、FileHash。CHECK FileSize>=0、状态/访问级别枚举。普通下载要求 FileStatus=可用 且 ScanStatus=通过，并重新校验业务对象权限；解除关联不代表物理删除，清理任务须检查全部业务引用。上传扫描失败进入隔离，不允许普通下载。
 
 ### 7.3 OperationAuditRecords（操作审计）
 

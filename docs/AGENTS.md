@@ -118,3 +118,11 @@
 - 擅自改变已确认的 V1.0 范围和业务约束。
 - 在关键信息缺失时猜测实现；先检查仓库并指出缺口。
 - 一次性大规模重写无关代码。
+
+
+## 10. 数据库第二轮复核交接约束
+
+- 当前 OpenSpec 的数据库基线为 DB01–DB13 共 54 张逻辑表；DB13 暂按 10 张表管理。
+- 近期对话中的 `FileReferences`、`OperationLogs`、`AuditLogs`、`Dictionaries` 方案与当前基线存在差异，未获用户明确批准前不得据此新增/删除/重命名数据库表。
+- DB01–DB03 完整字段字典缺失，DB04–DB08 字段资料不完整；不得从摘要或候选字段推测补齐。
+- 第二轮复核报告为 `openspec/changes/database-schema-finalization/field-audit-round2.md`；正式 DDL 门槛仍不通过。
