@@ -174,3 +174,19 @@
 - [ ] 获取 DB01–DB08 原始字段表或历史完整字段表文本。
 - [ ] 逐字段确认 DB01–DB08 全部字段属性和索引/外键。
 - [ ] 将确认结果合并为正式字段字典；在此之前不生成 DDL。
+
+
+## 第二阶段：DB09–DB13 P0 设计决策收敛
+
+- [x] 明确 Transports.ActualDriverId / ActualVehicleId 可空性及运输开始前校验。
+- [x] 明确 TransportNodeRecords 为运输事件事实来源，主表时间为投影。
+- [x] 明确签收数量字段的包含关系与校验口径。
+- [x] 明确 OrderId、TransportId、ReceiptId、ExceptionId 跨表归属约束方案。
+- [x] 明确 SystemConfigurations 旧 ScopeType 编码映射与企业配置隔离策略。
+- [x] 明确 FileRecords.StorageContainer NOT NULL 与默认容器空字符串语义。
+- [x] 明确 Outbox LockToken fencing token 与租约状态规则。
+- [ ] 将 P0 决策映射到 DB09–DB13 逐列正式字段字典。
+- [ ] 完成 SystemConfigurations 真实数据盘点和可回滚迁移脚本。
+- [ ] 完成复合外键、Outbox 领取 SQL 与并发集成测试。
+- [ ] 完成 DB01–DB08 原始字段资料补齐或逐模块正式确认。
+- [ ] 重新评估 SQL DDL 生成门槛。

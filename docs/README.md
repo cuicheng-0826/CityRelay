@@ -97,3 +97,11 @@ V1.0 当前按个人用户模式推进，企业组织、企业成员及企业级
 - `openspec/changes/database-schema-finalization/db09-db13-detailed-field-dictionary-baseline.md`：保留 DB09–DB13 原详细字段底稿用于差异追踪，非权威定义。
 
 - `openspec/changes/database-schema-finalization/db01-db08-source-recovery-round1.md`：DB01–DB08 历史资料追溯与证据分级记录；明确原稿缺失及不可推断项。
+
+## 最近阶段更新
+
+- DB01–DB08 历史资料追溯：`openspec/changes/database-schema-finalization/db01-db08-source-recovery-round1.md`
+- DB09–DB13 P0 决策收敛：`openspec/changes/database-schema-finalization/db09-db13-p0-design-decisions.md`
+- 第二阶段交付索引：`openspec/changes/database-schema-finalization/stage-2-p0-delivery-index.md`
+
+注意：P0 设计收敛不等于 SQL Server DDL 已验证，当前仍未达到正式建库门槛。
