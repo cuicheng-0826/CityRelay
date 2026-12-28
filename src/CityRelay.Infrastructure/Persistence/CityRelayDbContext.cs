@@ -1,13 +1,14 @@
-﻿using CityRelay.Domain.Entities.Permissions;
-using CityRelay.Domain.Entities.Users;
+﻿using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Entities.Permissions;
+using CityRelay.Domain.Entities.Drivers;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Persistence;
 
-public sealed class LogisticsDbContext : DbContext
+public sealed class CityRelayDbContext : DbContext
 {
-    public LogisticsDbContext(
-        DbContextOptions<LogisticsDbContext> options)
+    public CityRelayDbContext(
+        DbContextOptions<CityRelayDbContext> options)
         : base(options)
     {
     }
@@ -33,11 +34,20 @@ public sealed class LogisticsDbContext : DbContext
     public DbSet<RolePermission> RolePermissions
         => Set<RolePermission>();
 
+    // DB04：司机管理
+    public DbSet<Driver> Drivers => Set<Driver>();
+
+    public DbSet<DriverCertificate> DriverCertificates
+        => Set<DriverCertificate>();
+
+    public DbSet<DriverAuditRecord> DriverAuditRecords
+        => Set<DriverAuditRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfigurationsFromAssembly(
-            typeof(LogisticsDbContext).Assembly);
+            typeof(CityRelayDbContext).Assembly);
     }
 }

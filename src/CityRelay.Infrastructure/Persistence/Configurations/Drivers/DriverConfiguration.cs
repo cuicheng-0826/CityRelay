@@ -1,0 +1,87 @@
+﻿using CityRelay.Domain.Entities.Drivers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace CityRelay.Infrastructure.Persistence.Configurations.Drivers;
+
+public sealed class DriverConfiguration
+    : IEntityTypeConfiguration<Driver>
+{
+    public void Configure(EntityTypeBuilder<Driver> builder)
+    {
+        builder.ToTable("Drivers", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Drivers_DriverStatus",
+                "[DriverStatus] IN (1, 2, 3)");
+
+            table.HasCheckConstraint(
+                "CK_Drivers_AuditStatus",
+                "[AuditStatus] IN (1, 2, 3, 4)");
+        });
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Id)
+            .UseIdentityColumn();
+
+        builder.Property(x => x.DriverNo)
+            .HasMaxLength(32)
+            .IsRequired();
+
+        builder.Property(x => x.UserId)
+            .IsRequired();
+
+        builder.Property(x => x.DriverStatus)
+            .HasDefaultValue((byte)1)
+            .IsRequired();
+
+        builder.Property(x => x.AuditStatus)
+            .HasDefaultValue((byte)1)
+            .IsRequired();
+
+        builder.Property(x => x.CreatedAt)
+            .HasColumnType("datetime2(3)")
+            .IsRequired();
+
+        builder.Property(x => x.UpdatedAt)
+            .HasColumnType("datetime2(3)")
+            .IsRequired();
+
+        builder.Property(x => x.RowVersion)
+            .IsRowVersion()
+            .IsConcurrencyToken();
+
+        builder.HasIndex(x => x.DriverNo)
+            .IsUnique()
+            .HasDatabaseName("UX_Drivers_DriverNo");
+
+        // 一个用户最多对应一个司机档案。
+        builder.HasIndex(x => x.UserId)
+            .IsUnique()
+            .HasDatabaseName("UX_Drivers_UserId");
+
+        builder.HasIndex(x => new
+        {
+            x.DriverStatus,
+            x.AuditStatus
+        })
+            .HasDatabaseName(
+                "IX_Drivers_DriverStatus_AuditStatus");
+
+        builder.HasOne(x => x.User)
+            .WithOne(x => x.Driver)
+            .HasForeignKey<Driver>(x => x.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasMany(x => x.Certificates)
+            .WithOne(x => x.Driver)
+            .HasForeignKey(x => x.DriverId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasMany(x => x.AuditRecords)
+            .WithOne(x => x.Driver)
+            .HasForeignKey(x => x.DriverId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
