@@ -1,4 +1,5 @@
 ﻿using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Entities.Vehicles;
 
 namespace CityRelay.Domain.Entities.Drivers;
 
@@ -55,9 +56,12 @@ public class Driver
 
     public User User { get; set; } = null!;
 
-    public ICollection<DriverCertificate> Certificates { get; set; }
-        = new List<DriverCertificate>();
+    public ICollection<DriverCertificate> Certificates { get; set; } = [];
 
-    public ICollection<DriverAuditRecord> AuditRecords { get; set; }
-        = new List<DriverAuditRecord>();
+    public ICollection<DriverAuditRecord> AuditRecords { get; set; } = [];
+
+    /// <summary>
+    /// 司机与车辆授权关系。
+    /// </summary>
+    public ICollection<DriverVehicle> DriverVehicles { get; set; } = [];
 }

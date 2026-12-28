@@ -1,4 +1,10 @@
+using CityRelay.Application.Vehicles;
+using CityRelay.Infrastructure.Services.Vehicles;
+
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddScoped<
+    IDriverVehicleAuthorizationService,
+    DriverVehicleAuthorizationService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
