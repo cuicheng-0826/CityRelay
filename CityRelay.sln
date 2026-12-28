@@ -1,0 +1,54 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.9.12120.119 stable
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CityRelay.WebApi", "src\CityRelay.WebApi\CityRelay.WebApi.csproj", "{8F8BAA08-04BE-47DA-A089-CF7726517B44}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CityRelay.Application", "src\CityRelay.Application\CityRelay.Application.csproj", "{E6D4F681-44B4-485A-A7F9-906BD8EE9448}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CityRelay.Domain", "src\CityRelay.Domain\CityRelay.Domain.csproj", "{7AB9A21B-B255-4852-B808-A105783E16FC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CityRelay.Infrastructure", "src\CityRelay.Infrastructure\CityRelay.Infrastructure.csproj", "{A3462105-A313-47AB-A470-5B4F05DFF622}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CityRelay.IntegrationTests", "src\CityRelay.IntegrationTests\CityRelay.IntegrationTests.csproj", "{4F447560-DA04-4D12-95B5-249F85C959CF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CityRelay.UnitTests", "src\CityRelay.UnitTests\CityRelay.UnitTests.csproj", "{E89AB693-7182-41E1-BE46-190E8E5DA0E0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F8BAA08-04BE-47DA-A089-CF7726517B44}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F8BAA08-04BE-47DA-A089-CF7726517B44}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F8BAA08-04BE-47DA-A089-CF7726517B44}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F8BAA08-04BE-47DA-A089-CF7726517B44}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E6D4F681-44B4-485A-A7F9-906BD8EE9448}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E6D4F681-44B4-485A-A7F9-906BD8EE9448}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E6D4F681-44B4-485A-A7F9-906BD8EE9448}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E6D4F681-44B4-485A-A7F9-906BD8EE9448}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7AB9A21B-B255-4852-B808-A105783E16FC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7AB9A21B-B255-4852-B808-A105783E16FC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7AB9A21B-B255-4852-B808-A105783E16FC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7AB9A21B-B255-4852-B808-A105783E16FC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A3462105-A313-47AB-A470-5B4F05DFF622}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A3462105-A313-47AB-A470-5B4F05DFF622}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A3462105-A313-47AB-A470-5B4F05DFF622}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A3462105-A313-47AB-A470-5B4F05DFF622}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4F447560-DA04-4D12-95B5-249F85C959CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4F447560-DA04-4D12-95B5-249F85C959CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4F447560-DA04-4D12-95B5-249F85C959CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4F447560-DA04-4D12-95B5-249F85C959CF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E89AB693-7182-41E1-BE46-190E8E5DA0E0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E89AB693-7182-41E1-BE46-190E8E5DA0E0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E89AB693-7182-41E1-BE46-190E8E5DA0E0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E89AB693-7182-41E1-BE46-190E8E5DA0E0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {3A9EDA87-BF8D-48B3-8FF9-4DD17DDEBD27}
+	EndGlobalSection
+EndGlobal
