@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<RunSettings>
-  <RunConfiguration>
-    <EnvironmentVariables>
-	  <CITYRELAY_TEST_SQLSERVER>Server=192.168.71.114,1433;Database=master;User Id=sa;Password=svnfWers_=75L5D4;TrustServerCertificate=True;</CITYRELAY_TEST_SQLSERVER>
-	  <CITYRELAY_ALLOW_TEST_DATABASE_CREATION>1</CITYRELAY_ALLOW_TEST_DATABASE_CREATION>
-    </EnvironmentVariables>
-  </RunConfiguration>
-</RunSettings>
