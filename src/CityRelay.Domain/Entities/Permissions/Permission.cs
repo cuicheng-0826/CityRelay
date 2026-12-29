@@ -36,10 +36,6 @@ public class Permission
 
     public DateTime CreatedAt { get; set; }
 
-    public DateTime UpdatedAt { get; set; }
-
-    public byte[] RowVersion { get; set; } = null!;
-
     public ICollection<RolePermission> RolePermissions { get; set; }
         = new List<RolePermission>();
 }

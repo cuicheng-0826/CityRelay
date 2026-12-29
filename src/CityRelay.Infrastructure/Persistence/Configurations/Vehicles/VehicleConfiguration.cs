@@ -1,29 +1,31 @@
 ﻿using CityRelay.Domain.Entities.Vehicles;
-using CityRelay.Domain.Constants;
 using CityRelay.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CityRelay.Infrastructure.Persistence.Configurations.Vehicles;
 
-public sealed class VehicleConfiguration
-    : IEntityTypeConfiguration<Vehicle>
+public sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
 {
     public void Configure(EntityTypeBuilder<Vehicle> builder)
     {
         builder.ToTable("Vehicles", table =>
         {
             table.HasCheckConstraint(
-                "CK_Vehicles_VehicleType",
-                $"[VehicleType] BETWEEN " +
-                $"{DomainValidationLimits.MinimumVehicleTypeCode} AND " +
-                $"{DomainValidationLimits.MaximumVehicleTypeCode}");
+                "CK_Vehicles_Type",
+                "[VehicleType] IN (1, 2, 3, 4, 5, 6, 7, 8)");
+
             table.HasCheckConstraint(
-                "CK_Vehicles_IsCancelled",
-                "[IsCancelled] IN (0, 1)");
+                "CK_Vehicles_Status",
+                "[VehicleStatus] IN (1, 2, 3)");
+
             table.HasCheckConstraint(
                 "CK_Vehicles_AuditStatus",
                 "[AuditStatus] IN (1, 2, 3, 4)");
+
+            table.HasCheckConstraint(
+                "CK_Vehicles_Dimensions",
+                "([VehicleLength] IS NULL OR [VehicleLength] > 0) AND ([LoadWeight] IS NULL OR [LoadWeight] > 0)");
         });
 
         builder.HasKey(x => x.Id);
@@ -33,6 +35,7 @@ public sealed class VehicleConfiguration
 
         builder.Property(x => x.VehicleNo)
             .HasMaxLength(32)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.OwnerUserId)
@@ -50,66 +53,69 @@ public sealed class VehicleConfiguration
             .HasConversion<byte>()
             .IsRequired();
 
+        builder.Property(x => x.VehicleLength)
+            .HasColumnType("decimal(5,2)");
+
+        builder.Property(x => x.LoadWeight)
+            .HasColumnType("decimal(10,3)");
+
+        builder.Property(x => x.VehicleStatus)
+            .HasDefaultValue((byte)1)
+            .IsRequired();
+
         builder.Property(x => x.AuditStatus)
             .HasConversion<byte>()
             .HasDefaultValue(VehicleAuditStatus.NotSubmitted)
             .IsRequired();
 
-        builder.Property(x => x.IsCancelled)
-            .HasDefaultValue(false)
-            .IsRequired();
+        builder.Property(x => x.LastAuditRemark)
+            .HasMaxLength(500);
+
+        builder.Property(x => x.LastAuditedByUserId)
+            .IsRequired(false);
+
+        builder.Property(x => x.LastAuditedAt)
+            .HasColumnType("datetime2(3)");
 
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion()
             .IsConcurrencyToken();
 
-        builder.HasIndex(x => x.VehicleNo)
-            .IsUnique()
-            .HasDatabaseName("UX_Vehicles_VehicleNo");
+        builder.HasAlternateKey(x => x.VehicleNo)
+            .HasName("UQ_Vehicles_VehicleNo");
 
-        // 仅未注销车辆参与车牌唯一性约束。
-        // 已注销车辆不再占用车牌号码。
         builder.HasIndex(x => x.PlateNumberNormalized)
             .IsUnique()
-            .HasFilter("[IsCancelled] = 0")
-            .HasDatabaseName("UX_Vehicles_PlateNumberNormalized_Active");
-
-        builder.HasIndex(x => x.OwnerUserId)
-            .HasDatabaseName("IX_Vehicles_OwnerUserId");
+            .HasFilter("[VehicleStatus] <> 3")
+            .HasDatabaseName("UX_Vehicles_Plate_Active");
 
         builder.HasIndex(x => new
         {
-            x.VehicleType,
-            x.AuditStatus
+            x.OwnerUserId,
+            x.VehicleStatus
         })
-            .HasDatabaseName("IX_Vehicles_VehicleType_AuditStatus");
+            .HasDatabaseName("IX_Vehicles_Owner_Status");
 
         builder.HasOne(x => x.Owner)
             .WithMany()
             .HasForeignKey(x => x.OwnerUserId)
+            .HasConstraintName("FK_Vehicles_Owner")
             .OnDelete(DeleteBehavior.NoAction);
 
-        builder.HasMany(x => x.Certificates)
-            .WithOne(x => x.Vehicle)
-            .HasForeignKey(x => x.VehicleId)
-            .OnDelete(DeleteBehavior.NoAction);
-
-        builder.HasMany(x => x.DriverVehicles)
-            .WithOne(x => x.Vehicle)
-            .HasForeignKey(x => x.VehicleId)
-            .OnDelete(DeleteBehavior.NoAction);
-
-        builder.HasMany(x => x.AuditRecords)
-            .WithOne(x => x.Vehicle)
-            .HasForeignKey(x => x.VehicleId)
+        builder.HasOne(x => x.LastAuditedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.LastAuditedByUserId)
+            .HasConstraintName("FK_Vehicles_Auditor")
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

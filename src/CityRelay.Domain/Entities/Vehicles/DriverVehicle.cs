@@ -17,15 +17,12 @@ public class DriverVehicle
     public long VehicleId { get; set; }
 
     /// <summary>
-    /// 授权类型：
-    /// 1 本人车辆使用
-    /// 2 车主授权使用
+    /// 授权类型：1 本人车辆使用、2 车主授权使用。
     /// </summary>
     public byte AuthorizationType { get; set; }
 
     /// <summary>
-    /// 授权状态：
-    /// 具体状态转换应由授权业务服务控制。
+    /// 授权状态：1 有效、2 撤销、3 过期。
     /// </summary>
     public DriverVehicleAuthorizationStatus AuthorizationStatus { get; set; }
         = DriverVehicleAuthorizationStatus.Active;
@@ -36,20 +33,14 @@ public class DriverVehicle
     public DateTime StartAt { get; set; }
 
     /// <summary>
-    /// 授权结束时间（UTC）。
-    /// NULL 表示没有预设结束时间。
+    /// 授权结束时间（UTC）。NULL 表示没有预设结束时间。
     /// </summary>
     public DateTime? EndAt { get; set; }
 
     /// <summary>
     /// 授权操作人用户 ID。
     /// </summary>
-    public long AuthorizedByUserId { get; set; }
-
-    /// <summary>
-    /// 授权确认时间（UTC）。
-    /// </summary>
-    public DateTime AuthorizedAt { get; set; }
+    public long? AuthorizedByUserId { get; set; }
 
     /// <summary>
     /// 撤销操作人用户 ID。
@@ -61,22 +52,13 @@ public class DriverVehicle
     /// </summary>
     public DateTime? RevokedAt { get; set; }
 
-    /// <summary>
-    /// 撤销原因。
-    /// </summary>
-    public string? RevocationReason { get; set; }
-
     public DateTime CreatedAt { get; set; }
-
-    public DateTime UpdatedAt { get; set; }
-
-    public byte[] RowVersion { get; set; } = null!;
 
     public Driver Driver { get; set; } = null!;
 
     public Vehicle Vehicle { get; set; } = null!;
 
-    public User AuthorizedByUser { get; set; } = null!;
+    public User? AuthorizedByUser { get; set; }
 
     public User? RevokedByUser { get; set; }
 }

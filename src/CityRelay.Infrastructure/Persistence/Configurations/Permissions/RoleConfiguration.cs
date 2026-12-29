@@ -17,6 +17,7 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
 
         builder.Property(x => x.RoleCode)
             .HasMaxLength(50)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.RoleName)
@@ -36,21 +37,19 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
 
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion()
             .IsConcurrencyToken();
 
-        builder.HasIndex(x => x.RoleCode)
-            .IsUnique()
-            .HasDatabaseName("UX_Roles_RoleCode");
-
-        builder.HasIndex(x => x.IsEnabled)
-            .HasDatabaseName("IX_Roles_IsEnabled");
+        builder.HasAlternateKey(x => x.RoleCode)
+            .HasName("UQ_Roles_RoleCode");
     }
 }

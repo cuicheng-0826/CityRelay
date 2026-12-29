@@ -23,12 +23,6 @@ public class UserSession
     public long UserId { get; set; }
 
     /// <summary>
-    /// 会话族 ID。
-    /// 用于关联 Refresh Token 轮换产生的会话。
-    /// </summary>
-    public Guid SessionFamilyId { get; set; }
-
-    /// <summary>
     /// Refresh Token 的 SHA256 摘要。
     /// 只存摘要，不存原始 Token。
     /// </summary>
@@ -68,16 +62,6 @@ public class UserSession
     /// 客户端 User-Agent。
     /// </summary>
     public string? UserAgent { get; set; }
-
-    /// <summary>
-    /// 设备名称。
-    /// </summary>
-    public string? DeviceName { get; set; }
-
-    /// <summary>
-    /// SQL Server ROWVERSION 并发控制字段。
-    /// </summary>
-    public byte[] RowVersion { get; set; } = null!;
 
     /// <summary>
     /// 所属用户。

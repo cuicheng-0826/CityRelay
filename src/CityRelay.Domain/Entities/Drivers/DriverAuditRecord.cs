@@ -11,22 +11,19 @@ public class DriverAuditRecord
     public long Id { get; set; }
 
     /// <summary>
+    /// 审核记录编号。
+    /// </summary>
+    public string AuditRecordNo { get; set; } = null!;
+
+    /// <summary>
     /// 所属司机 ID。
     /// </summary>
     public long DriverId { get; set; }
 
     /// <summary>
-    /// 审核对象类型：
-    /// 1 司机档案
-    /// 2 司机证件
+    /// 审核动作：1 提交、2 通过、3 拒绝、4 重新提交。
     /// </summary>
-    public byte AuditTargetType { get; set; }
-
-    /// <summary>
-    /// 对应证件 ID。
-    /// 审核司机档案时为空。
-    /// </summary>
-    public long? DriverCertificateId { get; set; }
+    public byte AuditAction { get; set; }
 
     /// <summary>
     /// 审核前状态。
@@ -36,7 +33,7 @@ public class DriverAuditRecord
     /// <summary>
     /// 审核后状态。
     /// </summary>
-    public byte AuditStatus { get; set; }
+    public byte CurrentAuditStatus { get; set; }
 
     /// <summary>
     /// 审核意见。
@@ -44,14 +41,14 @@ public class DriverAuditRecord
     public string? AuditRemark { get; set; }
 
     /// <summary>
-    /// 审核人员用户 ID。
+    /// 操作人用户 ID。
     /// </summary>
-    public long AuditorUserId { get; set; }
+    public long? OperatorUserId { get; set; }
 
     /// <summary>
-    /// 审核时间（UTC）。
+    /// 操作人类型：1 普通用户、2 后台管理员、3 系统。
     /// </summary>
-    public DateTime AuditedAt { get; set; }
+    public byte OperatorType { get; set; }
 
     /// <summary>
     /// 记录创建时间（UTC）。
@@ -60,7 +57,5 @@ public class DriverAuditRecord
 
     public Driver Driver { get; set; } = null!;
 
-    public DriverCertificate? DriverCertificate { get; set; }
-
-    public User Auditor { get; set; } = null!;
+    public User? OperatorUser { get; set; }
 }

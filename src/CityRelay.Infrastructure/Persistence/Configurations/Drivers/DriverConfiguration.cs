@@ -12,7 +12,7 @@ public sealed class DriverConfiguration
         builder.ToTable("Drivers", table =>
         {
             table.HasCheckConstraint(
-                "CK_Drivers_DriverStatus",
+                "CK_Drivers_Status",
                 "[DriverStatus] IN (1, 2, 3)");
 
             table.HasCheckConstraint(
@@ -27,9 +27,14 @@ public sealed class DriverConfiguration
 
         builder.Property(x => x.DriverNo)
             .HasMaxLength(32)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.UserId)
+            .IsRequired();
+
+        builder.Property(x => x.DriverName)
+            .HasMaxLength(50)
             .IsRequired();
 
         builder.Property(x => x.DriverStatus)
@@ -40,26 +45,35 @@ public sealed class DriverConfiguration
             .HasDefaultValue((byte)1)
             .IsRequired();
 
+        builder.Property(x => x.LastAuditRemark)
+            .HasMaxLength(500);
+
+        builder.Property(x => x.LastAuditedByUserId)
+            .IsRequired(false);
+
+        builder.Property(x => x.LastAuditedAt)
+            .HasColumnType("datetime2(3)");
+
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion()
             .IsConcurrencyToken();
 
-        builder.HasIndex(x => x.DriverNo)
-            .IsUnique()
-            .HasDatabaseName("UX_Drivers_DriverNo");
+        builder.HasAlternateKey(x => x.DriverNo)
+            .HasName("UQ_Drivers_DriverNo");
 
         // 一个用户最多对应一个司机档案。
-        builder.HasIndex(x => x.UserId)
-            .IsUnique()
-            .HasDatabaseName("UX_Drivers_UserId");
+        builder.HasAlternateKey(x => x.UserId)
+            .HasName("UQ_Drivers_UserId");
 
         builder.HasIndex(x => new
         {
@@ -67,11 +81,17 @@ public sealed class DriverConfiguration
             x.AuditStatus
         })
             .HasDatabaseName(
-                "IX_Drivers_DriverStatus_AuditStatus");
+                "IX_Drivers_Status_Audit");
 
         builder.HasOne(x => x.User)
             .WithOne(x => x.Driver)
             .HasForeignKey<Driver>(x => x.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne(x => x.LastAuditedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.LastAuditedByUserId)
+            .HasConstraintName("FK_Drivers_Auditor")
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasMany(x => x.Certificates)

@@ -79,7 +79,7 @@ public sealed class DriverVehicleAuthorizationService
             {
                 x.Id,
                 x.OwnerUserId,
-                x.IsCancelled,
+                x.VehicleStatus,
                 x.AuditStatus
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -87,8 +87,11 @@ public sealed class DriverVehicleAuthorizationService
         if (vehicle is null)
             throw new InvalidOperationException("车辆不存在。");
 
-        if (vehicle.IsCancelled)
+        if (vehicle.VehicleStatus == 3)
             throw new InvalidOperationException("车辆已经注销。");
+
+        if (vehicle.VehicleStatus != 1)
+            throw new InvalidOperationException("车辆当前状态不可用。");
 
         if (vehicle.AuditStatus != VehicleAuditStatus.Approved)
             throw new InvalidOperationException("车辆尚未审核通过。");
@@ -99,11 +102,11 @@ public sealed class DriverVehicleAuthorizationService
             .Select(x => new
             {
                 x.Id,
-                x.AccountStatus
+                x.UserStatus
             })
             .SingleOrDefaultAsync(cancellationToken);
 
-        if (operatorUser is null || operatorUser.AccountStatus != 1)
+        if (operatorUser is null || operatorUser.UserStatus != 1)
             throw new InvalidOperationException(
                 "授权操作人不存在或账户不可用。");
 
@@ -152,9 +155,7 @@ public sealed class DriverVehicleAuthorizationService
             StartAt = startAt,
             EndAt = endAt,
             AuthorizedByUserId = authorizedByUserId,
-            AuthorizedAt = now,
-            CreatedAt = now,
-            UpdatedAt = now
+            CreatedAt = now
         };
 
         _dbContext.DriverVehicles.Add(authorization);
@@ -219,8 +220,6 @@ public sealed class DriverVehicleAuthorizationService
 
         authorization.RevokedByUserId = operatorUserId;
         authorization.RevokedAt = now;
-        authorization.RevocationReason = reason;
-        authorization.UpdatedAt = now;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

@@ -13,13 +13,20 @@ public sealed class DriverCertificateConfiguration
         builder.ToTable("DriverCertificates", table =>
         {
             table.HasCheckConstraint(
-                "CK_DriverCertificates_AuditStatus",
-                "[AuditStatus] IN (1, 2, 3, 4)");
+                "CK_DriverCertificates_Type",
+                "[CertificateType] IN (1, 2, 3)");
 
             table.HasCheckConstraint(
-                "CK_DriverCertificates_ValidDateRange",
-                "[ValidFrom] IS NULL OR [ValidTo] IS NULL " +
-                "OR [ValidTo] >= [ValidFrom]");
+                "CK_DriverCertificates_Status",
+                "[CertificateStatus] IN (1, 2, 3, 4, 5)");
+
+            table.HasCheckConstraint(
+                "CK_DriverCertificates_NumberPair",
+                "([CertificateNumberCiphertext] IS NULL AND [CertificateNumberHash] IS NULL) OR ([CertificateNumberCiphertext] IS NOT NULL AND [CertificateNumberHash] IS NOT NULL)");
+
+            table.HasCheckConstraint(
+                "CK_DriverCertificates_Dates",
+                "[IssueDate] IS NULL OR [ExpiryDate] IS NULL OR [ExpiryDate] >= [IssueDate]");
         });
 
         builder.HasKey(x => x.Id);
@@ -27,50 +34,70 @@ public sealed class DriverCertificateConfiguration
         builder.Property(x => x.Id)
             .UseIdentityColumn();
 
+        builder.Property(x => x.CertificateNo)
+            .HasMaxLength(32)
+            .IsUnicode(false)
+            .IsRequired();
+
         builder.Property(x => x.DriverId)
             .IsRequired();
 
         builder.Property(x => x.CertificateType)
             .IsRequired();
 
-        builder.Property(x => x.CertificateNoCiphertext)
+        builder.Property(x => x.CertificateNumberCiphertext)
             .HasColumnType("varbinary(512)")
-            .IsRequired();
+            .IsRequired(false);
 
-        builder.Property(x => x.CertificateNoHash)
+        builder.Property(x => x.CertificateNumberHash)
             .HasColumnType("binary(32)")
-            .IsRequired();
+            .IsRequired(false);
 
-        builder.Property(x => x.ValidFrom)
+        builder.Property(x => x.FrontFileId)
+            .IsRequired(false);
+
+        builder.Property(x => x.BackFileId)
+            .IsRequired(false);
+
+        builder.Property(x => x.IssueDate)
             .HasColumnType("date");
 
-        builder.Property(x => x.ValidTo)
+        builder.Property(x => x.ExpiryDate)
             .HasColumnType("date");
 
         builder.Property(x => x.IsCurrent)
+            .HasDefaultValue(false)
             .IsRequired();
 
-        builder.Property(x => x.AuditStatus)
+        builder.Property(x => x.CertificateStatus)
             .HasDefaultValue((byte)1)
             .IsRequired();
 
-        builder.Property(x => x.SubmittedAt)
-            .HasColumnType("datetime2(3)");
+        builder.Property(x => x.AuditedByUserId)
+            .IsRequired(false);
 
         builder.Property(x => x.AuditedAt)
             .HasColumnType("datetime2(3)");
 
+        builder.Property(x => x.AuditRemark)
+            .HasMaxLength(500);
+
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion()
             .IsConcurrencyToken();
+
+        builder.HasAlternateKey(x => x.CertificateNo)
+            .HasName("UQ_DriverCertificates_No");
 
         // 同一司机、同一证件类型只能有一个当前版本。
         builder.HasIndex(x => new
@@ -80,28 +107,25 @@ public sealed class DriverCertificateConfiguration
         })
             .IsUnique()
             .HasFilter("[IsCurrent] = 1")
-            .HasDatabaseName(
-                "UX_DriverCertificates_DriverId_CertificateType_Current");
+            .HasDatabaseName("UX_DriverCertificates_Current");
 
         builder.HasIndex(x => new
         {
             x.DriverId,
-            x.AuditStatus
-        })
-            .HasDatabaseName(
-                "IX_DriverCertificates_DriverId_AuditStatus");
-
-        builder.HasIndex(x => new
-        {
             x.CertificateType,
-            x.CertificateNoHash
+            x.CertificateStatus
         })
-            .HasDatabaseName(
-                "IX_DriverCertificates_Type_CertificateNoHash");
+            .HasDatabaseName("IX_DriverCertificates_Driver_Type_Status");
 
         builder.HasOne(x => x.Driver)
             .WithMany(x => x.Certificates)
             .HasForeignKey(x => x.DriverId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne(x => x.AuditedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.AuditedByUserId)
+            .HasConstraintName("FK_DriverCertificates_Auditor")
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

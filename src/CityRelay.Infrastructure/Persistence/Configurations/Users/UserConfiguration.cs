@@ -11,8 +11,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.ToTable("Users", table =>
         {
             table.HasCheckConstraint(
-                "CK_Users_AccountStatus",
-                "[AccountStatus] IN (1, 2, 3)");
+                "CK_Users_UserStatus",
+                "[UserStatus] IN (1, 2, 3)");
         });
 
         builder.HasKey(x => x.Id);
@@ -22,6 +22,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(x => x.UserNo)
             .HasMaxLength(32)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.Nickname)
@@ -31,34 +32,29 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.AvatarFileId)
             .IsRequired(false);
 
-        builder.Property(x => x.AccountStatus)
+        builder.Property(x => x.UserStatus)
             .HasDefaultValue((byte)1)
             .IsRequired();
 
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.LastLoginAt)
             .HasColumnType("datetime2(3)");
 
-        builder.Property(x => x.LastLoginIp)
-            .HasMaxLength(45);
-
         builder.Property(x => x.RowVersion)
             .IsRowVersion()
             .IsConcurrencyToken();
 
-        builder.HasIndex(x => x.UserNo)
-            .IsUnique()
-            .HasDatabaseName("UX_Users_UserNo");
-
-        builder.HasIndex(x => x.AccountStatus)
-            .HasDatabaseName("IX_Users_AccountStatus");
+        builder.HasAlternateKey(x => x.UserNo)
+            .HasName("UQ_Users_UserNo");
 
         builder.HasMany(x => x.Identities)
             .WithOne(x => x.User)

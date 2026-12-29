@@ -33,35 +33,23 @@ public class UserIdentity
     /// 身份原始标识的加密数据。
     /// 不允许直接存储手机号等敏感明文。
     /// </summary>
-    public byte[] IdentityValueCiphertext { get; set; } = null!;
+    public byte[]? IdentityValueCiphertext { get; set; }
 
     /// <summary>
     /// 身份标识的 HMAC-SHA256 摘要。
     /// 用于安全查重，不可使用普通 SHA256 替代。
     /// </summary>
-    public byte[] IdentityLookupHash { get; set; } = null!;
+    public byte[] IdentityValueHash { get; set; } = null!;
 
     /// <summary>
-    /// 身份状态：
-    /// 1 正常
-    /// 2 已解绑
+    /// 是否已验证。
     /// </summary>
-    public byte IdentityStatus { get; set; } = 1;
+    public bool IsVerified { get; set; }
 
     /// <summary>
     /// 身份验证通过时间（UTC）。
     /// </summary>
     public DateTime? VerifiedAt { get; set; }
-
-    /// <summary>
-    /// 绑定时间（UTC）。
-    /// </summary>
-    public DateTime BoundAt { get; set; }
-
-    /// <summary>
-    /// 解绑时间（UTC）。
-    /// </summary>
-    public DateTime? UnboundAt { get; set; }
 
     /// <summary>
     /// 创建时间（UTC）。
@@ -72,11 +60,6 @@ public class UserIdentity
     /// 更新时间（UTC）。
     /// </summary>
     public DateTime UpdatedAt { get; set; }
-
-    /// <summary>
-    /// SQL Server ROWVERSION 并发控制字段。
-    /// </summary>
-    public byte[] RowVersion { get; set; } = null!;
 
     /// <summary>
     /// 所属用户。

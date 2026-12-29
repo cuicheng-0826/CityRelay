@@ -21,11 +21,18 @@ public class UserRole
     public long RoleId { get; set; }
 
     /// <summary>
+    /// 分配人用户 ID。
+    /// </summary>
+    public long? AssignedByUserId { get; set; }
+
+    /// <summary>
     /// 授权时间（UTC）。
     /// </summary>
-    public DateTime CreatedAt { get; set; }
+    public DateTime AssignedAt { get; set; }
 
     public User User { get; set; } = null!;
 
     public Role Role { get; set; } = null!;
+
+    public User? AssignedByUser { get; set; }
 }

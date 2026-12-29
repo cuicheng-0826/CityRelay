@@ -26,10 +26,15 @@ public sealed class RolePermissionConfiguration
 
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
-        builder.HasIndex(x => x.PermissionId)
-            .HasDatabaseName("IX_RolePermissions_PermissionId");
+        builder.HasIndex(x => new
+        {
+            x.PermissionId,
+            x.RoleId
+        })
+            .HasDatabaseName("IX_RolePermissions_PermissionId_RoleId");
 
         builder.HasOne(x => x.Role)
             .WithMany(x => x.RolePermissions)

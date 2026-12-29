@@ -24,12 +24,20 @@ public sealed class UserRoleConfiguration
         builder.Property(x => x.RoleId)
             .IsRequired();
 
-        builder.Property(x => x.CreatedAt)
+        builder.Property(x => x.AssignedByUserId)
+            .IsRequired(false);
+
+        builder.Property(x => x.AssignedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
-        builder.HasIndex(x => x.RoleId)
-            .HasDatabaseName("IX_UserRoles_RoleId");
+        builder.HasIndex(x => new
+        {
+            x.RoleId,
+            x.UserId
+        })
+            .HasDatabaseName("IX_UserRoles_RoleId_UserId");
 
         builder.HasOne(x => x.User)
             .WithMany(x => x.UserRoles)
@@ -39,6 +47,12 @@ public sealed class UserRoleConfiguration
         builder.HasOne(x => x.Role)
             .WithMany(x => x.UserRoles)
             .HasForeignKey(x => x.RoleId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne(x => x.AssignedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.AssignedByUserId)
+            .HasConstraintName("FK_UserRoles_AssignedBy")
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

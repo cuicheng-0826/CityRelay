@@ -66,7 +66,7 @@ public class DriverVehicleDatabaseTests
             SELECT COUNT(*)
             FROM sys.check_constraints
             WHERE name =
-                N'CK_DriverVehicles_AuthorizationDateRange'
+                N'CK_DriverVehicles_Range'
             """);
 
         Assert.AreEqual(1, Convert.ToInt32(result));

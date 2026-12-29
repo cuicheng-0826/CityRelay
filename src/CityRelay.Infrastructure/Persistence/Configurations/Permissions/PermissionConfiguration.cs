@@ -18,6 +18,7 @@ public sealed class PermissionConfiguration
 
         builder.Property(x => x.PermissionCode)
             .HasMaxLength(100)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.PermissionName)
@@ -26,6 +27,7 @@ public sealed class PermissionConfiguration
 
         builder.Property(x => x.ModuleCode)
             .HasMaxLength(50)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.Description)
@@ -37,25 +39,17 @@ public sealed class PermissionConfiguration
 
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
-        builder.Property(x => x.UpdatedAt)
-            .HasColumnType("datetime2(3)")
-            .IsRequired();
-
-        builder.Property(x => x.RowVersion)
-            .IsRowVersion()
-            .IsConcurrencyToken();
-
-        builder.HasIndex(x => x.PermissionCode)
-            .IsUnique()
-            .HasDatabaseName("UX_Permissions_PermissionCode");
+        builder.HasAlternateKey(x => x.PermissionCode)
+            .HasName("UQ_Permissions_Code");
 
         builder.HasIndex(x => new
         {
             x.ModuleCode,
             x.IsEnabled
         })
-            .HasDatabaseName("IX_Permissions_ModuleCode_IsEnabled");
+            .HasDatabaseName("IX_Permissions_Module_Enabled");
     }
 }

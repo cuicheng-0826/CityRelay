@@ -1,4 +1,6 @@
-﻿namespace CityRelay.Domain.Entities.Drivers;
+﻿using CityRelay.Domain.Entities.Users;
+
+namespace CityRelay.Domain.Entities.Drivers;
 
 /// <summary>
 /// 司机证件及其历史版本。
@@ -9,63 +11,74 @@ public class DriverCertificate
     public long Id { get; set; }
 
     /// <summary>
+    /// 证件业务编号。
+    /// </summary>
+    public string CertificateNo { get; set; } = null!;
+
+    /// <summary>
     /// 所属司机 ID。
     /// </summary>
     public long DriverId { get; set; }
 
     /// <summary>
-    /// 证件类型编码。
-    /// 具体编码以项目统一业务字典为准。
+    /// 证件类型编码：1 身份证、2 驾驶证、3 从业资格证。
     /// </summary>
     public byte CertificateType { get; set; }
 
     /// <summary>
     /// 证件号码加密数据。
-    /// 禁止存储证件号码明文。
     /// </summary>
-    public byte[] CertificateNoCiphertext { get; set; } = null!;
+    public byte[]? CertificateNumberCiphertext { get; set; }
 
     /// <summary>
     /// 证件号码 HMAC 摘要。
-    /// 用于查重，不使用普通 SHA256。
     /// </summary>
-    public byte[] CertificateNoHash { get; set; } = null!;
+    public byte[]? CertificateNumberHash { get; set; }
 
     /// <summary>
-    /// 证件有效期开始日期。
+    /// 正面证件照文件 ID。
     /// </summary>
-    public DateOnly? ValidFrom { get; set; }
+    public long? FrontFileId { get; set; }
 
     /// <summary>
-    /// 证件有效期结束日期。
-    /// 长期有效时可为空。
+    /// 背面证件照文件 ID。
     /// </summary>
-    public DateOnly? ValidTo { get; set; }
+    public long? BackFileId { get; set; }
+
+    /// <summary>
+    /// 签发日期。
+    /// </summary>
+    public DateOnly? IssueDate { get; set; }
+
+    /// <summary>
+    /// 到期日期。
+    /// </summary>
+    public DateOnly? ExpiryDate { get; set; }
 
     /// <summary>
     /// 是否为当前版本。
-    /// 同一司机同一证件类型最多一个当前版本。
     /// </summary>
     public bool IsCurrent { get; set; }
 
     /// <summary>
-    /// 证件审核状态：
-    /// 1 未提交
-    /// 2 待审核
-    /// 3 审核通过
-    /// 4 审核拒绝
+    /// 证件状态：1 未提交、2 待审核、3 通过、4 拒绝、5 过期。
     /// </summary>
-    public byte AuditStatus { get; set; } = 1;
+    public byte CertificateStatus { get; set; } = 1;
 
     /// <summary>
-    /// 提交审核时间（UTC）。
+    /// 审核人用户 ID。
     /// </summary>
-    public DateTime? SubmittedAt { get; set; }
+    public long? AuditedByUserId { get; set; }
 
     /// <summary>
     /// 审核完成时间（UTC）。
     /// </summary>
     public DateTime? AuditedAt { get; set; }
+
+    /// <summary>
+    /// 审核意见。
+    /// </summary>
+    public string? AuditRemark { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
@@ -74,4 +87,6 @@ public class DriverCertificate
     public byte[] RowVersion { get; set; } = null!;
 
     public Driver Driver { get; set; } = null!;
+
+    public User? AuditedByUser { get; set; }
 }

@@ -28,47 +28,58 @@ public class Vehicle
 
     /// <summary>
     /// 规范化车牌号码，用于唯一性检查。
-    /// 保存前应统一空格、大小写等格式。
     /// </summary>
     public string PlateNumberNormalized { get; set; } = null!;
 
     /// <summary>
     /// 车辆类型。
-    /// 对应 VehicleType 枚举。
     /// </summary>
     public VehicleType VehicleType { get; set; }
 
     /// <summary>
-    /// 车辆审核状态：
-    /// 1 未提交
-    /// 2 待审核
-    /// 3 审核通过
-    /// 4 审核拒绝
+    /// 车长（米）。
+    /// </summary>
+    public decimal? VehicleLength { get; set; }
+
+    /// <summary>
+    /// 载重（吨）。
+    /// </summary>
+    public decimal? LoadWeight { get; set; }
+
+    /// <summary>
+    /// 车辆状态：1 正常、2 禁用、3 注销。
+    /// </summary>
+    public byte VehicleStatus { get; set; } = 1;
+
+    /// <summary>
+    /// 车辆审核状态：1 未提交、2 待审核、3 审核通过、4 审核拒绝。
     /// </summary>
     public VehicleAuditStatus AuditStatus { get; set; } = VehicleAuditStatus.NotSubmitted;
 
     /// <summary>
-    /// 是否已注销。
-    /// 已注销车辆不再占用车牌号码。
+    /// 最近审核意见。
     /// </summary>
-    public bool IsCancelled { get; set; }
+    public string? LastAuditRemark { get; set; }
 
     /// <summary>
-    /// 创建时间（UTC）。
+    /// 最近审核人用户 ID。
     /// </summary>
+    public long? LastAuditedByUserId { get; set; }
+
+    /// <summary>
+    /// 最近审核时间（UTC）。
+    /// </summary>
+    public DateTime? LastAuditedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
-    /// <summary>
-    /// 更新时间（UTC）。
-    /// </summary>
     public DateTime UpdatedAt { get; set; }
 
-    /// <summary>
-    /// SQL Server ROWVERSION。
-    /// </summary>
     public byte[] RowVersion { get; set; } = null!;
 
     public User Owner { get; set; } = null!;
+
+    public User? LastAuditedByUser { get; set; }
 
     public ICollection<VehicleCertificate> Certificates { get; set; }
         = new List<VehicleCertificate>();

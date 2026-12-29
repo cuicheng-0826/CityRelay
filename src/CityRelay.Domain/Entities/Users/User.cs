@@ -31,12 +31,12 @@ public class User
     public long? AvatarFileId { get; set; }
 
     /// <summary>
-    /// 账户状态：
+    /// 用户状态：
     /// 1 正常
     /// 2 禁用
     /// 3 注销
     /// </summary>
-    public byte AccountStatus { get; set; } = 1;
+    public byte UserStatus { get; set; } = 1;
 
     /// <summary>
     /// 创建时间（UTC）。
@@ -52,11 +52,6 @@ public class User
     /// 最近登录时间（UTC）。
     /// </summary>
     public DateTime? LastLoginAt { get; set; }
-
-    /// <summary>
-    /// 最近登录 IP 地址。
-    /// </summary>
-    public string? LastLoginIp { get; set; }
 
     /// <summary>
     /// SQL Server ROWVERSION 并发控制字段。

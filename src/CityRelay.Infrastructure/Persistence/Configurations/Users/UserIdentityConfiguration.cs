@@ -12,8 +12,8 @@ public sealed class UserIdentityConfiguration
         builder.ToTable("UserIdentities", table =>
         {
             table.HasCheckConstraint(
-                "CK_UserIdentities_IdentityStatus",
-                "[IdentityStatus] IN (1, 2)");
+                "CK_UserIdentities_Verified",
+                "([IsVerified] = 0 AND [VerifiedAt] IS NULL) OR ([IsVerified] = 1 AND [VerifiedAt] IS NOT NULL)");
         });
 
         builder.HasKey(x => x.Id);
@@ -26,68 +26,55 @@ public sealed class UserIdentityConfiguration
 
         builder.Property(x => x.ProviderCode)
             .HasMaxLength(32)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.ProviderAppScope)
-            .HasMaxLength(100)
+            .HasMaxLength(64)
+            .IsUnicode(false)
             .IsRequired();
 
         builder.Property(x => x.IdentityValueCiphertext)
             .HasColumnType("varbinary(512)")
-            .IsRequired();
+            .IsRequired(false);
 
-        builder.Property(x => x.IdentityLookupHash)
+        builder.Property(x => x.IdentityValueHash)
             .HasColumnType("binary(32)")
             .IsRequired();
 
-        builder.Property(x => x.IdentityStatus)
-            .HasDefaultValue((byte)1)
+        builder.Property(x => x.IsVerified)
+            .HasDefaultValue(false)
             .IsRequired();
 
         builder.Property(x => x.VerifiedAt)
             .HasColumnType("datetime2(3)");
 
-        builder.Property(x => x.BoundAt)
-            .HasColumnType("datetime2(3)")
-            .IsRequired();
-
-        builder.Property(x => x.UnboundAt)
-            .HasColumnType("datetime2(3)");
-
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
-
-        builder.Property(x => x.RowVersion)
-            .IsRowVersion()
-            .IsConcurrencyToken();
 
         // 同一个提供方、同一个应用范围内，
         // 一个身份摘要只能绑定一个用户身份记录。
-        builder.HasIndex(x => new
+        builder.HasAlternateKey(x => new
         {
             x.ProviderCode,
             x.ProviderAppScope,
-            x.IdentityLookupHash
+            x.IdentityValueHash
         })
-            .IsUnique()
-            .HasDatabaseName(
-                "UX_UserIdentities_Provider_Scope_LookupHash");
-
-        builder.HasIndex(x => x.UserId)
-            .HasDatabaseName("IX_UserIdentities_UserId");
+            .HasName("UQ_UserIdentities_ProviderScopeHash");
 
         builder.HasIndex(x => new
         {
             x.UserId,
-            x.IdentityStatus
+            x.ProviderCode
         })
-            .HasDatabaseName(
-                "IX_UserIdentities_UserId_IdentityStatus");
+            .HasDatabaseName("IX_UserIdentities_UserId_ProviderCode");
 
         builder.HasOne(x => x.User)
             .WithMany(x => x.Identities)

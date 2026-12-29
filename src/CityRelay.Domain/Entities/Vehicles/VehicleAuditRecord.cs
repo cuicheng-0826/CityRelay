@@ -3,43 +3,41 @@
 namespace CityRelay.Domain.Entities.Vehicles;
 
 /// <summary>
-/// 车辆及车辆证件审核历史。
+/// 车辆审核历史。
 /// 对应数据库表：VehicleAuditRecords
 /// </summary>
 public class VehicleAuditRecord
 {
     public long Id { get; set; }
 
+    /// <summary>
+    /// 审核记录编号。
+    /// </summary>
+    public string AuditRecordNo { get; set; } = null!;
+
     public long VehicleId { get; set; }
 
     /// <summary>
-    /// 审核对象类型：
-    /// 1 车辆档案
-    /// 2 车辆证件
+    /// 审核动作：1 提交、2 通过、3 拒绝、4 重新提交。
     /// </summary>
-    public byte AuditTargetType { get; set; }
-
-    /// <summary>
-    /// 审核车辆证件时填写。
-    /// 审核车辆档案时为空。
-    /// </summary>
-    public long? VehicleCertificateId { get; set; }
+    public byte AuditAction { get; set; }
 
     public byte? PreviousAuditStatus { get; set; }
 
-    public byte AuditStatus { get; set; }
+    public byte CurrentAuditStatus { get; set; }
 
     public string? AuditRemark { get; set; }
 
-    public long AuditorUserId { get; set; }
+    public long? OperatorUserId { get; set; }
 
-    public DateTime AuditedAt { get; set; }
+    /// <summary>
+    /// 操作人类型：1 普通用户、2 后台管理员、3 系统。
+    /// </summary>
+    public byte OperatorType { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
     public Vehicle Vehicle { get; set; } = null!;
 
-    public VehicleCertificate? VehicleCertificate { get; set; }
-
-    public User Auditor { get; set; } = null!;
+    public User? OperatorUser { get; set; }
 }

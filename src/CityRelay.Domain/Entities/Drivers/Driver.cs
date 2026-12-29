@@ -23,6 +23,11 @@ public class Driver
     public long UserId { get; set; }
 
     /// <summary>
+    /// 司机姓名。
+    /// </summary>
+    public string DriverName { get; set; } = null!;
+
+    /// <summary>
     /// 司机账户状态：
     /// 1 正常
     /// 2 禁用
@@ -40,6 +45,21 @@ public class Driver
     public byte AuditStatus { get; set; } = 1;
 
     /// <summary>
+    /// 最近审核意见。
+    /// </summary>
+    public string? LastAuditRemark { get; set; }
+
+    /// <summary>
+    /// 最近审核人用户 ID。
+    /// </summary>
+    public long? LastAuditedByUserId { get; set; }
+
+    /// <summary>
+    /// 最近审核时间（UTC）。
+    /// </summary>
+    public DateTime? LastAuditedAt { get; set; }
+
+    /// <summary>
     /// 创建时间（UTC）。
     /// </summary>
     public DateTime CreatedAt { get; set; }
@@ -55,6 +75,8 @@ public class Driver
     public byte[] RowVersion { get; set; } = null!;
 
     public User User { get; set; } = null!;
+
+    public User? LastAuditedByUser { get; set; }
 
     public ICollection<DriverCertificate> Certificates { get; set; } = [];
 

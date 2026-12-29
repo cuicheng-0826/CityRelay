@@ -13,17 +13,16 @@ public sealed class DriverAuditRecordConfiguration
         builder.ToTable("DriverAuditRecords", table =>
         {
             table.HasCheckConstraint(
-                "CK_DriverAuditRecords_AuditTargetType",
-                "[AuditTargetType] IN (1, 2)");
+                "CK_DriverAuditRecords_Action",
+                "[AuditAction] IN (1, 2, 3, 4)");
 
             table.HasCheckConstraint(
-                "CK_DriverAuditRecords_AuditStatus",
-                "[AuditStatus] IN (1, 2, 3, 4)");
+                "CK_DriverAuditRecords_Status",
+                "([PreviousAuditStatus] IS NULL OR [PreviousAuditStatus] IN (1, 2, 3, 4)) AND [CurrentAuditStatus] IN (1, 2, 3, 4)");
 
             table.HasCheckConstraint(
-                "CK_DriverAuditRecords_CertificateTarget",
-                "([AuditTargetType] = 1 AND [DriverCertificateId] IS NULL) " +
-                "OR ([AuditTargetType] = 2 AND [DriverCertificateId] IS NOT NULL)");
+                "CK_DriverAuditRecords_Operator",
+                "[OperatorType] IN (1, 2, 3)");
         });
 
         builder.HasKey(x => x.Id);
@@ -31,68 +30,49 @@ public sealed class DriverAuditRecordConfiguration
         builder.Property(x => x.Id)
             .UseIdentityColumn();
 
+        builder.Property(x => x.AuditRecordNo)
+            .HasMaxLength(32)
+            .IsUnicode(false)
+            .IsRequired();
+
         builder.Property(x => x.DriverId)
             .IsRequired();
 
-        builder.Property(x => x.AuditTargetType)
+        builder.Property(x => x.AuditAction)
             .IsRequired();
-
-        builder.Property(x => x.DriverCertificateId)
-            .IsRequired(false);
 
         builder.Property(x => x.PreviousAuditStatus)
             .IsRequired(false);
 
-        builder.Property(x => x.AuditStatus)
+        builder.Property(x => x.CurrentAuditStatus)
             .IsRequired();
 
         builder.Property(x => x.AuditRemark)
-            .HasMaxLength(1000);
+            .HasMaxLength(500);
 
-        builder.Property(x => x.AuditorUserId)
-            .IsRequired();
+        builder.Property(x => x.OperatorUserId)
+            .IsRequired(false);
 
-        builder.Property(x => x.AuditedAt)
-            .HasColumnType("datetime2(3)")
+        builder.Property(x => x.OperatorType)
             .IsRequired();
 
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
+            .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
-        builder.HasIndex(x => new
-        {
-            x.DriverId,
-            x.AuditedAt
-        })
-            .HasDatabaseName(
-                "IX_DriverAuditRecords_DriverId_AuditedAt");
-
-        builder.HasIndex(x => x.DriverCertificateId)
-            .HasDatabaseName(
-                "IX_DriverAuditRecords_DriverCertificateId");
-
-        builder.HasIndex(x => new
-        {
-            x.AuditorUserId,
-            x.AuditedAt
-        })
-            .HasDatabaseName(
-                "IX_DriverAuditRecords_AuditorUserId_AuditedAt");
+        builder.HasAlternateKey(x => x.AuditRecordNo)
+            .HasName("UQ_DriverAuditRecords_No");
 
         builder.HasOne(x => x.Driver)
             .WithMany(x => x.AuditRecords)
             .HasForeignKey(x => x.DriverId)
             .OnDelete(DeleteBehavior.NoAction);
 
-        builder.HasOne(x => x.DriverCertificate)
+        builder.HasOne(x => x.OperatorUser)
             .WithMany()
-            .HasForeignKey(x => x.DriverCertificateId)
-            .OnDelete(DeleteBehavior.NoAction);
-
-        builder.HasOne(x => x.Auditor)
-            .WithMany()
-            .HasForeignKey(x => x.AuditorUserId)
+            .HasForeignKey(x => x.OperatorUserId)
+            .HasConstraintName("FK_DriverAuditRecords_Operator")
             .OnDelete(DeleteBehavior.NoAction);
     }
 }
