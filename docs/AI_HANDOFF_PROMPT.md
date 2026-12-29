@@ -89,11 +89,13 @@
 **已完成：**
 
 1. R3.1 建库脚本实际执行核验通过（含 DDL-001 修复），报告见 `docs/database/06-R3.1建库核验与差异报告.md`。
-2. OpenSpec 全量严格校验通过。
-3. `dotnet build` 成功；单元测试 11/11 通过；集成测试 3/3 通过（本地 SQL Server 测试库）。
-4. 已落地 14/25 张表的实体与 EF Core 配置（DB01/DB03/DB04/DB05）、13 个枚举、授权时间半开区间规则、`DriverVehicleAuthorizationService`（Serializable 事务 + `sp_getapplock`）。
+2. OpenSpec 全量严格校验通过；两份变更任务清单已按真实代码与测试证据刷新（`r3-1-initial-implementation` 127/429，`db05-vehicle-authorization-service` 45/70）。
+3. `dotnet build` 成功（0 警告 0 错误）；单元测试 11/11 通过；集成测试 4/4 通过（本地 SQL Server 测试库，含认证链路）。
+4. 25 张表的实体与 EF Core 配置全部创建（DB01–DB08、DB13），13 个枚举，`CityRelayDbContext` 注册 25 个 DbSet，初始 Migration `20261229095731_InitialCreate` 已生成（覆盖 25 张表，**尚未在 SQL Server 执行验证**）。
+5. 用户与身份认证服务层已完成：`AuthService`（注册/登录/刷新/轮换/重放防护/退出）+ `SecurityCryptoService`（HMAC-SHA256、AES-256-GCM、SHA-256 Token 哈希、HS256 JWT 签发）+ `AuthController`。**注意：JWT Bearer 认证/授权中间件尚未接入 `Program.cs`**，JWT 目前仅签发。
+6. 司机车辆授权服务已完成：`DriverVehicleAuthorizationService`（Serializable 事务 + `sp_getapplock`、半开区间 `[StartAt, EndAt)`、11 个授权区间单元测试）。
 
-**关键问题 — EF Core 模型与 R3.1 基线存在 262 处结构差异**（明细见核验报告第 5 节），覆盖列名、类型、可空性、索引命名、CHECK 约束与外键。现有集成测试用 `EnsureCreated` 建库，测试通过不代表与基线一致。
+**关键问题 — EF Core 模型与 R3.1 基线存在 262 处结构差异**（明细见核验报告第 5 节；该报告覆盖当时已实现的 14 张表，其后新增的 DB06/07/08/13 共 11 张表尚未做基线比对），覆盖列名、类型、可空性、索引命名、CHECK 约束与外键。现有集成测试用 `EnsureCreated` 建库，测试通过不代表与基线一致。已生成的 Migration 源自同一模型，结构同样不等同于基线。
 
 **3 处业务语义冲突（CON-001/002/003），必须先由项目负责人确认取舍再动代码：**
 
@@ -108,17 +110,20 @@
 **第一项工作：EF Core 与 R3.1 基线对齐（待 CON-001/002/003 确认后执行）。**
 
 1. 按核验报告第 7 节的 P0 → P1 → P2 顺序逐项修订实体与 Fluent API：列名、varchar/nvarchar、可空性、`UQ_*`/`UX_*` 命名、审核历史表结构、缺失的 `FK_*_Auditor` 等外键。
-2. 对齐方式：用临时工程以 `EnsureCreated` 生成模型库，与 `CityRelay_R31_Verify` 逐项比对，差异归零。
-3. 同步修正依赖被改列名的服务与测试（至少：`DriverVehicleAuthorizationService`、授权时间规则、单元测试 11 个、集成测试 3 个），全部重跑通过。
-4. 复跑 `openspec validate --all --strict` 保持 10/10。
+2. 对齐方式：用临时工程以 `EnsureCreated` 生成模型库，与 `CityRelay_R31_Verify` 逐项比对，差异归零；DB06/07/08/13 的 11 张表此前未比对，一并纳入。
+3. 同步修正依赖被改列名的服务与测试（至少：`AuthService`、`DriverVehicleAuthorizationService`、授权时间规则、单元测试 11 个、集成测试 4 个），全部重跑通过。
+4. 重新生成初始 Migration 并在 SQL Server 执行，与 R3.1 建库脚本逐项比对，差异归零才可标记"数据库验证通过"。不得声称未经执行的 Migration 已验证。
+5. 复跑 `openspec validate --all --strict` 保持 10/10，并同步刷新变更任务清单。
 
-**第二项工作：补齐未实现的 11 张表（DB06–DB08、DB13）实体与配置**，用同一比对方法核验。
+**第二项工作：补齐认证与枚举缺口。**
 
-**第三项工作：生成初始 EF Core Migration**，在 SQL Server 执行后与 R3.1 建库脚本逐项比对，差异归零才可标记"数据库验证通过"。不得声称未经执行的 Migration 已验证。
+1. 在 `Program.cs` 接入 JWT Bearer 认证/授权中间件（当前仅签发 JWT，接口层无认证）。
+2. 补建 9 个缺失枚举（账户状态、后台角色状态、司机/车辆证件类型、车辆状态、车辆授权类型、报价操作人类型、文件状态和分类、审计操作类型），并校验枚举值与 R3.1 CHECK 约束一致。
+3. 补充身份凭证绑定/解绑、用户资料管理与注销规则。
 
-**第四项工作：业务开发，严格按序：**
+**第三项工作：业务开发，严格按序：**
 
-1. 用户与身份认证。2. 后台角色权限。3. 司机管理。4. 车辆管理。5. 货源管理。6. 报价管理。7. 撮合成交记录。8. 文件管理与审计。9. 前后端联调。10. 核心业务测试。
+1. 后台角色权限。2. 司机管理。3. 车辆管理。4. 货源管理。5. 报价管理。6. 撮合成交记录。7. 文件管理与审计。8. 并发测试与安全测试。9. 前后端联调。10. 核心业务测试。
 
 ## 九、必须重点保证的业务规则
 
@@ -144,7 +149,7 @@
 - .NET SDK 10.0.400；OpenSpec CLI 2.2.0（在 `docs/` 目录下执行）。
 - 本地 SQL Server 2025（localhost,1433）；连接凭据不写入任何文档或仓库文件，通过环境变量或本机配置提供。
 - 验证库：`CityRelay_R31_Verify`（R3.1 基线，保留）；`CityRelay_EfModel`（比对用，已清理则按需重建）。
-- 集成测试依赖独立测试库与 `.runsettings`，不得指向业务库。
+- 集成测试依赖独立测试库与 `.runsettings`（环境变量 `CITYRELAY_TEST_SQLSERVER`），不得指向业务库；当前测试基线：单元 11/11、集成 4/4（2026-12-29 实测）。
 
 最终目标：
 

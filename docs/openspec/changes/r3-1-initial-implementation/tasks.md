@@ -15,56 +15,64 @@
 
 本文件中的任务初始状态均为未开始。不得将设计阶段已生成的文件误标为运行验证已通过。
 
+> 状态更新（2026-12-29）：以下勾选均以真实代码与实际执行的构建/测试结果为准，证据见各阶段批注与文末进度记录。核心遗留：EF Core 模型与 R3.1 基线存在 262 处结构差异（见 `docs/database/06-R3.1建库核验与差异报告.md`），CON-001/002/003 语义冲突待项目负责人确认。
+
 ---
 
 ## 阶段一：项目环境与数据库基线核验
 
 ### 1.1 项目环境准备
 
-- [ ] 创建后端解决方案。
-- [ ] 创建 Domain 项目。
-- [ ] 创建 Application 项目。
-- [ ] 创建 Infrastructure 项目。
-- [ ] 创建 WebApi 项目。
-- [ ] 配置项目引用关系。
-- [ ] 配置 .NET 10。
-- [ ] 配置 EF Core 和 SQL Server Provider。
+> 2026-12-29：后端解决方案与 4 个项目已建成（`CityRelay.sln`，.NET 10，EF Core 10.0.16 + Microsoft.EntityFrameworkCore.SqlServer）；前端工程尚未创建。
+
+- [x] 创建后端解决方案。
+- [x] 创建 Domain 项目。
+- [x] 创建 Application 项目。
+- [x] 创建 Infrastructure 项目。
+- [x] 创建 WebApi 项目。
+- [x] 配置项目引用关系。
+- [x] 配置 .NET 10。
+- [x] 配置 EF Core 和 SQL Server Provider。
 - [ ] 创建前端 Vue 3 项目。
 - [ ] 配置 TypeScript。
 - [ ] 配置 Element Plus。
 - [ ] 配置 Pinia。
 - [ ] 配置 Vue Router。
-- [ ] 建立统一代码格式和命名规范。
+- [ ] 建立统一代码格式和命名规范（命名约定已见于 AGENTS.md/README，尚无 .editorconfig 等工程化配置）。
 
 ### 1.2 R3.1 数据库核验
 
-- [ ] 读取 R3.1 SQL Server 完整建库脚本。
-- [ ] 核对 25 张表的数量和名称。
-- [ ] 核对全部字段名称。
-- [ ] 核对全部字段数据类型。
-- [ ] 核对字段长度和数值精度。
-- [ ] 核对字段可空性。
-- [ ] 核对字段默认值。
-- [ ] 核对全部主键。
-- [ ] 核对全部外键。
-- [ ] 核对全部唯一约束。
-- [ ] 核对全部过滤唯一索引。
-- [ ] 核对全部普通索引。
-- [ ] 核对全部 CHECK 约束。
-- [ ] 核对全部复合外键。
-- [ ] 核对 ROWVERSION 字段。
-- [ ] 形成 SQL 与 OpenSpec 差异报告。
-- [ ] 处理并确认所有结构差异。
+> 2026-12-29：通过 R3.1 脚本实际执行、`02_建库后结构核验.sql` 全部通过、以及 EF Core 模型自动化逐项比对完成核对，证据见 `docs/database/06-R3.1建库核验与差异报告.md`（262 处差异）。「处理并确认所有结构差异」未完成。
+
+- [x] 读取 R3.1 SQL Server 完整建库脚本。
+- [x] 核对 25 张表的数量和名称。
+- [x] 核对全部字段名称。
+- [x] 核对全部字段数据类型。
+- [x] 核对字段长度和数值精度。
+- [x] 核对字段可空性。
+- [x] 核对字段默认值。
+- [x] 核对全部主键。
+- [x] 核对全部外键。
+- [x] 核对全部唯一约束。
+- [x] 核对全部过滤唯一索引。
+- [x] 核对全部普通索引。
+- [x] 核对全部 CHECK 约束。
+- [x] 核对全部复合外键。
+- [x] 核对 ROWVERSION 字段。
+- [x] 形成 SQL 与 OpenSpec 差异报告（06 报告，比对对象为 EF Core 模型与 R3.1 基线）。
+- [ ] 处理并确认所有结构差异（262 处；CON-001 车辆注销、CON-002 授权操作时间、CON-003 账户状态待项目负责人确认）。
 
 ### 1.3 SQL Server 实际执行
 
-- [ ] 创建独立测试数据库。
-- [ ] 执行 R3.1 完整建库脚本。
-- [ ] 执行建库后结构核验 SQL。
-- [ ] 检查数据库对象创建结果。
-- [ ] 检查索引和约束创建结果。
-- [ ] 保存执行日志。
-- [ ] 保存结构核验结果。
+> 2026-12-29：隔离验证库 `CityRelay_R31_Verify` 建成并保留；执行中发现并修复脚本缺陷 DDL-001（缺 `SET QUOTED_IDENTIFIER ON`），执行输出与核验结果已固化在 06 报告。
+
+- [x] 创建独立测试数据库。
+- [x] 执行 R3.1 完整建库脚本。
+- [x] 执行建库后结构核验 SQL。
+- [x] 检查数据库对象创建结果。
+- [x] 检查索引和约束创建结果。
+- [x] 保存执行日志（06 报告第 3、4 节）。
+- [x] 保存结构核验结果（06 报告第 3、9 节）。
 
 验收条件：
 
@@ -79,101 +87,111 @@
 
 ### 2.1 统一枚举
 
+> 2026-12-29：已建 13 个枚举（DriverStatus、DriverAuditStatus、VehicleType、VehicleAuditStatus、DriverVehicleAuthorizationStatus、FreightStatus、FreightAuditStatus、FreightVisibilityType、FreightPricingType、FreightLoadingTimeType、QuotationStatus、QuotationActionType、FreightDealStatus）。车辆授权类型、司机/车辆证件类型仍为裸 `byte` 字段；账户状态、后台角色状态、报价操作人类型、文件状态和分类、审计操作类型枚举未建。枚举值与 R3.1 CHECK 的一致性检查未执行。
+
 - [ ] 定义账户状态枚举。
 - [ ] 定义后台角色状态枚举。
-- [ ] 定义司机状态枚举。
-- [ ] 定义司机审核状态枚举。
+- [x] 定义司机状态枚举。
+- [x] 定义司机审核状态枚举。
 - [ ] 定义司机证件类型枚举。
-- [ ] 定义车辆状态枚举。
-- [ ] 定义车辆审核状态枚举。
-- [ ] 定义车辆类型枚举。
+- [ ] 定义车辆状态枚举（当前以 `IsCancelled` bit 表达，与基线 `VehicleStatus` 冲突，见 CON-001）。
+- [x] 定义车辆审核状态枚举。
+- [x] 定义车辆类型枚举。
 - [ ] 定义车辆证件类型枚举。
 - [ ] 定义车辆授权类型枚举。
-- [ ] 定义车辆授权状态枚举。
-- [ ] 定义货源状态枚举。
-- [ ] 定义货源审核状态枚举。
-- [ ] 定义货源可见性枚举。
-- [ ] 定义货源定价方式枚举。
-- [ ] 定义装货时间类型枚举。
-- [ ] 定义报价状态枚举。
-- [ ] 定义报价操作类型枚举。
+- [x] 定义车辆授权状态枚举。
+- [x] 定义货源状态枚举。
+- [x] 定义货源审核状态枚举。
+- [x] 定义货源可见性枚举。
+- [x] 定义货源定价方式枚举。
+- [x] 定义装货时间类型枚举。
+- [x] 定义报价状态枚举。
+- [x] 定义报价操作类型枚举。
 - [ ] 定义报价操作人类型枚举。
-- [ ] 定义成交状态枚举。
+- [x] 定义成交状态枚举。
 - [ ] 定义文件状态和分类枚举。
 - [ ] 定义审计操作类型枚举。
 - [ ] 检查所有枚举值与 R3.1 SQL CHECK 约束一致。
 
 ### 2.2 Entity 实体
 
-- [ ] 创建 Users。
-- [ ] 创建 UserIdentities。
-- [ ] 创建 UserSessions。
-- [ ] 创建 Roles。
-- [ ] 创建 Permissions。
-- [ ] 创建 UserRoles。
-- [ ] 创建 RolePermissions。
-- [ ] 创建 Drivers。
-- [ ] 创建 DriverCertificates。
-- [ ] 创建 DriverAuditRecords。
-- [ ] 创建 Vehicles。
-- [ ] 创建 VehicleCertificates。
-- [ ] 创建 DriverVehicles。
-- [ ] 创建 VehicleAuditRecords。
-- [ ] 创建 Freights。
-- [ ] 创建 FreightTargets。
-- [ ] 创建 FreightAttachments。
-- [ ] 创建 FreightAuditRecords。
-- [ ] 创建 Quotations。
-- [ ] 创建 QuotationRecords。
-- [ ] 创建 FreightDeals。
-- [ ] 创建 FreightDealRecords。
-- [ ] 创建 FileRecords。
-- [ ] 创建 SystemConfigurations。
-- [ ] 创建 AuditLogs。
+> 2026-12-29：25 个实体类全部创建于 `CityRelay.Domain/Entities/`，构建通过；字段与基线的一致性存在 262 处差异待对齐。
+
+- [x] 创建 Users。
+- [x] 创建 UserIdentities。
+- [x] 创建 UserSessions。
+- [x] 创建 Roles。
+- [x] 创建 Permissions。
+- [x] 创建 UserRoles。
+- [x] 创建 RolePermissions。
+- [x] 创建 Drivers。
+- [x] 创建 DriverCertificates。
+- [x] 创建 DriverAuditRecords。
+- [x] 创建 Vehicles。
+- [x] 创建 VehicleCertificates。
+- [x] 创建 DriverVehicles。
+- [x] 创建 VehicleAuditRecords。
+- [x] 创建 Freights。
+- [x] 创建 FreightTargets。
+- [x] 创建 FreightAttachments。
+- [x] 创建 FreightAuditRecords。
+- [x] 创建 Quotations。
+- [x] 创建 QuotationRecords。
+- [x] 创建 FreightDeals。
+- [x] 创建 FreightDealRecords。
+- [x] 创建 FileRecords。
+- [x] 创建 SystemConfigurations。
+- [x] 创建 AuditLogs。
 
 ### 2.3 Fluent API
 
-- [ ] 创建 UsersConfiguration。
-- [ ] 创建 UserIdentitiesConfiguration。
-- [ ] 创建 UserSessionsConfiguration。
-- [ ] 创建 RolesConfiguration。
-- [ ] 创建 PermissionsConfiguration。
-- [ ] 创建 UserRolesConfiguration。
-- [ ] 创建 RolePermissionsConfiguration。
-- [ ] 创建 DriversConfiguration。
-- [ ] 创建 DriverCertificatesConfiguration。
-- [ ] 创建 DriverAuditRecordsConfiguration。
-- [ ] 创建 VehiclesConfiguration。
-- [ ] 创建 VehicleCertificatesConfiguration。
-- [ ] 创建 DriverVehiclesConfiguration。
-- [ ] 创建 VehicleAuditRecordsConfiguration。
-- [ ] 创建 FreightsConfiguration。
-- [ ] 创建 FreightTargetsConfiguration。
-- [ ] 创建 FreightAttachmentsConfiguration。
-- [ ] 创建 FreightAuditRecordsConfiguration。
-- [ ] 创建 QuotationsConfiguration。
-- [ ] 创建 QuotationRecordsConfiguration。
-- [ ] 创建 FreightDealsConfiguration。
-- [ ] 创建 FreightDealRecordsConfiguration。
-- [ ] 创建 FileRecordsConfiguration。
-- [ ] 创建 SystemConfigurationsConfiguration。
-- [ ] 创建 AuditLogsConfiguration。
+> 2026-12-29：25 个 `IEntityTypeConfiguration` 全部创建于 `CityRelay.Infrastructure/Persistence/Configurations/`。
+
+- [x] 创建 UsersConfiguration。
+- [x] 创建 UserIdentitiesConfiguration。
+- [x] 创建 UserSessionsConfiguration。
+- [x] 创建 RolesConfiguration。
+- [x] 创建 PermissionsConfiguration。
+- [x] 创建 UserRolesConfiguration。
+- [x] 创建 RolePermissionsConfiguration。
+- [x] 创建 DriversConfiguration。
+- [x] 创建 DriverCertificatesConfiguration。
+- [x] 创建 DriverAuditRecordsConfiguration。
+- [x] 创建 VehiclesConfiguration。
+- [x] 创建 VehicleCertificatesConfiguration。
+- [x] 创建 DriverVehiclesConfiguration。
+- [x] 创建 VehicleAuditRecordsConfiguration。
+- [x] 创建 FreightsConfiguration。
+- [x] 创建 FreightTargetsConfiguration。
+- [x] 创建 FreightAttachmentsConfiguration。
+- [x] 创建 FreightAuditRecordsConfiguration。
+- [x] 创建 QuotationsConfiguration。
+- [x] 创建 QuotationRecordsConfiguration。
+- [x] 创建 FreightDealsConfiguration。
+- [x] 创建 FreightDealRecordsConfiguration。
+- [x] 创建 FileRecordsConfiguration。
+- [x] 创建 SystemConfigurationsConfiguration。
+- [x] 创建 AuditLogsConfiguration。
 
 ### 2.4 DbContext
 
-- [ ] 创建 LogisticsDbContext。
-- [ ] 注册全部实体配置。
-- [ ] 配置全部实体关系。
-- [ ] 配置自关联关系。
+> 2026-12-29：`CityRelayDbContext`（实际命名，非任务名 LogisticsDbContext）注册 25 个 DbSet，`ApplyConfigurationsFromAssembly` 加载全部配置类；迁移可生成 25 张表。与基线的差异仍待对齐。
+
+- [x] 创建 LogisticsDbContext（实际命名 `CityRelayDbContext`）。
+- [x] 注册全部实体配置。
+- [x] 配置全部实体关系。
+- [x] 配置自关联关系（UserSessions.ReplacedBySessionId 等）。
 - [ ] 配置循环引用关系。
-- [ ] 配置复合外键。
-- [ ] 配置过滤唯一索引。
-- [ ] 配置 CHECK 约束。
-- [ ] 配置 ROWVERSION。
-- [ ] 配置统一 UTC 时间字段处理。
-- [ ] 配置统一 UpdatedAt 更新策略。
+- [x] 配置复合外键（EF 侧存在 VehicleAuditRecords/VehicleCertificates 等复合外键，见 06 报告 5.2）。
+- [x] 配置过滤唯一索引（如 `UX_Vehicles_PlateNumberNormalized_Active`，过滤条件与基线不同，见 CON-001）。
+- [x] 配置 CHECK 约束（约束名与基线不一致，见 06 报告 5.2）。
+- [x] 配置 ROWVERSION（配置范围与基线的 11 张表不一致，见 06 报告 5.4）。
+- [ ] 配置统一 UTC 时间字段处理（当前为应用层手工 `DateTime.UtcNow`，无统一机制）。
+- [ ] 配置统一 UpdatedAt 更新策略（当前为应用层手工赋值，无拦截器）。
 
 ### 2.5 EF Core 映射验证
+
+> 2026-12-29：差异报告已产出（06 报告，覆盖当时已实现的 14 张表）；其后新增的 11 张表（DB06/07/08/13）尚未做基线比对。一致性检查与元数据测试未完成。
 
 - [ ] 检查实体字段与 SQL 字段一致性。
 - [ ] 检查实体类型与 SQL 类型一致性。
@@ -185,20 +203,22 @@
 - [ ] 检查复合关系映射。
 - [ ] 检查 ROWVERSION 映射。
 - [ ] 编写 EF Core 模型元数据测试。
-- [ ] 形成 EF Core 与 R3.1 差异报告。
+- [x] 形成 EF Core 与 R3.1 差异报告（`docs/database/06-R3.1建库核验与差异报告.md`，262 处差异）。
 
 验收条件：
 
 - 25 个实体全部完成。
 - 25 个配置类全部完成。
 - 主 DbContext 能正常构建。
-- EF Core 模型与 R3.1 SQL 一致。
+- EF Core 模型与 R3.1 SQL 一致（未达成）。
 
 ---
 
 ## 阶段三：数据库 Migration
 
-- [ ] 生成初始 Migration。
+> 2026-12-29：初始 Migration `20261229095731_InitialCreate` 已生成（覆盖 25 张表），但尚未在 SQL Server 执行并与 R3.1 基线比对；由于 EF 模型与基线存在 262 处差异，现阶段迁移结构不等同于基线。
+
+- [x] 生成初始 Migration。
 - [ ] 检查 Migration 创建的表。
 - [ ] 检查 Migration 创建的字段。
 - [ ] 检查 Migration 创建的外键。
@@ -221,43 +241,47 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ## 阶段四：用户与身份认证
 
+> 2026-12-29：`AuthService`（注册/登录/刷新/退出）+ `SecurityCryptoService`（HMAC-SHA256、AES-256-GCM、SHA-256 Token 哈希、HS256 JWT 签发）已实现并接入 `AuthController`；集成测试覆盖注册、重复注册拦截、登录、轮换、重放拒绝、单会话退出后拒绝刷新、禁用账户拒绝登录。注意：JWT 仅签发，`Program.cs` 尚未接入 JWT Bearer 认证/授权中间件。
+
 ### 4.1 用户账户
 
-- [ ] 实现用户注册。
-- [ ] 实现用户登录。
+- [x] 实现用户注册。
+- [x] 实现用户登录。
 - [ ] 实现用户资料查询。
 - [ ] 实现用户资料修改。
-- [ ] 实现用户账户状态管理。
+- [ ] 实现用户账户状态管理（登录/刷新时已有状态校验，管理功能未实现）。
 - [ ] 实现用户注销规则。
 
 ### 4.2 身份凭证
 
-- [ ] 实现登录身份创建。
-- [ ] 实现身份唯一性校验。
-- [ ] 实现敏感身份信息加密。
-- [ ] 实现 HMAC 摘要生成。
-- [ ] 实现身份凭证绑定。
+- [x] 实现登录身份创建。
+- [x] 实现身份唯一性校验（ProviderCode+Scope+HMAC 查重，Serializable 事务）。
+- [x] 实现敏感身份信息加密（AES-256-GCM）。
+- [x] 实现 HMAC 摘要生成。
+- [ ] 实现身份凭证绑定（当前仅注册时随新用户创建，向既有用户绑定身份的流程未实现）。
 - [ ] 实现身份凭证解绑规则。
 
 ### 4.3 Token 与会话
 
-- [ ] 实现 JWT Access Token。
-- [ ] 实现 Refresh Token。
-- [ ] 实现 Refresh Token Hash 存储。
-- [ ] 实现 Token 刷新。
-- [ ] 实现 Token 轮换。
-- [ ] 实现旧 Token 重放检测。
-- [ ] 实现主动退出。
-- [ ] 实现会话撤销。
-- [ ] 实现会话过期处理。
+- [x] 实现 JWT Access Token（HS256 自实现签发）。
+- [x] 实现 Refresh Token。
+- [x] 实现 Refresh Token Hash 存储（SHA-256）。
+- [x] 实现 Token 刷新。
+- [x] 实现 Token 轮换（ReplacedBySessionId 链）。
+- [x] 实现旧 Token 重放检测。
+- [x] 实现主动退出。
+- [x] 实现会话撤销（单会话与 RevokeAllSessions）。
+- [x] 实现会话过期处理（刷新时校验 ExpiresAt）。
 
 验收条件：
 
-用户可以安全注册、登录、刷新令牌和退出。
+用户可以安全注册、登录、刷新令牌和退出（服务层达成；接口层认证中间件未接入）。
 
 ---
 
 ## 阶段五：后台角色与权限
+
+> 2026-12-29：仅完成实体与配置层，业务服务与接口未开始。
 
 - [ ] 实现后台角色管理。
 - [ ] 实现后台权限管理。
@@ -277,6 +301,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 ---
 
 ## 阶段六：司机管理
+
+> 2026-12-29：仅完成实体与配置层，业务服务与接口未开始。
 
 - [ ] 实现司机资料创建。
 - [ ] 实现司机资料查询。
@@ -300,6 +326,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ## 阶段七：车辆管理
 
+> 2026-12-29：授权相关能力由变更 `db05-vehicle-authorization-service` 实现并经测试；车辆资料/证件/审核业务未开始。实体资格检查已在授权服务内实现，报价流程尚未建立。
+
 - [ ] 实现车辆创建。
 - [ ] 实现车辆查询。
 - [ ] 实现车辆修改。
@@ -312,12 +340,12 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 - [ ] 实现车辆禁用。
 - [ ] 实现车辆注销。
 - [ ] 实现司机本人车辆使用关系。
-- [ ] 实现车主授权司机使用车辆。
+- [x] 实现车主授权司机使用车辆。
 - [ ] 实现车主确认授权。
-- [ ] 实现车辆授权撤销。
+- [x] 实现车辆授权撤销。
 - [ ] 实现车辆授权过期。
-- [ ] 实现授权时间区间重叠校验。
-- [ ] 实现授权并发保护。
+- [x] 实现授权时间区间重叠校验（半开区间 `[StartAt, EndAt)`，11 个单元测试通过）。
+- [x] 实现授权并发保护（Serializable + `sp_getapplock`，并发场景验证未执行）。
 - [ ] 实现报价时车辆资格校验。
 
 验收条件：
@@ -327,6 +355,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 ---
 
 ## 阶段八：货源管理
+
+> 2026-12-29：仅完成实体与配置层，业务服务与接口未开始。
 
 ### 8.1 货源发布
 
@@ -381,6 +411,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ## 阶段九：报价与议价
 
+> 2026-12-29：仅完成实体与配置层，业务服务与接口未开始。
+
 ### 9.1 报价提交
 
 - [ ] 实现司机报价提交。
@@ -427,6 +459,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ## 阶段十：撮合成交记录
 
+> 2026-12-29：仅完成实体与配置层，业务服务与接口未开始。
+
 - [ ] 实现货主接受报价。
 - [ ] 实现接受报价权限校验。
 - [ ] 实现报价状态校验。
@@ -456,6 +490,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ## 阶段十一：文件管理
 
+> 2026-12-29：仅完成实体与配置层，业务服务与接口未开始。
+
 - [ ] 实现文件上传。
 - [ ] 实现文件实际类型校验。
 - [ ] 实现文件大小校验。
@@ -476,6 +512,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ## 阶段十二：系统配置与审计
 
+> 2026-12-29：仅完成实体与配置层，业务服务与接口未开始。
+
 - [ ] 实现系统配置查询。
 - [ ] 实现系统配置修改。
 - [ ] 实现配置权限检查。
@@ -493,6 +531,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 ---
 
 ## 阶段十三：前端业务页面
+
+> 2026-12-29：前端工程未创建，全部未开始。
 
 ### 13.1 用户模块
 
@@ -548,10 +588,12 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ### 14.1 单元测试
 
+> 2026-12-29：单元测试 11/11 通过，当前覆盖车辆授权时间区间规则。
+
 - [ ] 账户规则测试。
 - [ ] 身份凭证规则测试。
 - [ ] 司机资格测试。
-- [ ] 车辆授权测试。
+- [x] 车辆授权测试（`DriverVehicleAuthorizationPeriodRulesTests`，11 用例）。
 - [ ] 货源状态测试。
 - [ ] 货源版本测试。
 - [ ] 报价状态转换测试。
@@ -561,10 +603,12 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ### 14.2 集成测试
 
-- [ ] 注册登录集成测试。
+> 2026-12-29：集成测试 4/4 通过（含认证链路与 DB05 结构断言）。
+
+- [x] 注册登录集成测试（`AuthServiceIntegrationTests`：注册、重复注册拦截、登录、轮换、重放拒绝、退出后拒绝刷新、禁用账户拒绝登录）。
 - [ ] 司机审核集成测试。
 - [ ] 车辆审核集成测试。
-- [ ] 车辆授权集成测试。
+- [ ] 车辆授权集成测试（当前仅有 DB05 结构断言，授权业务场景未覆盖）。
 - [ ] 货源发布集成测试。
 - [ ] 货源审核集成测试。
 - [ ] 司机浏览货源集成测试。
@@ -575,6 +619,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 - [ ] 文件权限集成测试。
 
 ### 14.3 并发测试
+
+> 2026-12-29：并发保护已在授权服务实现（Serializable + `sp_getapplock`），并发场景测试全部未执行。
 
 - [ ] 同一司机并发提交报价。
 - [ ] 同一货源并发接受不同报价。
@@ -588,8 +634,10 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ### 14.4 安全测试
 
+> 2026-12-29：重放防护已有集成测试覆盖；JWT 认证中间件未接入，其余安全测试未开始。
+
 - [ ] JWT 认证测试。
-- [ ] Refresh Token 重放测试。
+- [x] Refresh Token 重放测试（含于认证集成测试）。
 - [ ] 用户资源越权测试。
 - [ ] 货主报价越权测试。
 - [ ] 司机报价越权测试。
@@ -599,6 +647,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 - [ ] SQL 注入防护测试。
 
 ### 14.5 业务闭环验收
+
+> 2026-12-29：未开始。
 
 - [ ] 个人货主成功注册。
 - [ ] 个人司机成功注册。
@@ -619,6 +669,8 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 ---
 
 ## 阶段十五：部署与交付
+
+> 2026-12-29：未开始。
 
 - [ ] 整理后端配置。
 - [ ] 整理前端生产构建配置。
@@ -664,3 +716,10 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 - 遗留问题。
 
 不得只修改任务勾选状态而不提供实际完成证据。
+
+### 2026-12-29 记录
+
+1. **阶段一 1.2/1.3 完成**：R3.1 建库脚本在隔离库 `CityRelay_R31_Verify` 实际执行成功，`02_建库后结构核验.sql` 全部通过；修复脚本缺陷 DDL-001（补 `SET QUOTED_IDENTIFIER ON`/`SET ANSI_NULLS ON`）。证据：`docs/database/06-R3.1建库核验与差异报告.md`。
+2. **阶段二大部分完成**：25 实体 + 25 配置 + `CityRelayDbContext`（25 DbSet）+ 初始 Migration `20261229095731_InitialCreate`（25 张表）。遗留：EF 模型与基线 262 处差异（CON-001/002/003 待确认）；DB06/07/08/13 共 11 张表未做基线比对；9 个枚举未建；UTC/UpdatedAt 统一机制未建。
+3. **阶段四服务层完成**：`AuthService`（注册/登录/刷新/轮换/重放防护/退出）+ `SecurityCryptoService`（HMAC/AES-GCM/JWT 签发）+ `AuthController`。遗留：JWT Bearer 认证中间件未接入、资料管理/身份绑定解绑/注销规则未实现。
+4. **测试证据**：`dotnet build` 0 警告 0 错误；`CityRelay.UnitTests` 11/11 通过；`CityRelay.IntegrationTests` 4/4 通过（本地 SQL Server 测试库，含认证链路集成测试）。

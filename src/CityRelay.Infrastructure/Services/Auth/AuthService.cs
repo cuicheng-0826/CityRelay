@@ -1,0 +1,270 @@
+using System.Data;
+using CityRelay.Application.Auth;
+using CityRelay.Domain.Entities.Users;
+using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Security;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace CityRelay.Infrastructure.Services.Auth;
+
+/// <summary>
+/// 用户与身份认证服务实现（DB01）。
+/// </summary>
+public sealed class AuthService : IAuthService
+{
+    private readonly CityRelayDbContext _dbContext;
+    private readonly SecurityCryptoService _crypto;
+    private readonly SecurityOptions _options;
+
+    public AuthService(
+        CityRelayDbContext dbContext,
+        SecurityCryptoService crypto,
+        IOptions<SecurityOptions> options)
+    {
+        _dbContext = dbContext;
+        _crypto = crypto;
+        _options = options.Value;
+    }
+
+    public async Task<AuthTokenResponse> RegisterAsync(
+        RegisterRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderAppScope);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.IdentityValue);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Nickname);
+
+        var providerCode = request.ProviderCode.Trim().ToUpperInvariant();
+        var scope = request.ProviderAppScope.Trim();
+        var identityHash = _crypto.ComputeIdentityHmac(request.IdentityValue);
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        var exists = await _dbContext.UserIdentities
+            .AnyAsync(
+                x => x.ProviderCode == providerCode
+                     && x.ProviderAppScope == scope
+                     && x.IdentityValueHash == identityHash,
+                cancellationToken);
+
+        if (exists)
+            throw new InvalidOperationException("该登录身份已存在，不能重复注册。");
+
+        var now = DateTime.UtcNow;
+        var user = new User
+        {
+            UserNo = GenerateNo("U"),
+            Nickname = request.Nickname.Trim(),
+            UserStatus = 1,
+            LastLoginAt = now,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _dbContext.Users.Add(user);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var identity = new UserIdentity
+        {
+            UserId = user.Id,
+            ProviderCode = providerCode,
+            ProviderAppScope = scope,
+            IdentityValueCiphertext = _crypto.EncryptSensitive(request.IdentityValue.Trim()),
+            IdentityValueHash = identityHash,
+            IsVerified = true,
+            VerifiedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _dbContext.UserIdentities.Add(identity);
+
+        var (response, session) = CreateSessionAndTokens(
+            user,
+            now,
+            request.ClientIp,
+            request.UserAgent);
+
+        _dbContext.UserSessions.Add(session);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return response;
+    }
+
+    public async Task<AuthTokenResponse> LoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderAppScope);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.IdentityValue);
+
+        var providerCode = request.ProviderCode.Trim().ToUpperInvariant();
+        var scope = request.ProviderAppScope.Trim();
+        var identityHash = _crypto.ComputeIdentityHmac(request.IdentityValue);
+
+        var identity = await _dbContext.UserIdentities
+            .Include(x => x.User)
+            .SingleOrDefaultAsync(
+                x => x.ProviderCode == providerCode
+                     && x.ProviderAppScope == scope
+                     && x.IdentityValueHash == identityHash,
+                cancellationToken);
+
+        if (identity is null)
+            throw new InvalidOperationException("登录身份不存在或凭证无效。");
+
+        if (identity.User.UserStatus != 1)
+            throw new InvalidOperationException("当前账户已被禁用或注销，无法登录。");
+
+        var now = DateTime.UtcNow;
+        identity.User.LastLoginAt = now;
+        identity.User.UpdatedAt = now;
+
+        var (response, session) = CreateSessionAndTokens(
+            identity.User,
+            now,
+            request.ClientIp,
+            request.UserAgent);
+
+        _dbContext.UserSessions.Add(session);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return response;
+    }
+
+    public async Task<AuthTokenResponse> RefreshAsync(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.RefreshToken);
+        var tokenHash = _crypto.HashRefreshToken(request.RefreshToken);
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable,
+            cancellationToken);
+
+        var oldSession = await _dbContext.UserSessions
+            .Include(x => x.User)
+            .SingleOrDefaultAsync(
+                x => x.RefreshTokenHash == tokenHash,
+                cancellationToken);
+
+        if (oldSession is null)
+            throw new InvalidOperationException("刷新令牌无效。");
+
+        var now = DateTime.UtcNow;
+
+        if (oldSession.RevokedAt is not null || oldSession.ReplacedBySessionId is not null)
+            throw new InvalidOperationException("刷新令牌已失效或已被轮换，禁止重放。");
+
+        if (oldSession.ExpiresAt <= now)
+            throw new InvalidOperationException("刷新令牌已过期。");
+
+        if (oldSession.User.UserStatus != 1)
+            throw new InvalidOperationException("当前账户已被禁用或注销，无法刷新令牌。");
+
+        var (response, newSession) = CreateSessionAndTokens(
+            oldSession.User,
+            now,
+            request.ClientIp,
+            request.UserAgent);
+
+        _dbContext.UserSessions.Add(newSession);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        oldSession.RevokedAt = now;
+        oldSession.LastUsedAt = now;
+        oldSession.ReplacedBySessionId = newSession.Id;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return response;
+    }
+
+    public async Task LogoutAsync(
+        LogoutRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+
+        if (request.RevokeAllSessions)
+        {
+            var activeSessions = await _dbContext.UserSessions
+                .Where(x => x.UserId == request.UserId && x.RevokedAt == null)
+                .ToListAsync(cancellationToken);
+
+            foreach (var session in activeSessions)
+            {
+                session.RevokedAt = now;
+            }
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            throw new ArgumentException("单会话退出必须提供 RefreshToken。");
+
+        var tokenHash = _crypto.HashRefreshToken(request.RefreshToken);
+        var target = await _dbContext.UserSessions
+            .SingleOrDefaultAsync(
+                x => x.UserId == request.UserId && x.RefreshTokenHash == tokenHash,
+                cancellationToken);
+
+        if (target is not null && target.RevokedAt is null)
+        {
+            target.RevokedAt = now;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private (AuthTokenResponse Response, UserSession Session) CreateSessionAndTokens(
+        User user,
+        DateTime now,
+        string? clientIp,
+        string? userAgent)
+    {
+        var (accessToken, accessExpiresAt) = _crypto.IssueAccessToken(
+            user.Id,
+            user.UserNo,
+            user.Nickname,
+            now);
+
+        var refreshToken = _crypto.GenerateRefreshToken();
+        var refreshExpiresAt = now.AddDays(_options.RefreshTokenDays);
+
+        var session = new UserSession
+        {
+            SessionNo = GenerateNo("S"),
+            UserId = user.Id,
+            RefreshTokenHash = _crypto.HashRefreshToken(refreshToken),
+            ExpiresAt = refreshExpiresAt,
+            CreatedAt = now,
+            ClientIp = clientIp,
+            UserAgent = userAgent
+        };
+
+        var response = new AuthTokenResponse(
+            user.Id,
+            user.UserNo,
+            user.Nickname,
+            accessToken,
+            accessExpiresAt,
+            refreshToken,
+            refreshExpiresAt);
+
+        return (response, session);
+    }
+
+    private static string GenerateNo(string prefix)
+    {
+        return $"{prefix}{DateTime.UtcNow:yyyyMMddHHmmss}{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+    }
+}
