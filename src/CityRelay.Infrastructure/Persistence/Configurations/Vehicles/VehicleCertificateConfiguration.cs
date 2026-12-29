@@ -114,5 +114,11 @@ public sealed class VehicleCertificateConfiguration : IEntityTypeConfiguration<V
             .HasForeignKey(x => x.AuditedByUserId)
             .HasConstraintName("FK_VehicleCertificates_Auditor")
             .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne<CityRelay.Domain.Entities.Infrastructure.FileRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.FileId)
+            .HasConstraintName("FK_VehicleCertificates_File")
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

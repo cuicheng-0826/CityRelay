@@ -127,5 +127,17 @@ public sealed class DriverCertificateConfiguration
             .HasForeignKey(x => x.AuditedByUserId)
             .HasConstraintName("FK_DriverCertificates_Auditor")
             .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne<CityRelay.Domain.Entities.Infrastructure.FileRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.FrontFileId)
+            .HasConstraintName("FK_DriverCertificates_FrontFile")
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne<CityRelay.Domain.Entities.Infrastructure.FileRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.BackFileId)
+            .HasConstraintName("FK_DriverCertificates_BackFile")
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

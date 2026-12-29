@@ -66,7 +66,10 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.NoAction);
 
-        // AvatarFileId -> FileRecords.Id
-        // 等 DB13 FileRecords 映射完成后再添加外键。
+        builder.HasOne<CityRelay.Domain.Entities.Infrastructure.FileRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.AvatarFileId)
+            .HasConstraintName("FK_Users_AvatarFile")
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }

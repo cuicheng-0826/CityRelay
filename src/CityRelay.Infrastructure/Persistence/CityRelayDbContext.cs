@@ -1,6 +1,10 @@
-﻿using CityRelay.Domain.Entities.Users;
-using CityRelay.Domain.Entities.Permissions;
+﻿using CityRelay.Domain.Entities.Deals;
 using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Entities.Freights;
+using CityRelay.Domain.Entities.Infrastructure;
+using CityRelay.Domain.Entities.Permissions;
+using CityRelay.Domain.Entities.Quotations;
+using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Entities.Vehicles;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,6 +44,30 @@ public sealed class CityRelayDbContext : DbContext
         => Set<DriverVehicle>();
     public DbSet<VehicleAuditRecord> VehicleAuditRecords
         => Set<VehicleAuditRecord>();
+
+    // DB06：货源管理
+    public DbSet<Freight> Freights => Set<Freight>();
+    public DbSet<FreightTarget> FreightTargets => Set<FreightTarget>();
+    public DbSet<FreightAttachment> FreightAttachments
+        => Set<FreightAttachment>();
+    public DbSet<FreightAuditRecord> FreightAuditRecords
+        => Set<FreightAuditRecord>();
+
+    // DB07：报价管理
+    public DbSet<Quotation> Quotations => Set<Quotation>();
+    public DbSet<QuotationRecord> QuotationRecords
+        => Set<QuotationRecord>();
+
+    // DB08：撮合成交记录
+    public DbSet<FreightDeal> FreightDeals => Set<FreightDeal>();
+    public DbSet<FreightDealRecord> FreightDealRecords
+        => Set<FreightDealRecord>();
+
+    // DB13：系统基础设施
+    public DbSet<FileRecord> FileRecords => Set<FileRecord>();
+    public DbSet<SystemConfiguration> SystemConfigurations
+        => Set<SystemConfiguration>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
