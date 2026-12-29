@@ -9,7 +9,7 @@ namespace CityRelay.IntegrationTests.Infrastructure;
 /// SQL Server 集成测试数据库。
 /// 每次测试运行创建独立数据库，结束后自动删除。
 /// </summary>
-internal sealed class SqlServerTestDatabase : IAsyncDisposable
+public sealed class SqlServerTestDatabase : IAsyncDisposable
 {
     private readonly string _masterConnectionString;
 
