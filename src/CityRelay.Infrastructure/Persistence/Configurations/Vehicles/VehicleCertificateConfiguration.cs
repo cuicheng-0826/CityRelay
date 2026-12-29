@@ -1,4 +1,5 @@
 ﻿using CityRelay.Domain.Entities.Vehicles;
+using CityRelay.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -61,7 +62,7 @@ public sealed class VehicleCertificateConfiguration
 
         builder.Property(x => x.AuditStatus)
             .HasConversion<byte>()
-            .HasDefaultValue((byte)1)
+            .HasDefaultValue(VehicleAuditStatus.NotSubmitted)
             .IsRequired();
 
         builder.Property(x => x.SubmittedAt)
