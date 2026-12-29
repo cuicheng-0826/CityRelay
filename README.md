@@ -46,6 +46,7 @@ CityRelay/
 | [03-关系索引与约束.md](docs/database/03-关系索引与约束.md) | 关系、索引与约束定义 |
 | [04-事务并发与状态规则.md](docs/database/04-事务并发与状态规则.md) | 事务、并发与状态机规则 |
 | [05-待统一复核事项.md](docs/database/05-待统一复核事项.md) | 冻结前待复核与差异清单 |
+| [06-R3.1建库核验与差异报告.md](docs/database/06-R3.1建库核验与差异报告.md) | 建库执行与结构核验结果、脚本缺陷修复、EF Core 模型与基线差异清单 |
 | [sql/README.md](docs/database/sql/README.md) | 建库脚本执行顺序、前提与未由 DDL 解决的业务规则 |
 | [sql/01_城际物流平台_V1.0_完整建库脚本_R3.1.sql](docs/database/sql/01_城际物流平台_V1.0_完整建库脚本_R3.1.sql) | 25 张表完整建库 DDL（非升级脚本，不可重复执行） |
 | [sql/02_建库后结构核验.sql](docs/database/sql/02_建库后结构核验.sql) | 建库后表数量、外键删除规则、过滤索引与复合外键核验 |
@@ -53,7 +54,7 @@ CityRelay/
 
 模块与表数：DB01 用户与身份认证（3）、DB03 角色权限（4）、DB04 司机管理（3）、DB05 车辆管理（4）、DB06 货源管理（4）、DB07 报价管理（2）、DB08 撮合成交记录（2）、DB13 系统基础设施（3），合计 **25 张表**。DB02、DB09–DB12 一期不建表，表号不得重新编号。
 
-> 注意：R3.1 建库脚本尚未在目标 SQL Server 完成全面执行与结构核验，EF Core Migration 亦未生成；不得视为"数据库已验证通过"。
+> 注意：R3.1 建库脚本已于 2026-12-29 在 SQL Server 2025 隔离库执行并通过结构核验；EF Core 模型尚未与基线对齐、Migration 尚未生成，不得视为"数据库已全面验证通过"。
 
 ### 2.2 `docs/openspec/` — OpenSpec 基线、变更与配套文档
 
@@ -137,8 +138,12 @@ dotnet run --project src/CityRelay.WebApi
 | `dotnet build CityRelay.sln` | 成功，0 警告、0 错误 |
 | `CityRelay.UnitTests` | 11 通过 / 0 失败 |
 | `CityRelay.IntegrationTests` | 3 通过 / 0 失败（使用本地 SQL Server 测试库） |
+| R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`） | 执行成功，25 张表全部创建 |
+| `02_建库后结构核验.sql` | 全部通过：25 张表 OK、非 NO ACTION 外键为空、5 个过滤唯一索引与 3 个复合外键命中 |
+| `openspec validate --all --strict`（OpenSpec CLI 2.2.0） | 10/10 通过（8 个基线 spec + 2 个 change），0 失败 0 警告 |
+| EF Core 模型 vs R3.1 基线比对 | 262 处结构差异，见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) |
 
-> 上述结果仅代表本机当时状态；未执行 R3.1 完整建库脚本核验、EF Core Migration 验证与 OpenSpec CLI 校验，不得据此宣称数据库基线已全面验证通过。
+> 建库脚本已实际执行并通过核验，但 EF Core 模型与 R3.1 基线尚未对齐、初始 Migration 尚未生成，因此不得宣称数据库基线已全面验证通过。
 
 ---
 
@@ -147,12 +152,13 @@ dotnet run --project src/CityRelay.WebApi
 1. 行为或架构变更遵循 OpenSpec 工作流：在 `docs/openspec/changes/<change-name>/` 建立 `proposal.md`、`tasks.md`、相关 `specs/<capability>/spec.md` delta，必要时补充 `design.md`；实现与验证完成后再按归档流程并入基线 `specs/`，不得直接改写基线规范。详见 [docs/AGENTS.md](docs/AGENTS.md)。
 2. 不得擅自扩大一期范围、修改已确定的 25 张表结构或业务状态编码；不得为代码方便改变数据库设计。
 3. 修改行为时同步补充自动化测试；未实际运行并检查结果，不得声称构建、测试、迁移或 OpenSpec 校验成功。
-4. 当前变更 `db05-vehicle-authorization-service` 的 `tasks.md` 勾选状态可能滞后于代码，实际进度以真实源码与测试结果为准。
+4. OpenSpec 校验方式：在 `docs/` 目录执行 `openspec validate --all --strict`（`docs/` 为 OpenSpec 根，配置见 `docs/openspec/config.yaml`）；基线 spec 须包含 `## Purpose`、`## Requirements`，每条 `### Requirement:` 至少有一个 `#### Scenario:`。
 
 ## 7. 待复核与后续工作
 
+- [ ] **P0** 解决 EF Core 与基线的语义冲突：车辆注销（`IsCancelled` vs `VehicleStatus = 3`）、`DriverVehicles.AuthorizedAt` 与 `RevocationReason` 是否补入基线、`Users.AccountStatus` vs `UserStatus`——详见差异报告 CON-001 ~ CON-003，需项目负责人确认。
+- [ ] **P1** 按 R3.1 基线修订 14 张表的实体与 Fluent API（列名、类型、可空性、`UQ_*`/`UX_*` 命名、CHECK 约束、外键），使 EF 模型与基线逐项一致。
 - [ ] 对照 R3.1 SQL 基线完成 DB05 全量实体与配置复核；其中 `DriverVehicleConfiguration` 中 `CK_DriverVehicles_RevocationFields` 存在重复定义，需确认与数据库约束的一致性。
-- [ ] 在目标 SQL Server 执行 R3.1 完整建库脚本与 `02_建库后结构核验.sql`，形成差异报告。
 - [ ] 补齐 DB06–DB08、DB13 共 11 张表的实体与配置，生成并验证初始 EF Core Migration。
 - [ ] 实现身份认证、RBAC、审核、货源、报价、成交及文件审计等核心业务与事务/并发测试。
 - [ ] 完成 DB05 授权并发场景的集成测试与 OpenSpec 变更归档。

@@ -10,11 +10,15 @@ SQL Server 完整建库脚本
 1. 本脚本面向全新空库，不是升级/迁移脚本；不要直接在已有业务库重复执行。
 2. 所有时间按 UTC 写入；UpdatedAt 的 UPDATE 维护由 EF Core 应用层负责。
 3. 跨表业务规则、时间区间不重叠、状态机、事务原子性仍需服务层实现。
-4. 本脚本尚未在真实 SQL Server 实例执行验证；上线前必须在隔离测试库执行并通过集成测试。
+4. 本脚本已于 2026-12-29 在 SQL Server 2025 隔离测试库实际执行并通过建库后结构核验；上线前仍需在目标环境复验并通过集成测试。
 5. 外键统一 ON DELETE NO ACTION；历史表不级联删除。
+6. 脚本强制 QUOTED_IDENTIFIER/ANSI_NULLS 为 ON：过滤唯一索引依赖该设置，
+   部分客户端（如 sqlcmd/ODBC 默认 QUOTED_IDENTIFIER OFF）否则会在建索引时报错。
 */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
 
 BEGIN TRY
     BEGIN TRANSACTION;

@@ -1,250 +1,258 @@
-- # 报价与议价规格
+# 报价与议价规格
 
-  ## 1. 概述
+## Purpose
 
-  本模块负责司机报价、货主议价、司机响应、报价状态管理和报价历史。
+本模块负责司机报价、货主议价、司机响应、报价状态管理和报价历史。
 
-  涉及数据库表：
+涉及数据库表：DB07.Quotations、DB07.QuotationRecords。
 
-  - Quotations
-  - QuotationRecords
+## Requirements
 
-  ## 2. 报价创建
+### Requirement: REQ-QUOTATION-001 报价主体
 
-  ### REQ-QUOTATION-001 报价主体
+每份报价 MUST 关联 FreightId、DriverId、VehicleId、FreightVersion，QuotationNo MUST 唯一。
 
-  每份报价必须关联：
+#### Scenario: 提交报价
 
-  - FreightId。
-  - DriverId。
-  - VehicleId。
-  - FreightVersion。
+- **WHEN** 司机对货源提交报价
+- **THEN** 系统创建 Quotation 记录并关联货源、司机、车辆与提交时的货源版本
+- **AND** 生成唯一 QuotationNo
 
-  QuotationNo 必须唯一。
+### Requirement: REQ-QUOTATION-002 报价资格
 
-  ### REQ-QUOTATION-002 报价资格
+司机提交报价时 MUST 检查用户账户状态、司机状态、司机审核状态、必要司机证件、车辆状态、车辆审核状态、必要车辆证件、司机车辆授权、货源状态、货源可见性和货源版本。任何必要条件不满足时，MUST 拒绝提交报价。
 
-  司机提交报价时必须检查：
+#### Scenario: 资格齐备允许报价
 
-  1. 用户账户状态。
-  2. 司机状态。
-  3. 司机审核状态。
-  4. 必要司机证件。
-  5. 车辆状态。
-  6. 车辆审核状态。
-  7. 必要车辆证件。
-  8. 司机车辆授权。
-  9. 货源状态。
-  10. 货源可见性。
-  11. 货源版本。
+- **GIVEN** 司机、车辆、证件、授权与货源状态全部满足要求
+- **WHEN** 司机提交报价
+- **THEN** 系统接受该报价
+- **AND** 报价状态为待货主确认
 
-  任何必要条件不满足时，拒绝提交报价。
+#### Scenario: 车辆授权无效被拒绝
 
-  ### REQ-QUOTATION-003 报价金额
+- **GIVEN** 司机使用他人车辆但没有有效授权
+- **WHEN** 该司机提交报价
+- **THEN** 系统拒绝提交
+- **AND** 不产生报价记录
 
-  QuotationAmount 必须大于零。
+### Requirement: REQ-QUOTATION-003 报价金额
 
-  报价币种必须与货源 CurrencyCode 一致。
+QuotationAmount MUST 大于零，报价币种 MUST 与货源 CurrencyCode 一致。
 
-  定价规则：
+定价规则 MUST 为：固定价格下司机报价必须等于 ExpectedPrice；自由报价下司机可以自行填写金额；固定价格可议价下允许司机提出不同金额并进行协商。金额规则 MUST 由服务层校验。
 
-  - 固定价格：司机报价必须等于 ExpectedPrice。
-  - 自由报价：司机可以自行填写金额。
-  - 固定价格可议价：允许司机提出不同金额并进行协商。
+#### Scenario: 固定价格报价必须等于预期价格
 
-  金额规则必须由服务层校验。
+- **GIVEN** 货源定价模式为固定价格且 ExpectedPrice 为 1000.00
+- **WHEN** 司机提交金额为 1200.00 的报价
+- **THEN** 系统拒绝提交
+- **AND** 仅接受与 ExpectedPrice 相等的金额
 
-  ### REQ-QUOTATION-004 车辆快照
+#### Scenario: 自由报价允许自定金额
 
-  报价提交时保存：
+- **GIVEN** 货源定价模式为自由报价
+- **WHEN** 司机提交 1200.00 的报价
+- **THEN** 系统接受该报价
+- **AND** 报价金额大于零
 
-  - VehiclePlateNumberSnapshot。
-  - VehicleTypeSnapshot。
-  - VehicleLengthSnapshot。
-  - VehicleLoadWeightSnapshot。
+### Requirement: REQ-QUOTATION-004 车辆快照
 
-  后续车辆信息修改不得改变已有报价快照。
+报价提交时 MUST 保存 VehiclePlateNumberSnapshot、VehicleTypeSnapshot、VehicleLengthSnapshot、VehicleLoadWeightSnapshot。后续车辆信息修改 MUST NOT 改变已有报价快照。
 
-  ## 3. 有效报价唯一性
+#### Scenario: 报价快照固化
 
-  ### REQ-QUOTATION-005 有效报价限制
+- **WHEN** 报价被创建
+- **THEN** 系统写入当时的车辆车牌、车型、车长与载重快照
+- **AND** 快照不随后续车辆资料修改而变化
 
-  同一司机对同一货源只能有一份占用待处理名额的报价。
+### Requirement: REQ-QUOTATION-005 有效报价限制
 
-  通过过滤唯一索引实现：
+同一司机对同一货源 MUST 只能有一份占用待处理名额的报价，通过过滤唯一索引实现：
 
-  ```
-  CREATE UNIQUE INDEX UX_Quotations_Active_Freight_Driver
-  ON dbo.Quotations(FreightId, DriverId)
-  WHERE IsActive = 1;
-  ```
+```sql
+CREATE UNIQUE INDEX UX_Quotations_Active_Freight_Driver
+ON dbo.Quotations(FreightId, DriverId)
+WHERE IsActive = 1;
+```
 
-  ### REQ-QUOTATION-006 IsActive 含义
+#### Scenario: 重复有效报价被拦截
 
-  IsActive 仅表示报价是否占用待处理报价名额。
+- **GIVEN** 某司机对某货源已有一份有效报价
+- **WHEN** 该司机再次提交报价
+- **THEN** 过滤唯一索引拦截重复
+- **AND** 既有有效报价保持不变
 
-  它不表示报价历史是否存在，也不表示报价记录是否曾经有效。
+### Requirement: REQ-QUOTATION-006 IsActive 含义
 
-  状态与 IsActive 必须一致：
+IsActive MUST 仅表示报价是否占用待处理报价名额，MUST NOT 表示报价历史是否存在，也 MUST NOT 表示报价记录是否曾经有效。
 
-  | QuotationStatus | 含义       | IsActive |
-  | --------------- | ---------- | -------- |
-  | 1               | 待货主确认 | 1        |
-  | 2               | 议价中     | 1        |
-  | 3               | 已接受     | 0        |
-  | 4               | 已拒绝     | 0        |
-  | 5               | 已撤回     | 0        |
-  | 6               | 已失效     | 0        |
-  | 7               | 已成交     | 0        |
+状态与 IsActive MUST 一致：
 
-  数据库 CHECK 约束应保证该关系。
+| QuotationStatus | 含义       | IsActive |
+| --------------- | ---------- | -------- |
+| 1               | 待货主确认 | 1        |
+| 2               | 议价中     | 1        |
+| 3               | 已接受     | 0        |
+| 4               | 已拒绝     | 0        |
+| 5               | 已撤回     | 0        |
+| 6               | 已失效     | 0        |
+| 7               | 已成交     | 0        |
 
-  ## 4. 报价状态
+数据库 CHECK 约束 MUST 保证该关系。
 
-  ### REQ-QUOTATION-007 状态定义
+#### Scenario: 状态与 IsActive 保持一致
 
-  QuotationStatus：
+- **WHEN** 报价状态变更为已接受、已拒绝、已撤回、已失效或已成交
+- **THEN** 系统同步更新 IsActive 为 0
+- **AND** CHECK 约束拦截不一致的数据写入
 
-  1. 待货主确认。
-  2. 议价中。
-  3. 已接受。
-  4. 已拒绝。
-  5. 已撤回。
-  6. 已失效。
-  7. 已成交。
+### Requirement: REQ-QUOTATION-007 状态定义
 
-  ### REQ-QUOTATION-008 报价状态转换
+QuotationStatus MUST 取 1 待货主确认、2 议价中、3 已接受、4 已拒绝、5 已撤回、6 已失效、7 已成交。
 
-  司机提交报价后进入待货主确认。
+#### Scenario: 状态取值受控
 
-  货主发起议价后进入议价中。
+- **WHEN** 系统写入报价状态
+- **THEN** 只使用 1 至 7 的既定取值
+- **AND** 与数据库 CHECK 约束一致
 
-  司机提出新金额后保持议价中。
+### Requirement: REQ-QUOTATION-008 报价状态转换
 
-  司机接受货主提出的议价金额后，报价回到待货主确认状态，等待货主最终确认。
+司机提交报价后 MUST 进入待货主确认；货主发起议价后 MUST 进入议价中；司机提出新金额后 MUST 保持议价中；司机接受货主提出的议价金额后 MUST 回到待货主确认状态等待货主最终确认；货主接受报价后 MUST 进入接受状态并在同一事务中完成成交；货主拒绝报价后 MUST 进入已拒绝；司机撤回报价后 MUST 进入已撤回；因货源版本变化或其他业务条件导致报价不再有效时 MUST 进入已失效；成交完成后 MUST 进入已成交。
 
-  货主接受报价后进入接受状态，并在同一事务中完成成交。
+#### Scenario: 议价往返
 
-  货主拒绝报价后进入已拒绝。
+- **GIVEN** 报价处于待货主确认
+- **WHEN** 货主发起议价后司机提出新金额
+- **THEN** 报价状态为议价中
+- **AND** NegotiationRound 按规则递增
 
-  司机撤回报价后进入已撤回。
+#### Scenario: 司机接受货主议价金额
 
-  货源版本变化或其他业务条件导致报价不再有效时进入已失效。
+- **GIVEN** 货主已提出议价金额且报价处于议价中
+- **WHEN** 司机接受该议价金额
+- **THEN** 报价状态回到待货主确认
+- **AND** 等待货主最终确认
 
-  成交完成后进入已成交。
+### Requirement: REQ-QUOTATION-009 议价金额
 
-  ## 5. 议价规则
+每次一方成功提出新的金额时，NegotiationRound MUST 增加 1，LastNegotiatedAt MUST 更新为当前 UTC 时间。
 
-  ### REQ-QUOTATION-009 议价金额
+#### Scenario: 议价轮次递增
 
-  每次一方成功提出新的金额时，NegotiationRound 增加 1。
+- **WHEN** 任一方成功提出新的报价金额
+- **THEN** NegotiationRound 增加 1
+- **AND** LastNegotiatedAt 更新为当前 UTC 时间
 
-  LastNegotiatedAt 更新为当前 UTC 时间。
+### Requirement: REQ-QUOTATION-010 议价历史
 
-  ### REQ-QUOTATION-010 议价历史
+每次成功的报价金额变化 MUST 新增 QuotationRecords。历史记录 MUST 至少保存 SequenceNumber、ActionType、PreviousAmount、CurrentAmount、PreviousStatus、CurrentStatus、OperatorUserId、OperatorType、CreatedAt。
 
-  每次成功的报价金额变化都必须新增 QuotationRecords。
+#### Scenario: 金额变化留痕
 
-  历史记录至少保存：
+- **WHEN** 报价金额发生变化
+- **THEN** 系统新增一条 QuotationRecords 记录
+- **AND** 记录前后金额、前后状态与操作人
 
-  - SequenceNumber。
-  - ActionType。
-  - PreviousAmount。
-  - CurrentAmount。
-  - PreviousStatus。
-  - CurrentStatus。
-  - OperatorUserId。
-  - OperatorType。
-  - CreatedAt。
+### Requirement: REQ-QUOTATION-011 议价操作类型
 
-  ### REQ-QUOTATION-011 议价操作类型
+ActionType MUST 取 1 司机提交报价、2 司机修改报价、3 货主发起议价、4 司机提出新金额、5 货主接受报价、6 货主拒绝报价、7 司机撤回报价、8 系统失效报价、9 系统完成成交、10 司机接受货主提出的议价金额。
 
-  ActionType：
+ActionType=4 表示司机提出新的金额，ActionType=10 表示司机接受当前货主提出的议价金额，两者 MUST NOT 混用。
 
-  1. 司机提交报价。
-  2. 司机修改报价。
-  3. 货主发起议价。
-  4. 司机提出新金额。
-  5. 货主接受报价。
-  6. 货主拒绝报价。
-  7. 司机撤回报价。
-  8. 系统失效报价。
-  9. 系统完成成交。
-  10. 司机接受货主提出的议价金额。
+#### Scenario: 区分提出新金额与接受议价
 
-  ActionType=4 表示司机提出新的金额。
+- **WHEN** 司机提交新的金额
+- **THEN** 历史记录使用 ActionType=4
+- **AND** 不使用 ActionType=10
 
-  ActionType=10 表示司机接受当前货主提出的议价金额。
+#### Scenario: 司机接受货主议价金额
 
-  两者不得混用。
+- **WHEN** 司机接受货主当前提出的议价金额
+- **THEN** 历史记录使用 ActionType=10
+- **AND** 不使用 ActionType=4
 
-  ### REQ-QUOTATION-012 历史金额
+### Requirement: REQ-QUOTATION-012 历史金额
 
-  首次报价：
+首次报价时 PreviousAmount MUST 为空、CurrentAmount MUST 为首次报价金额；金额修改时 PreviousAmount MUST 为修改前金额、CurrentAmount MUST 为修改后金额。不改变金额的状态操作可以记录相同的前后金额。
 
-  PreviousAmount 为空。
+#### Scenario: 首次报价历史
 
-  CurrentAmount 为首次报价金额。
+- **WHEN** 记录司机首次报价的历史
+- **THEN** PreviousAmount 为空
+- **AND** CurrentAmount 等于首次报价金额
 
-  金额修改：
+#### Scenario: 修改金额历史
 
-  PreviousAmount 为修改前金额。
+- **WHEN** 记录报价金额修改
+- **THEN** PreviousAmount 等于修改前金额
+- **AND** CurrentAmount 等于修改后金额
 
-  CurrentAmount 为修改后金额。
+### Requirement: REQ-QUOTATION-013 货源版本绑定
 
-  不改变金额的状态操作可以记录相同的前后金额。
+报价 MUST 保存提交时的 FreightVersion。货主接受报价时 MUST 重新校验报价版本与货源当前版本一致，版本不一致的报价 MUST NOT 被接受。
 
-  ## 6. 报价版本
+#### Scenario: 版本一致可接受
 
-  ### REQ-QUOTATION-013 货源版本绑定
+- **GIVEN** 报价的 FreightVersion 与货源当前版本一致
+- **WHEN** 货主接受该报价
+- **THEN** 版本校验通过
+- **AND** 进入接受流程
 
-  报价必须保存提交时的 FreightVersion。
+#### Scenario: 版本不一致被拒绝
 
-  货主接受报价时，必须重新校验报价版本与货源当前版本一致。
+- **GIVEN** 货源版本已递增，报价仍绑定旧版本
+- **WHEN** 货主尝试接受该报价
+- **THEN** 系统拒绝接受
+- **AND** 不产生成交记录
 
-  版本不一致的报价不得接受。
+### Requirement: REQ-QUOTATION-014 SequenceNumber
 
-  ## 7. 报价历史序号
+同一报价的历史序号 MUST 从 1 开始递增，唯一维度为 QuotationId + SequenceNumber。系统 MUST NOT 使用无锁 MAX(SequenceNumber)+1，必须通过锁定报价主记录或其他并发安全方式生成序号。报价主表状态更新和历史记录新增 MUST 在同一事务中完成。
 
-  ### REQ-QUOTATION-014 SequenceNumber
+#### Scenario: 序号连续且唯一
 
-  同一报价的历史序号从 1 开始递增。
+- **WHEN** 报价依次产生多条历史
+- **THEN** SequenceNumber 从 1 开始连续递增
+- **AND** 同一 QuotationId 下不出现重复序号
 
-  唯一维度：
+#### Scenario: 并发写入历史
 
-  QuotationId + SequenceNumber。
+- **GIVEN** 同一报价存在并发历史写入
+- **WHEN** 多个事务同时追加历史
+- **THEN** 系统生成的序号互不重复
+- **AND** 唯一约束拦截冲突写入
 
-  不能使用无锁 MAX(SequenceNumber)+1。
+### Requirement: REQ-QUOTATION-015 接受资格
 
-  必须通过锁定报价主记录或其他并发安全方式生成序号。
+货主接受报价前 MUST 校验：当前操作人是货源发布人、货源处于允许成交的状态、报价属于该货源、报价状态允许接受、报价 FreightVersion 与货源当前版本一致、司机和车辆仍满足业务资格、车辆授权仍有效、报价金额和币种有效。
 
-  报价主表状态更新和历史记录新增必须在同一事务中完成。
+#### Scenario: 资格齐备允许接受
 
-  ## 8. 报价接受
+- **GIVEN** 货主是货源发布人且货源状态允许成交
+- **AND** 报价状态、版本、司机车辆资格、授权、金额与币种均有效
+- **WHEN** 货主接受该报价
+- **THEN** 系统通过全部校验
+- **AND** 在同一事务中完成接受与成交
 
-  ### REQ-QUOTATION-015 接受资格
+#### Scenario: 授权已失效被拒绝
 
-  货主接受报价前必须校验：
+- **GIVEN** 报价对应的车辆授权在报价后已失效
+- **WHEN** 货主接受该报价
+- **THEN** 系统拒绝接受
+- **AND** 不创建成交记录
 
-  - 当前操作人是货源发布人。
-  - 货源处于允许成交的状态。
-  - 报价属于该货源。
-  - 报价状态允许接受。
-  - 报价 FreightVersion 与货源当前版本一致。
-  - 司机和车辆仍满足业务资格。
-  - 车辆授权仍有效。
-  - 报价金额和币种有效。
+## 验收标准
 
-  ## 9. 验收标准
-
-  - 司机可以提交有效报价。
-  - 不符合资格的司机无法报价。
-  - 重复有效报价被阻止。
-  - 固定价格报价金额校验正确。
-  - 自由报价允许司机自定金额。
-  - 固定价格可议价允许协商。
-  - 报价状态转换正确。
-  - 每次金额变化都有历史。
-  - 历史序号不会发生并发重复。
-  - 货源版本变化后旧报价不能被接受。
-  - 报价与车辆快照保持稳定。
+- 司机可以提交有效报价。
+- 不符合资格的司机无法报价。
+- 重复有效报价被阻止。
+- 固定价格报价金额校验正确。
+- 自由报价允许司机自定金额。
+- 固定价格可议价允许协商。
+- 报价状态转换正确。
+- 每次金额变化都有历史。
+- 历史序号不会发生并发重复。
+- 货源版本变化后旧报价不能被接受。
+- 报价与车辆快照保持稳定。

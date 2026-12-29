@@ -1,0 +1,46 @@
+schema: spec-driven
+
+# 项目上下文（仅保留 agent 无法从代码直接推断的项目级约束）
+context: |
+  项目名称：城际物流平台 V1.0（仓库 CityRelay）。
+  定位：面向个人货主与个人司机的货运信息撮合平台；成交记录只代表撮合达成，不代表运输履约。
+  一期范围：用户与身份认证、后台角色权限、司机与证件、车辆与证件、司机车辆授权、货源发布与审核、
+  报价与议价、撮合成交记录、文件管理、系统配置、审计日志。
+  一期范围外（不得新增对应能力或数据表）：企业组织与成员、企业车辆归属、运输管理与跟踪、GPS、签收、
+  异常处理、消息中心与即时聊天、统一支付与司机结算、理赔、车队调度、TMS、拼货与订单拆分、复杂竞价、平台抽佣。
+  技术栈：C# / .NET 10 / ASP.NET Core Web API / EF Core 10 / SQL Server；前端 Vue 3 + TypeScript + Element Plus。
+  架构：前后端分离、模块化单体、Clean Architecture 风格；单一主 DbContext。
+  数据库基线 R3.1 固定为 25 张表（DB01/DB03/DB04/DB05/DB06/DB07/DB08/DB13），表号不得重编；
+  不得擅自增删表、修改字段类型或改变业务状态编码；实体与 Fluent API 必须与 R3.1 SQL 基线一致。
+  通用约定：BIGINT IDENTITY 主键；时间 UTC + DATETIME2(3)；金额 DECIMAL(18,2)；外键 NO ACTION；
+  并发敏感主表用 ROWVERSION，货源业务版本用 FreightVersion；Refresh Token 仅存 Hash；
+  敏感数据加密存储、检索使用带密钥 HMAC；历史表原则上只新增。
+  业务身份约定：货主与司机是业务身份而非后台 RBAC 角色，同一用户可同时具备两种能力。
+  文档优先级（冲突时按此排序并显式列出差异，不得隐藏）：
+  1) 已确认的一期业务范围；2) 最新确认的业务规则；3) R3.1 SQL 数据库结构基线；
+  4) OpenSpec 规格文件；5) 数据库单表设计文档；6) 历史讨论记录。
+  验证纪律：未实际运行并检查结果，不得声称构建、测试、迁移或 OpenSpec 校验成功。
+
+# 产物级规则
+rules:
+  proposal:
+    - 使用中文书写，明确列出包含范围与不包含范围。
+    - 不得突破一期范围，也不得直接改动 R3.1 表结构。
+  tasks:
+    - 任务需可验证，勾选状态必须与真实代码和测试结果一致。
+    - 涉及数据库结构变化的任务必须单独列出并说明是否已执行验证。
+  spec:
+    - 每条 Requirement 至少包含一个 Scenario，且使用标准 delta 标题
+      （## ADDED/MODIFIED/REMOVED Requirements）。
+    - Requirement 聚焦可验证的行为，实现细节放在 design.md 或 tasks.md。
+
+# 操作指引
+operations:
+  apply:
+    guidance:
+      - 修改行为时同步补充或更新自动化测试。
+      - 只实施当前批准变更中的任务。
+  archive:
+    guidance:
+      - 归档前必须完成实现与验证，并在 proposal/tasks 中记录实际结果。
+      - 归档不得改变已确认的业务范围或数据库基线。
