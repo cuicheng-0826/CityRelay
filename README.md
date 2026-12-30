@@ -63,7 +63,9 @@ CityRelay/
 - 能力基线 `specs/`（8 项）：`account-and-access`、`role-and-permission`、`driver-and-vehicle`、`freight-publishing`、`quotation-and-negotiation`、`deal-record`、`file-config-audit`、`database-baseline`。
 - 变更 `changes/`：
   - [r3-1-initial-implementation](docs/openspec/changes/r3-1-initial-implementation/README.md)：R3.1 基线导入变更。
-  - [db05-vehicle-authorization-service](docs/openspec/changes/db05-vehicle-authorization-service/proposal.md)：**当前进行中**，司机车辆授权服务与测试体系完善（含 `design.md`、`tasks.md` 及 spec delta）。
+  - [db05-vehicle-authorization-service](docs/openspec/changes/db05-vehicle-authorization-service/proposal.md)：司机车辆授权服务与测试体系完善（含 `design.md`、`tasks.md` 及 spec delta）。
+  - [auth-profile-and-vehicle-audit](docs/openspec/changes/auth-profile-and-vehicle-audit/proposal.md)：JWT 认证管道、用户资料与身份管理、车辆资料审核与枚举统一。
+  - [driver-profile-and-certificate](docs/openspec/changes/driver-profile-and-certificate/proposal.md)：**当前进行中**，司机档案、司机资料审核、司机证件与司机资格判定（含 `design.md`、`tasks.md` 及 spec delta）。
 
 **文档冲突处理**：当不同文档存在冲突时，按 [docs/openspec/docs/09-AI开发交接指南.md](docs/openspec/docs/09-AI开发交接指南.md) 第 3 节优先级处理，并显式列出差异，不得自行隐藏或补造业务规则。
 
@@ -111,9 +113,13 @@ CityRelay/
 - **车辆资料审核**：`IVehicleAuditService` / `VehicleAuditService` 已实现提交审核、通过、拒绝、待审核分页与审核历史；车辆状态更新与审核历史新增同事务提交，提交与审核均以 `RowVersion` 做并发检查。**注意：后台 RBAC 权限判定尚未实现，审核接口当前只校验审核人账户有效性。**
 - **EF Core Migration**：初始 Migration `20261230091620_InitialCreate` 已按对齐后的模型重新生成（25 张表，快照与当前模型一致），并已在 SQL Server 实际执行验证，与 R3.1 基线逐项比对差异归零。
 - **用户资料与登录身份**：`IUserProfileService` / `UserProfileService` 实现资料查询与修改、登录身份绑定与解绑（至少保留一个身份）、账户注销（撤销全部会话但保留身份绑定，避免同一身份重复注册账户）。
-- **Web API**：`GET /health`、`GET /api/health`、认证接口、车辆与车辆审核接口、用户资料与身份接口；`WeatherForecastController` 模板残留已清理。
+- **司机档案管理**：`IDriverManagementService` / `DriverManagementService` 实现建立档案（同一用户唯一档案、生成唯一 `DriverNo`）、查询本人档案、修改资料（强制重置审核状态为未提交并清除审核痕迹）、业务状态变更，写操作使用 `RowVersion` 乐观并发。**状态变更权限归属（已确认）**：用户侧自助入口只允许本人注销，禁用与恢复正常属于平台侧动作，RBAC 落地前自助接口直接拒绝；注销前校验该司机名下不存在未结束的车辆授权。
+- **司机资料审核**：`IDriverAuditService` / `DriverAuditService` 实现提交审核、通过、拒绝、待审核分页与审核历史；司机状态更新与 `DriverAuditRecords` 新增同事务提交，重新提交使用独立的 `Resubmitted` 动作。**注意：后台 RBAC 权限判定尚未实现，审核接口当前只校验审核人账户有效性。**
+- **司机证件管理**：`IDriverCertificateService` / `DriverCertificateService` 实现证件新增、修改、换发新版本、提交审核、通过、拒绝与版本列表查询；证件号码以 AES-256-GCM 密文保存并附带密钥 HMAC-SHA256 摘要用于查重，明文不落库；换发保留旧版本且不改写其审核结果；证件正反面附件为选填，提交附件时校验文件存在、分类、状态与归属。
+- **司机资格判定**：`IDriverQualificationService` / `DriverQualificationService` 输出司机报价资格结论与逐项依据（账户状态、档案存在性、司机状态、审核状态、必要证件）；未审核、已拒绝与已过期的证件一律不参与判定（规则见 `DriverQualificationRules`）。**一期必备证件（已确认）为身份证 + 驾驶证**，从业资格证非必备项，系统仍支持其管理与审核。
+- **Web API**：`GET /health`、`GET /api/health`、认证接口、车辆与车辆审核接口、用户资料与身份接口、司机档案/司机审核/司机证件接口；`WeatherForecastController` 模板残留已清理。
 
-**尚未实现**：后台 RBAC 服务（角色/权限判定）、司机审核业务、货源发布与审核、报价与议价、成交记录、文件管理与审计写入、`PlatformRoleCodes`、`DomainValidationLimits`、前端工程。
+**尚未实现**：后台 RBAC 服务（角色/权限判定）、货源发布与审核、报价与议价、成交记录、文件管理与审计写入、`PlatformRoleCodes`、`DomainValidationLimits`、前端工程。
 
 > 2026-12-30 复测：EF Core 模型与 R3.1 基线差异已从 262 处收敛至 **0 处**（表、列、外键、索引、CHECK 全部一致；默认约束命名差异经确认作为已知差异保留）。原 CON-001/002/003 三处语义冲突已全部按基线在代码侧解决。明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11 节。
 
@@ -171,12 +177,13 @@ dotnet run --project src/CityRelay.WebApi
 | 项目 | 结果 |
 | --- | --- |
 | `dotnet build CityRelay.sln --no-incremental` | 成功，0 错误、0 警告（此前 18 个 CS8602 警告已修复） |
-| `CityRelay.UnitTests` | 30 通过 / 0 失败 |
-| `CityRelay.IntegrationTests` | 85 通过 / 0 失败（本地 SQL Server 独立测试库，含认证链路、车辆证件、车辆审核、用户资料与身份管理、JWT 管道） |
+| `CityRelay.UnitTests` | 26 通过 / 0 失败 / 19 跳过（总计 45；跳过的 19 项为车辆管理用例，未配置测试库时按既有约定 Inconclusive） |
+| `CityRelay.IntegrationTests` | 131 通过 / 0 失败（本地 SQL Server 独立测试库，含认证链路、车辆证件、车辆审核、用户资料与身份管理、JWT 管道、司机档案/审核/证件/资格判定及四项确认语义回归） |
 | R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`，12-29） | 执行成功，25 张表全部创建；`02_建库后结构核验.sql` 全部通过 |
 | 初始 Migration `20261230091620_InitialCreate`（`CityRelay_Migration_Verify`，12-30） | 脚本实际执行成功；`02_建库后结构核验.sql` 全部通过；与基线逐项比对差异归零 |
-| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/` 下执行） | 11/11 通过（8 个基线 spec + 3 个 change），0 失败 0 警告 |
-| EF Core 模型 vs R3.1 基线比对（2026-12-30 三次复测） | **0 处差异**（表/列/外键/索引/CHECK 全部一致），枚举统一后回归复测仍为 0 |
+| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/` 下执行） | 12/12 通过（8 个基线 spec + 4 个 change），0 失败 0 警告 |
+| `dotnet ef migrations has-pending-model-changes` | 无待变更（司机状态枚举化未产生结构差异） |
+| EF Core 模型 vs R3.1 基线比对（2026-12-30 四次复测） | **0 处差异**（表/列/外键/索引/CHECK 全部一致），司机模块枚举化后回归复测仍为 0 |
 
 > 结构层面已验证通过：模型库与迁移库均与 R3.1 基线逐项比对差异归零。唯一保留的已知差异是 66 个默认值约束的命名（基线 `DF_Table_Column` vs EF 自动 `DF__Table__Column__hash`，取值语义等价），经确认接受，见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11.5 节。目标部署环境仍需按 `docs/database/sql/README.md` 复验。
 
@@ -196,10 +203,12 @@ dotnet run --project src/CityRelay.WebApi
 - [x] **P1** 在 `Program.cs` 接入 JWT Bearer 认证/授权中间件，校验参数与签发参数同源，限定 HS256；默认授权策略要求已认证用户；`AccountStatusMiddleware` 使禁用/注销账户的既有令牌立即失效。
 - [x] **P1** 实现 `IVehicleAuditService`（车辆审核）及其控制器；补建 12 个缺失枚举并与 R3.1 CHECK 约束逐项核对，枚举统一后模型与基线差异仍为 0。
 - [x] **P1** 实现登录身份绑定/解绑、用户资料管理与账户注销（撤销全部会话但保留身份绑定）。
+- [x] **P1** 实现司机管理：司机档案（建立/查询/修改/状态变更）、司机资料审核（提交/通过/拒绝/待审核分页/审核历史）、司机证件（新增/修改/换发/证件审核/版本查询）、司机资格判定；司机状态枚举化后 EF 模型与基线差异仍为 0。
+- [x] **P1** 确认司机模块四项业务语义（一期必备证件为身份证 + 驾驶证；资料修改强制重置审核状态；用户侧仅可自行注销、禁用为平台侧动作；证件正反面附件选填），规范与实现已按确认结论固化，见 [proposal.md](docs/openspec/changes/driver-profile-and-certificate/proposal.md) 第 5 节。
 - [x] 修复 `VehicleCertificateServiceTests.cs` 的 18 个 CS8602 可空警告（改用既有 `GetDatabase()` 辅助方法，未配置 SQL Server 时按 Inconclusive 处理）。
 - [x] 清理模板残留 `WeatherForecastController` 与 `WeatherForecast`。
-- [ ] **P1** 后台 RBAC 角色权限判定：审核接口当前只校验审核人账户有效性，角色权限服务落地后必须补齐。
-- [ ] 实现司机审核、货源发布与审核、报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
+- [ ] **P1** 后台 RBAC 角色权限判定：审核接口当前只校验审核人账户有效性，角色权限服务落地后必须补齐；届时开放司机禁用与恢复正常的平台侧入口。
+- [ ] 实现货源发布与审核、报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
 - [ ] 确认 `FileRecords.FileCategory` 6—9、`FileRecords.FileStatus = 3`、
       `QuotationRecords/FreightDealRecords.OperatorType` 1—4 的业务语义（当前为占位或推定值，见 [08-已知限制](docs/openspec/docs/08-已知限制与待验证事项.md)）。
-- [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`）。
+- [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`、`driver-profile-and-certificate`）。

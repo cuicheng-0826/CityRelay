@@ -1,0 +1,324 @@
+using System.Data;
+using CityRelay.Application.Drivers;
+using CityRelay.Application.Drivers.Models;
+using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Enums;
+using CityRelay.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace CityRelay.Infrastructure.Services.Drivers;
+
+/// <summary>
+/// 司机资料审核服务实现（DB04）。
+/// </summary>
+/// <remarks>
+/// 司机主表状态更新与审核历史新增必须在同一事务内完成，
+/// 审核历史只新增，不允许覆盖既有记录。
+/// </remarks>
+public sealed class DriverAuditService : IDriverAuditService
+{
+    private readonly CityRelayDbContext _dbContext;
+
+    public DriverAuditService(CityRelayDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task SubmitAsync(
+        long userId,
+        long driverId,
+        SubmitDriverAuditRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.RowVersion.Length == 0)
+        {
+            throw new ArgumentException("RowVersion 不能为空。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var driver = await _dbContext.Drivers
+            .SingleOrDefaultAsync(
+                x => x.Id == driverId && x.UserId == userId,
+                cancellationToken);
+
+        if (driver is null)
+        {
+            throw new KeyNotFoundException("司机档案不存在或无权操作。");
+        }
+
+        if (driver.DriverStatus == DriverStatus.Cancelled)
+        {
+            throw new InvalidOperationException("已注销司机档案不能提交审核。");
+        }
+
+        var previousStatus = driver.AuditStatus;
+
+        if (previousStatus is not (
+            DriverAuditStatus.NotSubmitted or
+            DriverAuditStatus.Rejected))
+        {
+            throw new InvalidOperationException(
+                "司机当前审核状态不允许提交审核。");
+        }
+
+        // 将客户端读取到的版本作为并发检查基准。
+        _dbContext.Entry(driver)
+            .Property(x => x.RowVersion)
+            .OriginalValue = request.RowVersion;
+
+        var now = DateTime.UtcNow;
+
+        driver.AuditStatus = DriverAuditStatus.Pending;
+        driver.LastAuditRemark = null;
+        driver.LastAuditedByUserId = null;
+        driver.LastAuditedAt = null;
+        driver.UpdatedAt = now;
+
+        var record = new DriverAuditRecord
+        {
+            AuditRecordNo = GenerateNo("DAR"),
+            DriverId = driver.Id,
+            AuditAction = previousStatus == DriverAuditStatus.Rejected
+                ? AuditActionType.Resubmitted
+                : AuditActionType.Submitted,
+            PreviousAuditStatus = previousStatus,
+            CurrentAuditStatus = DriverAuditStatus.Pending,
+            OperatorUserId = userId,
+            OperatorType = AuditOperatorType.NormalUser,
+            CreatedAt = now
+        };
+
+        _dbContext.DriverAuditRecords.Add(record);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task ApproveAsync(
+        long auditorUserId,
+        long driverId,
+        ReviewDriverRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await ReviewAsync(
+            auditorUserId,
+            driverId,
+            request,
+            DriverAuditStatus.Approved,
+            AuditActionType.Approved,
+            cancellationToken);
+    }
+
+    public async Task RejectAsync(
+        long auditorUserId,
+        long driverId,
+        ReviewDriverRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.AuditRemark))
+        {
+            throw new ArgumentException("审核拒绝必须填写审核意见。");
+        }
+
+        await ReviewAsync(
+            auditorUserId,
+            driverId,
+            request,
+            DriverAuditStatus.Rejected,
+            AuditActionType.Rejected,
+            cancellationToken);
+    }
+
+    public async Task<PendingDriverAuditPageDto> GetPendingPageAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber));
+        }
+
+        if (pageSize < 1 || pageSize > 100)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize),
+                "每页数量必须在 1 到 100 之间。");
+        }
+
+        var query = _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.AuditStatus == DriverAuditStatus.Pending);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderBy(x => x.UpdatedAt)
+            .ThenBy(x => x.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new DriverDto
+            {
+                Id = x.Id,
+                DriverNo = x.DriverNo,
+                UserId = x.UserId,
+                DriverName = x.DriverName,
+                DriverStatus = x.DriverStatus,
+                AuditStatus = x.AuditStatus,
+                LastAuditRemark = x.LastAuditRemark,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt,
+                RowVersion = x.RowVersion
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PendingDriverAuditPageDto
+        {
+            Items = items,
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<DriverAuditHistoryDto?> GetHistoryAsync(
+        long userId,
+        long driverId,
+        CancellationToken cancellationToken = default)
+    {
+        var ownsDriver = await _dbContext.Drivers
+            .AsNoTracking()
+            .AnyAsync(
+                x => x.Id == driverId && x.UserId == userId,
+                cancellationToken);
+
+        if (!ownsDriver)
+        {
+            return null;
+        }
+
+        var records = await _dbContext.DriverAuditRecords
+            .AsNoTracking()
+            .Where(x => x.DriverId == driverId)
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .Select(x => new DriverAuditRecordDto
+            {
+                Id = x.Id,
+                AuditRecordNo = x.AuditRecordNo,
+                DriverId = x.DriverId,
+                AuditAction = x.AuditAction,
+                PreviousAuditStatus = x.PreviousAuditStatus,
+                CurrentAuditStatus = x.CurrentAuditStatus,
+                AuditRemark = x.AuditRemark,
+                OperatorUserId = x.OperatorUserId,
+                OperatorType = x.OperatorType,
+                CreatedAt = x.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return new DriverAuditHistoryDto
+        {
+            DriverId = driverId,
+            Items = records
+        };
+    }
+
+    private async Task ReviewAsync(
+        long auditorUserId,
+        long driverId,
+        ReviewDriverRequest request,
+        DriverAuditStatus targetStatus,
+        AuditActionType action,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.RowVersion.Length == 0)
+        {
+            throw new ArgumentException("RowVersion 不能为空。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var auditor = await _dbContext.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.Id == auditorUserId,
+                cancellationToken);
+
+        if (auditor is null)
+        {
+            throw new KeyNotFoundException("审核人不存在。");
+        }
+
+        if (auditor.UserStatus != UserStatus.Normal)
+        {
+            throw new InvalidOperationException("审核人账户不可用。");
+        }
+
+        var driver = await _dbContext.Drivers
+            .SingleOrDefaultAsync(
+                x => x.Id == driverId,
+                cancellationToken);
+
+        if (driver is null)
+        {
+            throw new KeyNotFoundException("司机档案不存在。");
+        }
+
+        if (driver.AuditStatus != DriverAuditStatus.Pending)
+        {
+            throw new InvalidOperationException(
+                "司机当前不在待审核状态，不能执行审核。");
+        }
+
+        // 将客户端读取到的版本作为并发检查基准。
+        _dbContext.Entry(driver)
+            .Property(x => x.RowVersion)
+            .OriginalValue = request.RowVersion;
+
+        var now = DateTime.UtcNow;
+        var previousStatus = driver.AuditStatus;
+
+        driver.AuditStatus = targetStatus;
+        driver.LastAuditRemark = string.IsNullOrWhiteSpace(request.AuditRemark)
+            ? null
+            : request.AuditRemark.Trim();
+        driver.LastAuditedByUserId = auditorUserId;
+        driver.LastAuditedAt = now;
+        driver.UpdatedAt = now;
+
+        var record = new DriverAuditRecord
+        {
+            AuditRecordNo = GenerateNo("DAR"),
+            DriverId = driver.Id,
+            AuditAction = action,
+            PreviousAuditStatus = previousStatus,
+            CurrentAuditStatus = targetStatus,
+            AuditRemark = driver.LastAuditRemark,
+            OperatorUserId = auditorUserId,
+            OperatorType = AuditOperatorType.PlatformAdmin,
+            CreatedAt = now
+        };
+
+        _dbContext.DriverAuditRecords.Add(record);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static string GenerateNo(string prefix)
+    {
+        return $"{prefix}{DateTime.UtcNow:yyyyMMddHHmmss}{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+    }
+}

@@ -1,4 +1,5 @@
 ﻿using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -38,11 +39,11 @@ public sealed class DriverConfiguration
             .IsRequired();
 
         builder.Property(x => x.DriverStatus)
-            .HasDefaultValue((byte)1)
+            .HasDefaultValue(DriverStatus.Normal)
             .IsRequired();
 
         builder.Property(x => x.AuditStatus)
-            .HasDefaultValue((byte)1)
+            .HasDefaultValue(DriverAuditStatus.NotSubmitted)
             .IsRequired();
 
         builder.Property(x => x.LastAuditRemark)

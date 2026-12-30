@@ -83,7 +83,8 @@ public sealed class DriverVehicleAuthorizationService
         if (driver.UserStatus != UserStatus.Normal)
             throw new InvalidOperationException("司机账户不可用。");
 
-        if (driver.DriverStatus != 1 || driver.AuditStatus != 3)
+        if (driver.DriverStatus != DriverStatus.Normal ||
+            driver.AuditStatus != DriverAuditStatus.Approved)
         {
             throw new InvalidOperationException(
                 "司机未处于正常且审核通过状态。");

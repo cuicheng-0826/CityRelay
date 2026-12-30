@@ -1,5 +1,6 @@
 ﻿using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Entities.Vehicles;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Drivers;
 
@@ -33,7 +34,7 @@ public class Driver
     /// 2 禁用
     /// 3 注销
     /// </summary>
-    public byte DriverStatus { get; set; } = 1;
+    public DriverStatus DriverStatus { get; set; } = DriverStatus.Normal;
 
     /// <summary>
     /// 司机审核状态：
@@ -42,7 +43,7 @@ public class Driver
     /// 3 审核通过
     /// 4 审核拒绝
     /// </summary>
-    public byte AuditStatus { get; set; } = 1;
+    public DriverAuditStatus AuditStatus { get; set; } = DriverAuditStatus.NotSubmitted;
 
     /// <summary>
     /// 最近审核意见。

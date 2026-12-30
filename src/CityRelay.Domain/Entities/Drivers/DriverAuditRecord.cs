@@ -29,12 +29,12 @@ public class DriverAuditRecord
     /// <summary>
     /// 审核前状态。
     /// </summary>
-    public byte? PreviousAuditStatus { get; set; }
+    public DriverAuditStatus? PreviousAuditStatus { get; set; }
 
     /// <summary>
     /// 审核后状态。
     /// </summary>
-    public byte CurrentAuditStatus { get; set; }
+    public DriverAuditStatus CurrentAuditStatus { get; set; }
 
     /// <summary>
     /// 审核意见。

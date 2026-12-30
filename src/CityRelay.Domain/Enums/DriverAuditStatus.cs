@@ -2,8 +2,9 @@
 
 /// <summary>
 /// 司机资料审核状态。
+/// 对应 Drivers.AuditStatus（R3.1 CHECK：IN (1,2,3,4)）。
 /// </summary>
-public enum DriverAuditStatus
+public enum DriverAuditStatus : byte
 {
     /// <summary>
     /// 未提交。
