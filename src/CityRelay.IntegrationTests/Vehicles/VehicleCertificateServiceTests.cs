@@ -1486,6 +1486,190 @@ public class VehicleCertificateServiceTests
         Assert.IsFalse(string.IsNullOrWhiteSpace(newNo));
     }
 
+    // =========================================================
+    // 车辆证件查询
+    // =========================================================
+
+    /// <summary>
+    /// 查询证件详情成功
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task GetByIdAsync_WhenCertificateBelongsToOwner_ShouldReturnDto()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            db, ownerId, vehicleId);
+
+        var certificate = await db.VehicleCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        certificate.CertificateNumberCiphertext = new byte[] { 1, 2, 3 };
+        certificate.CertificateNumberHash = new byte[32];
+
+        await db.SaveChangesAsync();
+
+        var result = await CreateService(db).GetByIdAsync(
+            ownerId, certificateId);
+
+        Assert.IsNotNull(result);
+        Assert.AreEqual(certificateId, result.Id);
+        Assert.AreEqual(vehicleId, result.VehicleId);
+        Assert.AreEqual(
+            VehicleCertificateType.VehicleLicense,
+            result.CertificateType);
+
+        Assert.IsTrue(result.HasCertificateNumber);
+        Assert.IsTrue(result.IsCurrent);
+
+        Assert.AreEqual(
+            VehicleCertificateStatus.NotSubmitted,
+            result.CertificateStatus);
+
+        Assert.IsNotNull(result.RowVersion);
+        Assert.AreEqual(8, result.RowVersion.Length);
+    }
+
+    /// <summary>
+    /// 查询不存在的证件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task GetByIdAsync_WhenCertificateDoesNotExist_ShouldReturnNull()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerId = await CreateUserAsync(db);
+
+        var result = await CreateService(db).GetByIdAsync(
+            ownerId, 999999);
+
+        Assert.IsNull(result);
+    }
+
+
+    /// <summary>
+    /// 其他用户不能查询证件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task GetByIdAsync_WhenCertificateBelongsToOtherUser_ShouldReturnNull()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerId = await CreateUserAsync(db);
+        var otherUserId = await CreateUserAsync(db);
+
+        var vehicleId = await CreateVehicleAsync(db, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            db, ownerId, vehicleId);
+
+        var result = await CreateService(db).GetByIdAsync(
+            otherUserId, certificateId);
+
+        Assert.IsNull(result);
+    }
+
+    /// <summary>
+    /// 查询车辆全部证件版本
+    /// </summary>
+    /// <returns></returns>
+
+    [TestMethod]
+    public async Task GetByVehicleAsync_ShouldReturnCurrentAndHistoricalVersions()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerId);
+
+        var historicalId = await CreateCertificateAsync(
+            db,
+            ownerId,
+            vehicleId,
+            certificateStatus: 3,
+            isCurrent: false);
+
+        var currentId = await CreateCertificateAsync(
+            db,
+            ownerId,
+            vehicleId,
+            certificateStatus: 1,
+            isCurrent: true);
+
+        var historical = await db.VehicleCertificates
+            .SingleAsync(x => x.Id == historicalId);
+
+        var current = await db.VehicleCertificates
+            .SingleAsync(x => x.Id == currentId);
+
+        historical.CreatedAt = new DateTime(
+            2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        current.CreatedAt = new DateTime(
+            2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        await db.SaveChangesAsync();
+
+        var result = await CreateService(db).GetByVehicleAsync(
+            ownerId, vehicleId);
+
+        Assert.IsNotNull(result);
+        Assert.AreEqual(vehicleId, result.VehicleId);
+        Assert.AreEqual(2, result.Items.Count);
+
+        Assert.AreEqual(currentId, result.Items[0].Id);
+        Assert.IsTrue(result.Items[0].IsCurrent);
+
+        Assert.AreEqual(historicalId, result.Items[1].Id);
+        Assert.IsFalse(result.Items[1].IsCurrent);
+    }
+
+    /// <summary>
+    /// 其他用户不能查询车辆证件列表
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task GetByVehicleAsync_WhenVehicleBelongsToOtherUser_ShouldReturnNull()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerId = await CreateUserAsync(db);
+        var otherUserId = await CreateUserAsync(db);
+
+        var vehicleId = await CreateVehicleAsync(db, ownerId);
+
+        await CreateCertificateAsync(
+            db, ownerId, vehicleId);
+
+        var result = await CreateService(db).GetByVehicleAsync(
+            otherUserId, vehicleId);
+
+        Assert.IsNull(result);
+    }
+
+    /// <summary>
+    /// 查询不存在的车辆
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task GetByVehicleAsync_WhenVehicleDoesNotExist_ShouldReturnNull()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerId = await CreateUserAsync(db);
+
+        var result = await CreateService(db).GetByVehicleAsync(
+            ownerId, 999999);
+
+        Assert.IsNull(result);
+    }
+
 
     // =========================================================
     // 测试辅助方法
@@ -1686,4 +1870,6 @@ public class VehicleCertificateServiceTests
 
         return certificate.RowVersion;
     }
+
+
 }

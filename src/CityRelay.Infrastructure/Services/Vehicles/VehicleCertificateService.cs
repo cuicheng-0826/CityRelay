@@ -540,27 +540,91 @@ public sealed class VehicleCertificateService
     /// 查询证件详情。
     /// 后续阶段实现。
     /// </summary>
-    public Task<VehicleCertificateDto?> GetByIdAsync(
+    /// <summary>
+    /// 查询证件详情。
+    /// 仅允许所属车辆所有人访问。
+    /// </summary>
+    public async Task<VehicleCertificateDto?> GetByIdAsync(
         long ownerUserId,
         long certificateId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException(
-            "DB05-03-05 实现证件详情查询。");
+        if (ownerUserId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ownerUserId));
+        }
+
+        if (certificateId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(certificateId));
+        }
+
+        var certificate = await _dbContext.VehicleCertificates
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x =>
+                    x.Id == certificateId &&
+                    x.Vehicle.OwnerUserId == ownerUserId,
+                cancellationToken);
+
+        if (certificate is null)
+        {
+            return null;
+        }
+
+        return MapToDto(certificate);
     }
 
     /// <summary>
-    /// 查询车辆证件及历史版本。
-    /// 后续阶段实现。
+    /// 查询车辆全部证件版本。
+    /// 包含当前版本和历史版本。
     /// </summary>
-    public Task<VehicleCertificateListDto?> GetByVehicleAsync(
+    public async Task<VehicleCertificateListDto?> GetByVehicleAsync(
         long ownerUserId,
         long vehicleId,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException(
-            "DB05-03-05 实现车辆证件列表查询。");
+        if (ownerUserId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ownerUserId));
+        }
+
+        if (vehicleId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(vehicleId));
+        }
+
+        // 先验证车辆存在且归当前用户所有。
+        var vehicleExists = await _dbContext.Vehicles
+            .AsNoTracking()
+            .AnyAsync(
+                x =>
+                    x.Id == vehicleId &&
+                    x.OwnerUserId == ownerUserId,
+                cancellationToken);
+
+        if (!vehicleExists)
+        {
+            return null;
+        }
+
+        // 查询全部版本，包括 IsCurrent=false 的历史版本。
+        var certificates = await _dbContext.VehicleCertificates
+            .AsNoTracking()
+            .Where(x => x.VehicleId == vehicleId)
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        return new VehicleCertificateListDto
+        {
+            VehicleId = vehicleId,
+            Items = certificates
+                .Select(MapToDto)
+                .ToList()
+        };
     }
+
 
     private static void ValidateRequest(
         CreateVehicleCertificateRequest request)
@@ -606,5 +670,36 @@ public sealed class VehicleCertificateService
             throw new ArgumentException(
                 "证件到期日期不能早于签发日期。");
         }
+    }
+
+    /// <summary>
+    /// 将证件实体映射为详情 DTO。
+    /// 不返回证件号码密文及 HMAC。
+    /// </summary>
+    private static VehicleCertificateDto MapToDto(
+        VehicleCertificate certificate)
+    {
+        return new VehicleCertificateDto
+        {
+            Id = certificate.Id,
+            CertificateNo = certificate.CertificateNo,
+            VehicleId = certificate.VehicleId,
+            CertificateType =
+                (VehicleCertificateType)certificate.CertificateType,
+            HasCertificateNumber =
+                certificate.CertificateNumberCiphertext is not null,
+            FileId = certificate.FileId,
+            IssueDate = certificate.IssueDate,
+            ExpiryDate = certificate.ExpiryDate,
+            IsCurrent = certificate.IsCurrent,
+            CertificateStatus =
+                (VehicleCertificateStatus)certificate.CertificateStatus,
+            AuditedByUserId = certificate.AuditedByUserId,
+            AuditedAt = certificate.AuditedAt,
+            AuditRemark = certificate.AuditRemark,
+            CreatedAt = certificate.CreatedAt,
+            UpdatedAt = certificate.UpdatedAt,
+            RowVersion = certificate.RowVersion
+        };
     }
 }
