@@ -15,7 +15,7 @@
 
 本文件中的任务初始状态均为未开始。不得将设计阶段已生成的文件误标为运行验证已通过。
 
-> 状态更新（2026-12-29）：以下勾选均以真实代码与实际执行的构建/测试结果为准，证据见各阶段批注与文末进度记录。核心遗留：EF Core 模型与 R3.1 基线存在 262 处结构差异（见 `docs/database/06-R3.1建库核验与差异报告.md`），CON-001/002/003 语义冲突待项目负责人确认。
+> 状态更新（2026-12-30）：以下勾选均以真实代码与实际执行的构建/测试结果为准，证据见各阶段批注与文末进度记录。EF Core 模型与 R3.1 基线差异已从 262 处收敛至 44 处（列级与 CHECK 差异归零，剩外键命名 20 处 + EF 自动外键索引 24 处），CON-001/002/003 已在代码侧解决，明细见 `docs/database/06-R3.1建库核验与差异报告.md` 2026-12-30 附录。
 
 ---
 
@@ -87,17 +87,17 @@
 
 ### 2.1 统一枚举
 
-> 2026-12-29：已建 13 个枚举（DriverStatus、DriverAuditStatus、VehicleType、VehicleAuditStatus、DriverVehicleAuthorizationStatus、FreightStatus、FreightAuditStatus、FreightVisibilityType、FreightPricingType、FreightLoadingTimeType、QuotationStatus、QuotationActionType、FreightDealStatus）。车辆授权类型、司机/车辆证件类型仍为裸 `byte` 字段；账户状态、后台角色状态、报价操作人类型、文件状态和分类、审计操作类型枚举未建。枚举值与 R3.1 CHECK 的一致性检查未执行。
+> 2026-12-30：已建 16 个枚举（新增 VehicleStatus、VehicleCertificateType、VehicleCertificateStatus）。司机/车辆证件类型仅建了车辆侧；车辆授权类型仍为裸 `byte` 字段。账户状态、后台角色状态、司机证件类型、车辆授权类型、报价操作人类型、文件状态和分类、审计操作类型枚举未建。枚举值与 R3.1 CHECK 的一致性检查未执行（CHECK 表达式级差异已归零，枚举映射一致性未专项核对）。
 
 - [ ] 定义账户状态枚举。
 - [ ] 定义后台角色状态枚举。
 - [x] 定义司机状态枚举。
 - [x] 定义司机审核状态枚举。
 - [ ] 定义司机证件类型枚举。
-- [ ] 定义车辆状态枚举（当前以 `IsCancelled` bit 表达，与基线 `VehicleStatus` 冲突，见 CON-001）。
+- [x] 定义车辆状态枚举（2026-12-30：CON-001 已按基线解决，`VehicleStatus` 枚举 1/2/3）。
 - [x] 定义车辆审核状态枚举。
 - [x] 定义车辆类型枚举。
-- [ ] 定义车辆证件类型枚举。
+- [x] 定义车辆证件类型枚举。
 - [ ] 定义车辆授权类型枚举。
 - [x] 定义车辆授权状态枚举。
 - [x] 定义货源状态枚举。
@@ -191,19 +191,19 @@
 
 ### 2.5 EF Core 映射验证
 
-> 2026-12-29：差异报告已产出（06 报告，覆盖当时已实现的 14 张表）；其后新增的 11 张表（DB06/07/08/13）尚未做基线比对。一致性检查与元数据测试未完成。
+> 2026-12-30：重跑自动化比对（`EnsureCreated` 模型库 vs `CityRelay_R31_Verify`）：25/25 表、**列级差异 0、CHECK 表达式差异 0**，剩余 44 处为外键命名（20）与 EF 自动外键索引（24）。06 报告的 262 处差异结论已过时，附录已更新。
 
-- [ ] 检查实体字段与 SQL 字段一致性。
-- [ ] 检查实体类型与 SQL 类型一致性。
-- [ ] 检查字段长度和精度。
-- [ ] 检查可空性。
-- [ ] 检查关系映射。
-- [ ] 检查索引映射。
-- [ ] 检查 CHECK 映射。
-- [ ] 检查复合关系映射。
-- [ ] 检查 ROWVERSION 映射。
+- [x] 检查实体字段与 SQL 字段一致性（列级差异归零）。
+- [x] 检查实体类型与 SQL 类型一致性（列级差异归零）。
+- [x] 检查字段长度和精度（列级差异归零）。
+- [x] 检查可空性（列级差异归零）。
+- [ ] 检查关系映射（外键命名 20 处差异待消除）。
+- [ ] 检查索引映射（EF 自动外键索引 24 处多余，需移除或调整基线）。
+- [x] 检查 CHECK 映射（表达式级差异归零）。
+- [ ] 检查复合关系映射（复合外键命名未按基线显式指定时需核对）。
+- [ ] 检查 ROWVERSION 映射（配置范围与基线 11 张表的一致性需专项核对）。
 - [ ] 编写 EF Core 模型元数据测试。
-- [x] 形成 EF Core 与 R3.1 差异报告（`docs/database/06-R3.1建库核验与差异报告.md`，262 处差异）。
+- [x] 形成 EF Core 与 R3.1 差异报告（`docs/database/06-R3.1建库核验与差异报告.md`，2026-12-30 复测 44 处）。
 
 验收条件：
 
@@ -216,7 +216,7 @@
 
 ## 阶段三：数据库 Migration
 
-> 2026-12-29：初始 Migration `20261229095731_InitialCreate` 已生成（覆盖 25 张表），但尚未在 SQL Server 执行并与 R3.1 基线比对；由于 EF 模型与基线存在 262 处差异，现阶段迁移结构不等同于基线。
+> 2026-12-30：初始 Migration `20261229095731_InitialCreate` 的模型快照已与对齐后的当前模型一致（含基线约束命名）；但尚未在 SQL Server 执行并与 R3.1 基线比对，且模型仍有 44 处差异待消除，消除后需重新生成迁移。
 
 - [x] 生成初始 Migration。
 - [ ] 检查 Migration 创建的表。
@@ -326,19 +326,19 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ## 阶段七：车辆管理
 
-> 2026-12-29：授权相关能力由变更 `db05-vehicle-authorization-service` 实现并经测试；车辆资料/证件/审核业务未开始。实体资格检查已在授权服务内实现，报价流程尚未建立。
+> 2026-12-30：车辆基础管理（创建/查询/修改/禁用/注销）与证件版本管理已实现并经 30 个单元测试 + 52 个集成测试验证；审核服务仅有 `IVehicleAuditService` 接口定义，无实现，审核相关任务全部未开始。证件"上传"任务因依赖阶段十一文件上传能力保持未勾。CON-001 已按基线解决（`VehicleStatus` + `[VehicleStatus] <> 3` 过滤索引）。
 
-- [ ] 实现车辆创建。
-- [ ] 实现车辆查询。
-- [ ] 实现车辆修改。
-- [ ] 实现车辆证件上传。
-- [ ] 实现车辆证件版本管理。
+- [x] 实现车辆创建。
+- [x] 实现车辆查询。
+- [x] 实现车辆修改（RowVersion 并发控制，变更后重置审核状态）。
+- [ ] 实现车辆证件上传（证件记录管理已实现，文件上传能力未建）。
+- [x] 实现车辆证件版本管理（`VehicleCertificateService.CreateNewVersionAsync` + IsCurrent）。
 - [ ] 实现车辆证件审核。
 - [ ] 实现车辆审核通过。
 - [ ] 实现车辆审核拒绝。
 - [ ] 实现车辆审核历史。
-- [ ] 实现车辆禁用。
-- [ ] 实现车辆注销。
+- [x] 实现车辆禁用。
+- [x] 实现车辆注销（含未结束授权拦截）。
 - [ ] 实现司机本人车辆使用关系。
 - [x] 实现车主授权司机使用车辆。
 - [ ] 实现车主确认授权。
@@ -588,7 +588,7 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ### 14.1 单元测试
 
-> 2026-12-29：单元测试 11/11 通过，当前覆盖车辆授权时间区间规则。
+> 2026-12-30：单元测试 30/30 通过（配置 SQL Server 测试库后实测；未配置时 19 个车辆管理测试按 Inconclusive 跳过）。
 
 - [ ] 账户规则测试。
 - [ ] 身份凭证规则测试。
@@ -600,15 +600,17 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 - [ ] 议价轮次测试。
 - [ ] 成交状态测试。
 - [ ] 权限规则测试。
+- [x] 车辆管理服务测试（`VehicleManagementServiceTests`，19 用例，覆盖创建/修改/分页/禁用/注销/未结束授权拦截）。
 
 ### 14.2 集成测试
 
-> 2026-12-29：集成测试 4/4 通过（含认证链路与 DB05 结构断言）。
+> 2026-12-30：集成测试 56/56 通过（含认证链路 1、DB05 结构 3、车辆证件服务 52）。
 
 - [x] 注册登录集成测试（`AuthServiceIntegrationTests`：注册、重复注册拦截、登录、轮换、重放拒绝、退出后拒绝刷新、禁用账户拒绝登录）。
 - [ ] 司机审核集成测试。
-- [ ] 车辆审核集成测试。
+- [ ] 车辆审核集成测试（审核服务未实现，未覆盖）。
 - [ ] 车辆授权集成测试（当前仅有 DB05 结构断言，授权业务场景未覆盖）。
+- [x] 车辆证件服务集成测试（`VehicleCertificateServiceTests`，52 用例：创建/修改/新版本/版本列表/权限隔离）。
 - [ ] 货源发布集成测试。
 - [ ] 货源审核集成测试。
 - [ ] 司机浏览货源集成测试。
@@ -723,3 +725,10 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 2. **阶段二大部分完成**：25 实体 + 25 配置 + `CityRelayDbContext`（25 DbSet）+ 初始 Migration `20261229095731_InitialCreate`（25 张表）。遗留：EF 模型与基线 262 处差异（CON-001/002/003 待确认）；DB06/07/08/13 共 11 张表未做基线比对；9 个枚举未建；UTC/UpdatedAt 统一机制未建。
 3. **阶段四服务层完成**：`AuthService`（注册/登录/刷新/轮换/重放防护/退出）+ `SecurityCryptoService`（HMAC/AES-GCM/JWT 签发）+ `AuthController`。遗留：JWT Bearer 认证中间件未接入、资料管理/身份绑定解绑/注销规则未实现。
 4. **测试证据**：`dotnet build` 0 警告 0 错误；`CityRelay.UnitTests` 11/11 通过；`CityRelay.IntegrationTests` 4/4 通过（本地 SQL Server 测试库，含认证链路集成测试）。
+
+### 2026-12-30 记录
+
+1. **EF 与基线大幅对齐**：`Vehicle` 改用 `VehicleStatus`（CON-001 解决）、`DriverVehicle` 移除 EF 侧多余列（CON-002 解决）、`Users` 采用 `UserStatus`（CON-003 解决）、证件体系字段对齐基线（`CertificateNo`/`CertificateNumberCiphertext+Hash`/`IssueDate`/`ExpiryDate` 等）、DB05 约束与索引改用基线命名（重复 `CK_DriverVehicles_RevocationFields` 消除）。自动化重测：差异 262 → **44**（列级 0、CHECK 0，剩外键命名 20 + EF 自动外键索引 24）。证据：06 报告 2026-12-30 附录。
+2. **阶段七车辆管理服务层完成**：`VehicleManagementService`（创建/修改/分页查询/禁用/注销，RowVersion 并发控制 + 未结束授权拦截）、`VehicleCertificateService`（证件创建/修改/新版本/版本列表，IsCurrent 管理）；`IVehicleAuditService` 仅有接口无实现。新增枚举 3 个（VehicleStatus、VehicleCertificateType、VehicleCertificateStatus），累计 16 个。
+3. **测试证据**：`dotnet build` 0 错误（完整重建有 18 个 CS8602 可空警告，全部位于 `VehicleCertificateServiceTests.cs`，待修复）；`CityRelay.UnitTests` 30/30（含 SQL Server 测试库时）；`CityRelay.IntegrationTests` 56/56。
+4. **遗留**：44 处模型差异、Migration 执行验证、JWT Bearer 中间件、7 个枚举、车辆审核服务实现、车辆控制器（Web API 层）、`WeatherForecastController` 模板残留清理、测试文件空引用警告修复。
