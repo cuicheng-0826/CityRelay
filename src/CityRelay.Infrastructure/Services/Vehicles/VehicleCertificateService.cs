@@ -183,19 +183,171 @@ public sealed class VehicleCertificateService
 
         return certificate.Id;
     }
-
     /// <summary>
-    /// 修改证件。
-    /// 后续阶段实现。
+    ///  修改证件。
     /// </summary>
-    public Task UpdateAsync(
-        long ownerUserId,
-        long certificateId,
-        UpdateVehicleCertificateRequest request,
-        CancellationToken cancellationToken = default)
+    /// <param name="ownerUserId"></param>
+    /// <param name="certificateId"></param>
+    /// <param name="request"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    /// <exception cref="ArgumentOutOfRangeException"></exception>
+    /// <exception cref="ArgumentException"></exception>
+    /// <exception cref="KeyNotFoundException"></exception>
+    /// <exception cref="InvalidOperationException"></exception>
+    /// <exception cref="DbUpdateConcurrencyException"></exception>
+    public async Task UpdateAsync(
+    long ownerUserId,
+    long certificateId,
+    UpdateVehicleCertificateRequest request,
+    CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException(
-            "DB05-03-03 实现证件修改功能。");
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (ownerUserId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ownerUserId));
+        }
+
+        if (certificateId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(certificateId));
+        }
+
+        // SQL Server rowversion 固定为 8 字节。
+        if (request.RowVersion is null || request.RowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "证件版本信息无效。",
+                nameof(request.RowVersion));
+        }
+
+        ValidateUpdateRequest(request);
+
+        var user = await _dbContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == ownerUserId,
+                cancellationToken);
+
+        if (user is null)
+        {
+            throw new KeyNotFoundException("用户不存在。");
+        }
+
+        if (user.UserStatus != 1)
+        {
+            throw new InvalidOperationException("当前用户状态不可操作车辆证件。");
+        }
+
+        var certificate = await _dbContext.VehicleCertificates
+            .Include(x => x.Vehicle)
+            .FirstOrDefaultAsync(
+                x => x.Id == certificateId,
+                cancellationToken);
+
+        if (certificate is null ||
+            certificate.Vehicle.OwnerUserId != ownerUserId)
+        {
+            throw new KeyNotFoundException("车辆证件不存在或无权操作。");
+        }
+
+        if (!certificate.IsCurrent)
+        {
+            throw new InvalidOperationException("历史版本证件不允许修改。");
+        }
+
+        if (certificate.Vehicle.VehicleStatus != 1)
+        {
+            throw new InvalidOperationException("车辆当前状态不允许修改证件。");
+        }
+
+        // 只允许修改未提交或审核拒绝的证件。
+        var currentStatus = (VehicleCertificateStatus)certificate.CertificateStatus;
+
+        if (currentStatus is not VehicleCertificateStatus.NotSubmitted
+            and not VehicleCertificateStatus.Rejected)
+        {
+            throw new InvalidOperationException(
+                "当前证件状态不允许修改，请通过创建新版本进行变更。");
+        }
+
+        // 在修改任何字段之前，先检查客户端提交的 RowVersion。
+        if (!certificate.RowVersion.SequenceEqual(request.RowVersion))
+        {
+            throw new DbUpdateConcurrencyException(
+                "车辆证件已被其他操作修改，请刷新后重试。");
+        }
+
+        // 附件校验。
+        if (request.FileId.HasValue)
+        {
+            var file = await _dbContext.FileRecords
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    x => x.Id == request.FileId.Value,
+                    cancellationToken);
+
+            if (file is null ||
+                file.UploadedByUserId != ownerUserId ||
+                file.FileStatus != 1 ||
+                file.DeletedAt.HasValue)
+            {
+                throw new InvalidOperationException(
+                    "证件附件不存在、已失效或不属于当前用户。");
+            }
+        }
+
+        // 更新证件号码：null 表示清空证件号码。
+        if (request.CertificateNumber is null)
+        {
+            certificate.CertificateNumberCiphertext = null;
+            certificate.CertificateNumberHash = null;
+        }
+        else
+        {
+            var certificateNumber = request.CertificateNumber.Trim();
+
+            var numberBytes = System.Text.Encoding.UTF8.GetByteCount(
+                certificateNumber);
+
+            // 密文列最大 512 字节，其中 nonce 占 12 字节，tag 占 16 字节。
+            if (numberBytes > 484)
+            {
+                throw new ArgumentException(
+                    "证件号码长度超过允许范围。",
+                    nameof(request.CertificateNumber));
+            }
+
+            certificate.CertificateNumberCiphertext =
+                _cryptoService.EncryptSensitive(certificateNumber);
+
+            certificate.CertificateNumberHash =
+                _cryptoService.ComputeIdentityHmac(certificateNumber);
+        }
+
+        certificate.FileId = request.FileId;
+        certificate.IssueDate = request.IssueDate;
+        certificate.ExpiryDate = request.ExpiryDate;
+
+        // 被拒绝的证件修改后重新进入未提交状态。
+        if (currentStatus == VehicleCertificateStatus.Rejected)
+        {
+            certificate.CertificateStatus =
+                (byte)VehicleCertificateStatus.NotSubmitted;
+        }
+
+        certificate.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DbUpdateConcurrencyException(
+                "车辆证件已被其他操作修改，请刷新后重试。");
+        }
     }
 
     /// <summary>
@@ -262,6 +414,25 @@ public sealed class VehicleCertificateService
             throw new ArgumentException(
                 "证件号码不能只包含空白字符。",
                 nameof(request.CertificateNumber));
+        }
+    }
+    private static void ValidateUpdateRequest(
+    UpdateVehicleCertificateRequest request)
+    {
+        if (request.CertificateNumber is not null &&
+            string.IsNullOrWhiteSpace(request.CertificateNumber))
+        {
+            throw new ArgumentException(
+                "证件号码不能只包含空白字符。",
+                nameof(request.CertificateNumber));
+        }
+
+        if (request.ExpiryDate.HasValue &&
+            request.IssueDate.HasValue &&
+            request.ExpiryDate.Value < request.IssueDate.Value)
+        {
+            throw new ArgumentException(
+                "证件到期日期不能早于签发日期。");
         }
     }
 }

@@ -11,6 +11,7 @@ using CityRelay.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace CityRelay.IntegrationTests.Vehicles;
@@ -307,8 +308,7 @@ public class VehicleCertificateServiceTests
         var fileId = await CreateFileAsync(
             db,
             ownerUserId,
-            fileStatus: 2,
-            deletedAt: DateTime.UtcNow);
+            fileStatus: 2);
 
         var service = CreateService(db);
 
@@ -438,6 +438,596 @@ public class VehicleCertificateServiceTests
                 CreateRequest()));
     }
 
+    /// <summary>
+    /// 修改未提交证件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateNotSubmitted_ShouldUpdateCertificate()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext,
+            ownerId,
+            vehicleId,
+            certificateStatus: 1);
+
+        var oldRowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext,
+            certificateId);
+
+        var request = CreateUpdateRequest(
+            oldRowVersion,
+            certificateNumber: "NEW-CERT-001");
+
+        await CreateService(_database.DbContext).UpdateAsync(
+            ownerId,
+            certificateId,
+            request);
+
+        await using var verifyDb = _database.CreateDbContext();
+
+        var certificate = await verifyDb.VehicleCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.AreEqual(
+            (byte)VehicleCertificateStatus.NotSubmitted,
+            certificate.CertificateStatus);
+
+        Assert.IsNotNull(certificate.CertificateNumberCiphertext);
+        Assert.IsNotNull(certificate.CertificateNumberHash);
+        Assert.IsFalse(oldRowVersion.SequenceEqual(certificate.RowVersion));
+    }
+
+    /// <summary>
+    /// 修改审核拒绝证件后恢复未提交状态
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateRejected_ShouldResetStatusToNotSubmitted()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext,
+            ownerId,
+            vehicleId,
+            certificateStatus: 4);
+
+        var request = CreateUpdateRequest(
+            await GetCertificateRowVersionAsync(
+                _database.DbContext, certificateId));
+
+        await CreateService(_database.DbContext).UpdateAsync(
+            ownerId,
+            certificateId,
+            request);
+
+        await using var verifyDb = _database.CreateDbContext();
+
+        var certificate = await verifyDb.VehicleCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.AreEqual(
+            (byte)VehicleCertificateStatus.NotSubmitted,
+            certificate.CertificateStatus);
+    }
+
+    /// <summary>
+    /// 修改证件号码后重新生成密文和 HMAC
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateNumberChanged_ShouldRegenerateCiphertextAndHash()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        var originalCiphertext = new byte[] { 1, 2, 3 };
+        var originalHash = new byte[32];
+
+        await using (var setupDb = _database.CreateDbContext())
+        {
+            var certificate = await setupDb.VehicleCertificates
+                .SingleAsync(x => x.Id == certificateId);
+
+            certificate.CertificateNumberCiphertext = originalCiphertext;
+            certificate.CertificateNumberHash = originalHash;
+
+            await setupDb.SaveChangesAsync();
+        }
+
+        await using var updateDb = _database.CreateDbContext();
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            updateDb, certificateId);
+
+        await CreateService(updateDb).UpdateAsync(
+            ownerId,
+            certificateId,
+            CreateUpdateRequest(rowVersion, "NEW-CERT-002"));
+
+        await using var verifyDb = _database.CreateDbContext();
+
+        var updated = await verifyDb.VehicleCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.IsNotNull(updated.CertificateNumberCiphertext);
+        Assert.IsNotNull(updated.CertificateNumberHash);
+
+        CollectionAssert.AreNotEqual(
+            originalCiphertext,
+            updated.CertificateNumberCiphertext);
+
+        CollectionAssert.AreNotEqual(
+            originalHash,
+            updated.CertificateNumberHash);
+
+        Assert.AreEqual(32, updated.CertificateNumberHash.Length);
+    }
+
+    /// <summary>
+    /// 清空证件号码
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateNumberIsNull_ShouldClearCiphertextAndHash()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        await using (var setupDb = _database.CreateDbContext())
+        {
+            var certificate = await setupDb.VehicleCertificates
+                .SingleAsync(x => x.Id == certificateId);
+
+            certificate.CertificateNumberCiphertext = new byte[] { 1, 2, 3 };
+            certificate.CertificateNumberHash = new byte[32];
+
+            await setupDb.SaveChangesAsync();
+        }
+
+        await using var updateDb = _database.CreateDbContext();
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            updateDb, certificateId);
+
+        await CreateService(updateDb).UpdateAsync(
+            ownerId,
+            certificateId,
+            CreateUpdateRequest(rowVersion, certificateNumber: null));
+
+        await using var verifyDb = _database.CreateDbContext();
+
+        var updated = await verifyDb.VehicleCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.IsNull(updated.CertificateNumberCiphertext);
+        Assert.IsNull(updated.CertificateNumberHash);
+    }
+
+    /// <summary>
+    /// 修改证件附件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenNewFileIsValid_ShouldUpdateFileId()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        var newFileId = await CreateFileAsync(
+            _database.DbContext, ownerId);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        await CreateService(_database.DbContext).UpdateAsync(
+            ownerId,
+            certificateId,
+            CreateUpdateRequest(rowVersion, fileId: newFileId));
+
+        await using var verifyDb = _database.CreateDbContext();
+
+        var certificate = await verifyDb.VehicleCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.AreEqual(newFileId, certificate.FileId);
+    }
+
+    /// <summary>
+    /// 使用其他用户上传的附件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenFileUploadedByOtherUser_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var otherUserId = await CreateUserAsync(_database.DbContext);
+
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        var otherFileId = await CreateFileAsync(
+            _database.DbContext, otherUserId);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        var request = CreateUpdateRequest(
+            rowVersion, fileId: otherFileId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId, certificateId, request));
+    }
+
+    /// <summary>
+    /// 使用已删除附件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenFileDeleted_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        var deletedFileId = await CreateFileAsync(
+            _database.DbContext, ownerId, fileStatus: 2);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        var request = CreateUpdateRequest(
+            rowVersion, fileId: deletedFileId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId, certificateId, request));
+    }
+
+    /// <summary>
+    /// 其他用户修改证件
+    /// </summary>
+    /// <returns></returns>
+
+    [TestMethod]
+    public async Task UpdateAsync_WhenOtherUserUpdatesCertificate_ShouldThrowKeyNotFoundException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var otherUserId = await CreateUserAsync(_database.DbContext);
+
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        var request = CreateUpdateRequest(rowVersion);
+
+        await Assert.ThrowsExceptionAsync<KeyNotFoundException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                otherUserId, certificateId, request));
+    }
+    /// <summary>
+    /// 修改不存在的证件
+    /// </summary>
+    /// <returns></returns>
+
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateDoesNotExist_ShouldThrowKeyNotFoundException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+
+        var request = CreateUpdateRequest(new byte[8]);
+
+        await Assert.ThrowsExceptionAsync<KeyNotFoundException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId,
+                long.MaxValue,
+                request));
+    }
+
+
+    /// <summary>
+    /// 禁用用户修改证件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenUserDisabled_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        await using (var updateUserDb = _database.CreateDbContext())
+        {
+            var user = await updateUserDb.Users
+                .SingleAsync(x => x.Id == ownerId);
+
+            user.UserStatus = 2;
+
+            await updateUserDb.SaveChangesAsync();
+        }
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId,
+                certificateId,
+                CreateUpdateRequest(rowVersion)));
+    }
+
+    /// <summary>
+    /// 禁用车辆修改证件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenVehicleDisabled_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        await using (var updateVehicleDb = _database.CreateDbContext())
+        {
+            var vehicle = await updateVehicleDb.Vehicles
+                .SingleAsync(x => x.Id == vehicleId);
+
+            vehicle.VehicleStatus = 2;
+
+            await updateVehicleDb.SaveChangesAsync();
+        }
+
+        await using var updateDb = _database.CreateDbContext();
+        var rowVersion = await GetCertificateRowVersionAsync(
+            updateDb, certificateId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(updateDb).UpdateAsync(
+                ownerId,
+                certificateId,
+                CreateUpdateRequest(rowVersion)));
+    }
+
+    /// <summary>
+    /// 待审核证件不允许修改
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificatePending_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext,
+            ownerId,
+            vehicleId,
+            certificateStatus: 2);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId,
+                certificateId,
+                CreateUpdateRequest(rowVersion)));
+    }
+
+    /// <summary>
+    /// 审核通过证件不允许修改
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateApproved_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext,
+            ownerId,
+            vehicleId,
+            certificateStatus: 3);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId,
+                certificateId,
+                CreateUpdateRequest(rowVersion)));
+    }
+
+
+    /// <summary>
+    /// 历史版本证件不允许修改
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateIsHistoricalVersion_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext,
+            ownerId,
+            vehicleId,
+            certificateStatus: 1,
+            isCurrent: false);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId,
+                certificateId,
+                CreateUpdateRequest(rowVersion)));
+    }
+
+
+    /// <summary>
+    /// 到期日期早于签发日期
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenExpiryDateEarlierThanIssueDate_ShouldThrowArgumentException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        var request = CreateUpdateRequest(
+            rowVersion,
+            issueDate: new DateOnly(2028, 1, 1),
+            expiryDate: new DateOnly(2027, 1, 1));
+
+        await Assert.ThrowsExceptionAsync<ArgumentException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId, certificateId, request));
+    }
+
+    /// <summary>
+    /// 使用旧 RowVersion 修改证件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenRowVersionIsStale_ShouldThrowDbUpdateConcurrencyException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext, ownerId, vehicleId);
+
+        // 请求 A 读取旧版本。
+        byte[] oldRowVersion;
+
+        await using (var contextA = _database.CreateDbContext())
+        {
+            oldRowVersion = await GetCertificateRowVersionAsync(
+                contextA, certificateId);
+        }
+
+        // 请求 B 先完成修改。
+        await using (var contextB = _database.CreateDbContext())
+        {
+            var certificate = await contextB.VehicleCertificates
+                .SingleAsync(x => x.Id == certificateId);
+
+            certificate.AuditRemark = "并发修改测试";
+
+            await contextB.SaveChangesAsync();
+        }
+
+        // 请求 A 使用旧 RowVersion 再次修改。
+        await using var contextAUpdate = _database.CreateDbContext();
+
+        var request = CreateUpdateRequest(
+            oldRowVersion,
+            certificateNumber: "STALE-ROWVERSION");
+
+        await Assert.ThrowsExceptionAsync<DbUpdateConcurrencyException>(
+            () => CreateService(contextAUpdate).UpdateAsync(
+                ownerId, certificateId, request));
+    }
+
+    /// <summary>
+    /// 已过期证件不允许修改
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenCertificateExpired_ShouldThrowInvalidOperationException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+        var vehicleId = await CreateVehicleAsync(
+            _database.DbContext, ownerId);
+
+        var certificateId = await CreateCertificateAsync(
+            _database.DbContext,
+            ownerId,
+            vehicleId,
+            certificateStatus: 5);
+
+        var rowVersion = await GetCertificateRowVersionAsync(
+            _database.DbContext, certificateId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId,
+                certificateId,
+                CreateUpdateRequest(rowVersion)));
+    }
+
+    /// <summary>
+    /// RowVersion 长度不正确
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task UpdateAsync_WhenRowVersionLengthIsInvalid_ShouldThrowArgumentException()
+    {
+        var ownerId = await CreateUserAsync(_database.DbContext);
+
+        var request = CreateUpdateRequest(
+            new byte[] { 1, 2, 3 });
+
+        await Assert.ThrowsExceptionAsync<ArgumentException>(
+            () => CreateService(_database.DbContext).UpdateAsync(
+                ownerId,
+                1,
+                request));
+    }
+
     // =========================================================
     // 测试辅助方法
     // =========================================================
@@ -523,31 +1113,37 @@ public class VehicleCertificateServiceTests
 
 
     private static async Task<long> CreateFileAsync(
-        CityRelayDbContext dbContext,
-        long uploadedByUserId,
-        byte fileStatus = 1,
-        DateTime? deletedAt = null)
+    CityRelayDbContext dbContext,
+    long uploadedByUserId,
+    byte fileStatus = 1)
     {
         var now = DateTime.UtcNow;
-        var id = Guid.NewGuid().ToString("N");
 
         var file = new FileRecord
         {
-            FileNo = id,
-            OriginalFileName = "vehicle-license.jpg",
-            StoredFileName = $"{id}.jpg",
+            FileNo = Guid.NewGuid().ToString("N"),
+            OriginalFileName = "certificate.jpg",
+            StoredFileName = $"{Guid.NewGuid():N}.jpg",
+
             StorageProvider = 1,
-            StorageContainer = "cityrelay-test",
-            StoragePath = $"vehicle-certificates/{id}.jpg",
+            StorageContainer = "test",
+            StoragePath = $"certificates/{Guid.NewGuid():N}.jpg",
+
             FileExtension = ".jpg",
             ContentType = "image/jpeg",
             FileSize = 1024,
+            FileHash = RandomNumberGenerator.GetBytes(32),
+
             FileCategory = 1,
             FileStatus = fileStatus,
+
             UploadedByUserId = uploadedByUserId,
             UploadedAt = now,
-            CreatedAt = now,
-            DeletedAt = deletedAt
+
+            // 必须遵守 CK_FileRecords_DeletedAt 约束
+            DeletedAt = fileStatus == 2 ? now : null,
+
+            CreatedAt = now
         };
 
         dbContext.FileRecords.Add(file);
@@ -568,5 +1164,67 @@ public class VehicleCertificateServiceTests
         }
 
         return _database!;
+    }
+    private static async Task<long> CreateCertificateAsync(
+    CityRelayDbContext dbContext,
+    long ownerUserId,
+    long vehicleId,
+    byte certificateStatus = 1,
+    bool isCurrent = true,
+    long? fileId = null)
+    {
+        var now = DateTime.UtcNow;
+
+        var certificate = new VehicleCertificate
+        {
+            CertificateNo = Guid.NewGuid().ToString("N"),
+            VehicleId = vehicleId,
+            CertificateType = (byte)VehicleCertificateType.VehicleLicense,
+            CertificateNumberCiphertext = null,
+            CertificateNumberHash = null,
+            FileId = fileId,
+            IssueDate = new DateOnly(2026, 1, 1),
+            ExpiryDate = new DateOnly(2028, 1, 1),
+            IsCurrent = isCurrent,
+            CertificateStatus = certificateStatus,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        dbContext.VehicleCertificates.Add(certificate);
+
+        await dbContext.SaveChangesAsync();
+
+        return certificate.Id;
+    }
+
+    private static UpdateVehicleCertificateRequest CreateUpdateRequest(
+    byte[] rowVersion,
+    string? certificateNumber = "TEST-CERT-UPDATED",
+    long? fileId = null,
+    DateOnly? issueDate = null,
+    DateOnly? expiryDate = null)
+    {
+        return new UpdateVehicleCertificateRequest
+        {
+            CertificateNumber = certificateNumber,
+            FileId = fileId,
+            IssueDate = issueDate ?? new DateOnly(2026, 2, 1),
+            ExpiryDate = expiryDate ?? new DateOnly(2028, 2, 1),
+            RowVersion = rowVersion
+        };
+    }
+
+    private static async Task<byte[]> GetCertificateRowVersionAsync(
+    CityRelayDbContext dbContext,
+    long certificateId)
+    {
+        var certificate = await dbContext.VehicleCertificates
+            .AsNoTracking()
+            .Where(x => x.Id == certificateId)
+            .Select(x => new { x.RowVersion })
+            .SingleAsync();
+
+        return certificate.RowVersion;
     }
 }
