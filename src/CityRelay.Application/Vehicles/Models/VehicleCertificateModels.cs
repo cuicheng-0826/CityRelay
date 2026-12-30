@@ -1,0 +1,110 @@
+﻿
+using CityRelay.Domain.Enums;
+
+namespace CityRelay.Application.Vehicles.Models;
+
+/// <summary>
+/// 新增车辆证件请求。
+/// </summary>
+public sealed class CreateVehicleCertificateRequest
+{
+    /// <summary>
+    /// 证件类型。
+    /// </summary>
+    public VehicleCertificateType CertificateType { get; init; }
+
+    /// <summary>
+    /// 证件号码明文。
+    /// 服务层负责加密和计算 HMAC，禁止明文入库。
+    /// </summary>
+    public string? CertificateNumber { get; init; }
+
+    /// <summary>
+    /// 已上传文件的记录 ID。
+    /// </summary>
+    public long? FileId { get; init; }
+
+    /// <summary>
+    /// 签发日期。
+    /// </summary>
+    public DateOnly? IssueDate { get; init; }
+
+    /// <summary>
+    /// 到期日期。
+    /// </summary>
+    public DateOnly? ExpiryDate { get; init; }
+}
+
+/// <summary>
+/// 修改车辆证件请求。
+/// 仅允许修改尚未提交审核或审核拒绝的证件。
+/// </summary>
+public sealed class UpdateVehicleCertificateRequest
+{
+    public string? CertificateNumber { get; init; }
+
+    public long? FileId { get; init; }
+
+    public DateOnly? IssueDate { get; init; }
+
+    public DateOnly? ExpiryDate { get; init; }
+
+    /// <summary>
+    /// 修改前读取到的 RowVersion。
+    /// </summary>
+    public byte[] RowVersion { get; init; } = [];
+}
+
+/// <summary>
+/// 车辆证件详情。
+/// 不返回证件号码密文或 HMAC 原始数据。
+/// </summary>
+public sealed class VehicleCertificateDto
+{
+    public long Id { get; init; }
+
+    public string CertificateNo { get; init; } = string.Empty;
+
+    public long VehicleId { get; init; }
+
+    public VehicleCertificateType CertificateType { get; init; }
+
+    /// <summary>
+    /// 是否已设置证件号码。
+    /// </summary>
+    public bool HasCertificateNumber { get; init; }
+
+    public long? FileId { get; init; }
+
+    public DateOnly? IssueDate { get; init; }
+
+    public DateOnly? ExpiryDate { get; init; }
+
+    public bool IsCurrent { get; init; }
+
+    public VehicleCertificateStatus CertificateStatus { get; init; }
+
+    public long? AuditedByUserId { get; init; }
+
+    public DateTime? AuditedAt { get; init; }
+
+    public string? AuditRemark { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+
+    public byte[] RowVersion { get; init; } = [];
+}
+
+/// <summary>
+/// 车辆证件列表。
+/// 包含当前版本和历史版本。
+/// </summary>
+public sealed class VehicleCertificateListDto
+{
+    public long VehicleId { get; init; }
+
+    public IReadOnlyList<VehicleCertificateDto> Items { get; init; }
+        = Array.Empty<VehicleCertificateDto>();
+}
