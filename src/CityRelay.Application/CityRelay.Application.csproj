@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\CityRelay.Domain\CityRelay.Domain.csproj" />
+  </ItemGroup>
+
 </Project>

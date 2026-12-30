@@ -1,11 +1,17 @@
-﻿using CityRelay.Application.Vehicles;
+﻿
+using CityRelay.Application.Vehicles;
 using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
+using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace CityRelay.Infrastructure.Services.Vehicles;
 
+/// <summary>
+/// 司机车辆授权服务。
+/// </summary>
 public sealed class DriverVehicleAuthorizationService
     : IDriverVehicleAuthorizationService
 {
@@ -17,6 +23,9 @@ public sealed class DriverVehicleAuthorizationService
         _dbContext = dbContext;
     }
 
+    /// <summary>
+    /// 创建司机车辆授权。
+    /// </summary>
     public async Task<long> GrantAsync(
         long driverId,
         long vehicleId,
@@ -26,28 +35,30 @@ public sealed class DriverVehicleAuthorizationService
         DateTime? endAt,
         CancellationToken cancellationToken = default)
     {
-        if (driverId <= 0 || vehicleId <= 0)
-            throw new ArgumentException("司机或车辆 ID 无效。");
+        if (driverId <= 0)
+            throw new ArgumentException("司机 ID 无效。", nameof(driverId));
+
+        if (vehicleId <= 0)
+            throw new ArgumentException("车辆 ID 无效。", nameof(vehicleId));
+
+        if (authorizedByUserId <= 0)
+            throw new ArgumentException(
+                "授权操作人 ID 无效。",
+                nameof(authorizedByUserId));
 
         if (authorizationType is not (1 or 2))
-            throw new ArgumentException("授权类型无效。");
+            throw new ArgumentException("授权类型无效。", nameof(authorizationType));
 
-        if (startAt.Kind != DateTimeKind.Utc ||
-            (endAt.HasValue &&
-             endAt.Value.Kind != DateTimeKind.Utc))
-        {
-            throw new ArgumentException(
-                "授权时间必须使用 UTC 时间。");
-        }
-
-        if (endAt.HasValue && endAt.Value <= startAt)
-            throw new ArgumentException("授权结束时间必须晚于开始时间。");
+        DriverVehicleAuthorizationPeriodRules.ValidateRange(
+            startAt,
+            endAt);
 
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
-                System.Data.IsolationLevel.Serializable,
+                IsolationLevel.Serializable,
                 cancellationToken);
 
+        // 所有授权写入操作必须先获取相同组合的应用锁。
         await AcquireAuthorizationLockAsync(
             driverId,
             vehicleId,
@@ -61,16 +72,22 @@ public sealed class DriverVehicleAuthorizationService
                 x.Id,
                 x.UserId,
                 x.DriverStatus,
-                x.AuditStatus
+                x.AuditStatus,
+                UserStatus = x.User.UserStatus
             })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (driver is null)
             throw new InvalidOperationException("司机档案不存在。");
 
+        if (driver.UserStatus != 1)
+            throw new InvalidOperationException("司机账户不可用。");
+
         if (driver.DriverStatus != 1 || driver.AuditStatus != 3)
+        {
             throw new InvalidOperationException(
                 "司机未处于正常且审核通过状态。");
+        }
 
         var vehicle = await _dbContext.Vehicles
             .AsNoTracking()
@@ -107,41 +124,61 @@ public sealed class DriverVehicleAuthorizationService
             .SingleOrDefaultAsync(cancellationToken);
 
         if (operatorUser is null || operatorUser.UserStatus != 1)
+        {
             throw new InvalidOperationException(
                 "授权操作人不存在或账户不可用。");
+        }
 
         if (authorizationType == 1)
         {
-            // 本人车辆使用：司机本人必须就是车辆所有人。
+            // 本人车辆使用：
+            // 司机本人必须就是车辆所有人。
             if (driver.UserId != vehicle.OwnerUserId)
+            {
                 throw new InvalidOperationException(
                     "本人车辆使用要求司机与车辆所有人为同一用户。");
+            }
 
             if (authorizedByUserId != driver.UserId)
+            {
                 throw new InvalidOperationException(
                     "本人车辆授权必须由司机本人操作。");
+            }
         }
         else
         {
-            // 车主授权使用：授权确认必须由车辆所有人操作。
+            // 车主授权使用：
+            // 授权确认必须由车辆所有人操作。
             if (authorizedByUserId != vehicle.OwnerUserId)
+            {
                 throw new InvalidOperationException(
                     "他人车辆授权必须由车辆所有人确认。");
+            }
         }
 
+        // 半开区间 [StartAt, EndAt)：
+        // Existing.StartAt < New.EndAt
+        // AND Existing.EndAt > New.StartAt
+        //
+        // 任一 EndAt 为空表示没有预设结束时间。
         var hasOverlap = await _dbContext.DriverVehicles
-            .AnyAsync(x =>
-                x.DriverId == driverId &&
-                x.VehicleId == vehicleId &&
-                x.AuthorizationStatus ==
-                    DriverVehicleAuthorizationStatus.Active &&
-                x.StartAt < (endAt ?? DateTime.MaxValue) &&
-                (x.EndAt == null || x.EndAt > startAt),
+            .AnyAsync(
+                x =>
+                    x.DriverId == driverId &&
+                    x.VehicleId == vehicleId &&
+                    x.AuthorizationStatus ==
+                        DriverVehicleAuthorizationStatus.Active &&
+                    (!endAt.HasValue ||
+                     x.StartAt < endAt.Value) &&
+                    (!x.EndAt.HasValue ||
+                     x.EndAt > startAt),
                 cancellationToken);
 
         if (hasOverlap)
+        {
             throw new InvalidOperationException(
                 "该司机与车辆在指定时间范围内已经存在有效授权。");
+        }
 
         var now = DateTime.UtcNow;
 
@@ -167,17 +204,56 @@ public sealed class DriverVehicleAuthorizationService
         return authorization.Id;
     }
 
+    /// <summary>
+    /// 撤销司机车辆授权。
+    /// </summary>
     public async Task RevokeAsync(
         long driverVehicleId,
         long operatorUserId,
-        string? reason,
         CancellationToken cancellationToken = default)
     {
+        if (driverVehicleId <= 0)
+        {
+            throw new ArgumentException(
+                "授权记录 ID 无效。",
+                nameof(driverVehicleId));
+        }
+
+        if (operatorUserId <= 0)
+        {
+            throw new ArgumentException(
+                "操作人 ID 无效。",
+                nameof(operatorUserId));
+        }
+
+        // 第一步：事务外仅读取锁定组合。
+        // 不在此处持有授权记录的事务锁。
+        var target = await _dbContext.DriverVehicles
+            .AsNoTracking()
+            .Where(x => x.Id == driverVehicleId)
+            .Select(x => new
+            {
+                x.DriverId,
+                x.VehicleId
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (target is null)
+            throw new InvalidOperationException("授权记录不存在。");
+
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
-                System.Data.IsolationLevel.Serializable,
+                IsolationLevel.Serializable,
                 cancellationToken);
 
+        // 第二步：先获取与 GrantAsync 相同的组合锁。
+        await AcquireAuthorizationLockAsync(
+            target.DriverId,
+            target.VehicleId,
+            cancellationToken);
+
+        // 第三步：获取锁后重新读取授权记录。
+        // 不使用事务外读取的授权状态。
         var authorization = await _dbContext.DriverVehicles
             .Include(x => x.Driver)
             .Include(x => x.Vehicle)
@@ -188,16 +264,28 @@ public sealed class DriverVehicleAuthorizationService
         if (authorization is null)
             throw new InvalidOperationException("授权记录不存在。");
 
-        await AcquireAuthorizationLockAsync(
-            authorization.DriverId,
-            authorization.VehicleId,
-            cancellationToken);
-
         if (authorization.AuthorizationStatus !=
             DriverVehicleAuthorizationStatus.Active)
         {
             throw new InvalidOperationException(
                 "只有有效授权才能撤销。");
+        }
+
+        // 第四步：验证操作者账户状态。
+        var operatorUser = await _dbContext.Users
+            .AsNoTracking()
+            .Where(x => x.Id == operatorUserId)
+            .Select(x => new
+            {
+                x.Id,
+                x.UserStatus
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (operatorUser is null || operatorUser.UserStatus != 1)
+        {
+            throw new InvalidOperationException(
+                "操作人不存在或账户不可用。");
         }
 
         var isDriver =
@@ -207,12 +295,12 @@ public sealed class DriverVehicleAuthorizationService
             authorization.Vehicle.OwnerUserId == operatorUserId;
 
         if (!isDriver && !isOwner)
+        {
             throw new InvalidOperationException(
                 "只有司机本人或车辆所有人可以撤销授权。");
+        }
 
-        if (reason?.Length > 500)
-            throw new ArgumentException("撤销原因不能超过 500 个字符。");
-
+        // 第五步：修改授权状态。
         var now = DateTime.UtcNow;
 
         authorization.AuthorizationStatus =
@@ -226,12 +314,16 @@ public sealed class DriverVehicleAuthorizationService
         await transaction.CommitAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// 获取指定司机与车辆组合的事务级应用锁。
+    /// </summary>
     private async Task AcquireAuthorizationLockAsync(
         long driverId,
         long vehicleId,
         CancellationToken cancellationToken)
     {
-        var resource = $"DriverVehicle:{driverId}:{vehicleId}";
+        var resource =
+            $"DriverVehicle:{driverId}:{vehicleId}";
 
         await _dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""

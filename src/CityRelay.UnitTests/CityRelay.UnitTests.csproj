@@ -15,7 +15,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\CityRelay.Domain\CityRelay.Domain.csproj" />
+	  <ProjectReference Include="..\CityRelay.IntegrationTests\CityRelay.IntegrationTests.csproj" />
 	</ItemGroup>
 
 </Project>

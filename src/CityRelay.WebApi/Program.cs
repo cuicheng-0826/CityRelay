@@ -21,9 +21,8 @@ builder.Services.Configure<SecurityOptions>(
 builder.Services.AddSingleton<SecurityCryptoService>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<
-    IDriverVehicleAuthorizationService,
-    DriverVehicleAuthorizationService>();
+builder.Services.AddScoped<IDriverVehicleAuthorizationService, DriverVehicleAuthorizationService>();
+builder.Services.AddScoped<IVehicleManagementService, VehicleManagementService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 

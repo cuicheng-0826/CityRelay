@@ -12,18 +12,21 @@ namespace CityRelay.IntegrationTests.Infrastructure;
 public sealed class SqlServerTestDatabase : IAsyncDisposable
 {
     private readonly string _masterConnectionString;
+    public string ConnectionString { get; }
 
     public string DatabaseName { get; }
 
     public CityRelayDbContext DbContext { get; }
 
     private SqlServerTestDatabase(
-        string masterConnectionString,
-        string databaseName,
-        CityRelayDbContext dbContext)
+    string masterConnectionString,
+    string databaseName,
+    string connectionString,
+    CityRelayDbContext dbContext)
     {
         _masterConnectionString = masterConnectionString;
         DatabaseName = databaseName;
+        ConnectionString = connectionString;
         DbContext = dbContext;
     }
 
@@ -90,6 +93,7 @@ public sealed class SqlServerTestDatabase : IAsyncDisposable
             return new SqlServerTestDatabase(
                 masterBuilder.ConnectionString,
                 databaseName,
+                testBuilder.ConnectionString,
                 dbContext);
         }
         catch
@@ -102,6 +106,16 @@ public sealed class SqlServerTestDatabase : IAsyncDisposable
 
             throw;
         }
+    }
+
+    public CityRelayDbContext CreateDbContext()
+    {
+        var options =
+            new DbContextOptionsBuilder<CityRelayDbContext>()
+                .UseSqlServer(ConnectionString)
+                .Options;
+
+        return new CityRelayDbContext(options);
     }
 
     public async ValueTask DisposeAsync()
