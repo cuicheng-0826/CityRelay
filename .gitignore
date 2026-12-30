@@ -2,8 +2,10 @@
 .workbuddy/
 .vs/
 
+
 # .NET 构建输出目录（匹配项目下任意层级）
 **/bin/
 **/obj/
 **/.gitkeep
 **/.runsettings
+**/.tmp/

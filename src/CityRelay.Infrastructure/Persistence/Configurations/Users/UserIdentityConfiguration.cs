@@ -79,6 +79,7 @@ public sealed class UserIdentityConfiguration
         builder.HasOne(x => x.User)
             .WithMany(x => x.Identities)
             .HasForeignKey(x => x.UserId)
+            .HasConstraintName("FK_UserIdentities_Users")
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

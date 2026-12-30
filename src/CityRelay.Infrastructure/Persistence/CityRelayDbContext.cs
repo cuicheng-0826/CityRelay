@@ -7,6 +7,7 @@ using CityRelay.Domain.Entities.Quotations;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Entities.Vehicles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace CityRelay.Infrastructure.Persistence;
 
@@ -68,6 +69,19 @@ public sealed class CityRelayDbContext : DbContext
     public DbSet<SystemConfiguration> SystemConfigurations
         => Set<SystemConfiguration>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void ConfigureConventions(
+        ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+
+        // R3.1 基线不为外键自动建立索引：基线中的索引全部由 Fluent API 显式配置，
+        // 相关外键列由基线复合索引覆盖或由基线刻意不建索引。
+        // 因此移除 EF Core 的外键索引约定，避免模型与基线出现结构性差异。
+        // 结构差异一律以 R3.1 基线为准，不得反向修订基线接受这些自动索引。
+        configurationBuilder.Conventions.Remove(
+            typeof(ForeignKeyIndexConvention));
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

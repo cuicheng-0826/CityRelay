@@ -15,7 +15,7 @@
 
 本文件中的任务初始状态均为未开始。不得将设计阶段已生成的文件误标为运行验证已通过。
 
-> 状态更新（2026-12-30）：以下勾选均以真实代码与实际执行的构建/测试结果为准，证据见各阶段批注与文末进度记录。EF Core 模型与 R3.1 基线差异已从 262 处收敛至 44 处（列级与 CHECK 差异归零，剩外键命名 20 处 + EF 自动外键索引 24 处），CON-001/002/003 已在代码侧解决，明细见 `docs/database/06-R3.1建库核验与差异报告.md` 2026-12-30 附录。
+> 状态更新（2026-12-30 二次）：以下勾选均以真实代码与实际执行的构建/测试结果为准，证据见各阶段批注与文末进度记录。EF Core 模型与 R3.1 基线结构差异已归零（表/列/外键/索引/CHECK 全部一致），初始 Migration `20261230091620_InitialCreate` 已在 SQL Server 实际执行并与基线逐项比对通过；唯一保留的已知差异为 66 个默认值约束命名（经确认接受）。明细见 `docs/database/06-R3.1建库核验与差异报告.md` 第 11 节。
 
 ---
 
@@ -60,7 +60,7 @@
 - [x] 核对全部复合外键。
 - [x] 核对 ROWVERSION 字段。
 - [x] 形成 SQL 与 OpenSpec 差异报告（06 报告，比对对象为 EF Core 模型与 R3.1 基线）。
-- [ ] 处理并确认所有结构差异（262 处；CON-001 车辆注销、CON-002 授权操作时间、CON-003 账户状态待项目负责人确认）。
+- [x] 处理并确认所有结构差异（2026-12-30：外键命名 10 处补显式 `HasConstraintName`；移除 `ForeignKeyIndexConvention` 抑制 24 个 EF 自动外键索引，经确认不修订基线；模型库与迁移库与基线比对差异归零。默认约束命名差异经确认作为已知差异保留）。
 
 ### 1.3 SQL Server 实际执行
 
@@ -181,7 +181,7 @@
 - [x] 注册全部实体配置。
 - [x] 配置全部实体关系。
 - [x] 配置自关联关系（UserSessions.ReplacedBySessionId 等）。
-- [ ] 配置循环引用关系。
+- [x] 配置循环引用关系（`FK_Users_AvatarFile` 已按基线显式命名，比对无差异）。
 - [x] 配置复合外键（EF 侧存在 VehicleAuditRecords/VehicleCertificates 等复合外键，见 06 报告 5.2）。
 - [x] 配置过滤唯一索引（如 `UX_Vehicles_PlateNumberNormalized_Active`，过滤条件与基线不同，见 CON-001）。
 - [x] 配置 CHECK 约束（约束名与基线不一致，见 06 报告 5.2）。
@@ -197,11 +197,11 @@
 - [x] 检查实体类型与 SQL 类型一致性（列级差异归零）。
 - [x] 检查字段长度和精度（列级差异归零）。
 - [x] 检查可空性（列级差异归零）。
-- [ ] 检查关系映射（外键命名 20 处差异待消除）。
-- [ ] 检查索引映射（EF 自动外键索引 24 处多余，需移除或调整基线）。
+- [x] 检查关系映射（外键命名差异已消除：10 个外键补显式 `HasConstraintName`，比对差异 0）。
+- [x] 检查索引映射（已移除 `ForeignKeyIndexConvention`，24 个自动外键索引不再生成，比对差异 0）。
 - [x] 检查 CHECK 映射（表达式级差异归零）。
-- [ ] 检查复合关系映射（复合外键命名未按基线显式指定时需核对）。
-- [ ] 检查 ROWVERSION 映射（配置范围与基线 11 张表的一致性需专项核对）。
+- [x] 检查复合关系映射（`FK_FreightDeals_QuotationMatch`、`FK_FreightDeals_FreightPublisherVersion` 命名与定义均与基线一致，比对差异 0）。
+- [x] 检查 ROWVERSION 映射（列级比对覆盖类型与可空性，11 张表的 ROWVERSION 列与基线一致，差异 0）。
 - [ ] 编写 EF Core 模型元数据测试。
 - [x] 形成 EF Core 与 R3.1 差异报告（`docs/database/06-R3.1建库核验与差异报告.md`，2026-12-30 复测 44 处）。
 
@@ -216,22 +216,22 @@
 
 ## 阶段三：数据库 Migration
 
-> 2026-12-30：初始 Migration `20261229095731_InitialCreate` 的模型快照已与对齐后的当前模型一致（含基线约束命名）；但尚未在 SQL Server 执行并与 R3.1 基线比对，且模型仍有 44 处差异待消除，消除后需重新生成迁移。
+> 2026-12-30（二次）：模型与基线差异归零后已删除旧迁移并重新生成 `20261230091620_InitialCreate`；迁移脚本已在 `CityRelay_Migration_Verify` 实际执行成功，`02_建库后结构核验.sql` 全部通过，与 R3.1 基线逐项比对差异归零。
 
-- [x] 生成初始 Migration。
-- [ ] 检查 Migration 创建的表。
-- [ ] 检查 Migration 创建的字段。
-- [ ] 检查 Migration 创建的外键。
-- [ ] 检查 Migration 创建的索引。
-- [ ] 检查 Migration 创建的 CHECK。
-- [ ] 检查 Migration 中的复合外键。
-- [ ] 检查 Migration 中的过滤唯一索引。
-- [ ] 执行 Migration 到 SQL Server。
-- [ ] 执行数据库结构核验。
-- [ ] 对比原始 R3.1 SQL 建库结果。
-- [ ] 记录 Migration 差异。
-- [ ] 修复映射问题。
-- [ ] 完成数据库层集成测试。
+- [x] 生成初始 Migration（`20261230091620_InitialCreate`）。
+- [x] 检查 Migration 创建的表（25 张业务表 + `__EFMigrationsHistory`）。
+- [x] 检查 Migration 创建的字段（列级比对差异 0）。
+- [x] 检查 Migration 创建的外键（56 个，命名与删除策略差异 0）。
+- [x] 检查 Migration 创建的索引（95 个，差异 0）。
+- [x] 检查 Migration 创建的 CHECK（72 个，表达式差异 0）。
+- [x] 检查 Migration 中的复合外键（3 个全部命中）。
+- [x] 检查 Migration 中的过滤唯一索引（5 个全部命中）。
+- [x] 执行 Migration 到 SQL Server（`CityRelay_Migration_Verify`，执行成功）。
+- [x] 执行数据库结构核验（`02_建库后结构核验.sql` 全部通过）。
+- [x] 对比原始 R3.1 SQL 建库结果（`03_EF模型与基线结构比对.sql`，差异归零）。
+- [x] 记录 Migration 差异（06 报告第 11 节）。
+- [x] 修复映射问题（外键命名与自动外键索引）。
+- [ ] 完成数据库层集成测试（现有 56 个集成测试基于 `EnsureCreated`；Migration 专用集成测试未编写）。
 
 验收条件：
 
@@ -588,7 +588,7 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 
 ### 14.1 单元测试
 
-> 2026-12-30：单元测试 30/30 通过（配置 SQL Server 测试库后实测；未配置时 19 个车辆管理测试按 Inconclusive 跳过）。
+> 2026-12-30：单元测试 30/30 通过（配置 SQL Server 测试库后实测；未配置时 19 个车辆管理测试按 Inconclusive 跳过）。完整重建 0 警告 0 错误。
 
 - [ ] 账户规则测试。
 - [ ] 身份凭证规则测试。
@@ -732,3 +732,12 @@ Migration 创建的数据库结构与 R3.1 基线一致。
 2. **阶段七车辆管理服务层完成**：`VehicleManagementService`（创建/修改/分页查询/禁用/注销，RowVersion 并发控制 + 未结束授权拦截）、`VehicleCertificateService`（证件创建/修改/新版本/版本列表，IsCurrent 管理）；`IVehicleAuditService` 仅有接口无实现。新增枚举 3 个（VehicleStatus、VehicleCertificateType、VehicleCertificateStatus），累计 16 个。
 3. **测试证据**：`dotnet build` 0 错误（完整重建有 18 个 CS8602 可空警告，全部位于 `VehicleCertificateServiceTests.cs`，待修复）；`CityRelay.UnitTests` 30/30（含 SQL Server 测试库时）；`CityRelay.IntegrationTests` 56/56。
 4. **遗留**：44 处模型差异、Migration 执行验证、JWT Bearer 中间件、7 个枚举、车辆审核服务实现、车辆控制器（Web API 层）、`WeatherForecastController` 模板残留清理、测试文件空引用警告修复。
+
+### 2026-12-30 记录（第二次：结构差异归零与 Migration 验证）
+
+1. **结构差异归零**：为 10 个外键补显式 `HasConstraintName`（`FK_UserIdentities_Users`、`FK_UserSessions_Users`、`FK_UserSessions_Replaced`、`FK_RolePermissions_Roles`、`FK_RolePermissions_Permissions`、`FK_UserRoles_Users`、`FK_UserRoles_Roles`、`FK_Drivers_Users`、`FK_DriverCertificates_Driver`、`FK_DriverAuditRecords_Driver`）；在 `CityRelayDbContext.ConfigureConventions` 中移除 `ForeignKeyIndexConvention`，抑制 24 个 EF 自动外键索引（经基线负责人确认移除，不修订基线）。
+2. **自动化比对**：新增 `docs/database/sql/03_EF模型与基线结构比对.sql`。`CityRelay_EfModel`（`EnsureCreated`）与 `CityRelay_Migration_Verify`（Migration 脚本执行）分别与 `CityRelay_R31_Verify` 比对，表/列/外键/索引/CHECK 差异均为 0；对象计数 25/354/56/95/72/66 三方一致。
+3. **Migration 验证**：删除未执行的旧迁移并重新生成 `20261230091620_InitialCreate`，脚本在 SQL Server 2025 实际执行成功；`02_建库后结构核验.sql` 全部通过。
+4. **已知差异**：66 个默认值约束命名（基线 `DF_Table_Column` vs EF 自动 `DF__Table__Column__hash`），取值语义等价，经确认接受并记录在 06 报告第 11.5 节。
+5. **测试与校验**：`dotnet build CityRelay.sln --no-incremental` 0 错误 0 警告（修复 `VehicleCertificateServiceTests.cs` 18 个 CS8602，改用既有 `GetDatabase()` 辅助方法）；单元测试 30/30；集成测试 56/56；`openspec validate --all --strict` 10/10。
+6. **遗留**：JWT Bearer 认证中间件、`IVehicleAuditService` 实现与车辆控制器、7 个缺失枚举、`WeatherForecastController` 模板残留、UTC/UpdatedAt 统一机制、Migration 专用集成测试。

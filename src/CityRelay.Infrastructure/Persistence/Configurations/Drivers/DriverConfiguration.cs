@@ -86,6 +86,7 @@ public sealed class DriverConfiguration
         builder.HasOne(x => x.User)
             .WithOne(x => x.Driver)
             .HasForeignKey<Driver>(x => x.UserId)
+            .HasConstraintName("FK_Drivers_Users")
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne(x => x.LastAuditedByUser)

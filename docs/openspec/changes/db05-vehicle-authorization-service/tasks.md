@@ -1,7 +1,7 @@
 
 # DB05 司机车辆授权服务开发任务
 
-> 勾选状态以真实代码与实际执行的测试结果为准。最近更新：2026-12-30（DB05 实体与配置已按 R3.1 基线重写并经自动化比对验证：列级差异归零）。
+> 勾选状态以真实代码与实际执行的测试结果为准。最近更新：2026-12-30（二次）（全模型与 R3.1 基线结构差异已归零，Migration 已在 SQL Server 执行验证）。
 
 ## 2026-12-30 对齐复核
 
@@ -55,7 +55,7 @@
 - [x] 确认授权状态字段及 CHECK 约束（基线命名 `CK_DriverVehicles_Type/Status/Range/Revoked`）。
 - [x] 确认撤销字段与授权状态一致（重复定义的 `CK_DriverVehicles_RevocationFields` 已消除，保留基线 `CK_DriverVehicles_Revoked`）。
 - [x] 确认所有外键使用 NO ACTION（DriverVehicles 4 个外键全部 NoAction）。
-- [ ] 对照 DB05 R3.1 基线完成复核（DB05 列级差异已归零；全量差异归零前保持未勾）。
+- [x] 对照 DB05 R3.1 基线完成复核（2026-12-30 二次：DB05 全部表、列、外键、索引与 CHECK 与基线比对差异为 0）。
 
 ## 阶段五：授权业务服务
 
@@ -97,13 +97,13 @@
 
 ## 阶段八：阶段验收
 
-- [x] 所有代码通过编译（2026-12-29：0 警告 0 错误）。
+- [x] 所有代码通过编译（2026-12-30 二次：完整重建 0 警告 0 错误）。
 - [x] 所有 UnitTests 通过（2026-12-29：11/11）。
 - [x] 所有 IntegrationTests 通过（2026-12-29：4/4，含认证链路）。
 - [x] 确认无 xUnit 依赖。
 - [x] 确认无企业组织相关功能。
 - [x] 确认未引入运输履约功能。
-- [ ] 确认 EF Core 模型与 R3.1 基线一致（2026-12-30 复测：262 → 44 处，列级与 CHECK 差异归零，剩外键命名 20 处 + EF 自动索引 24 处；差异归零前保持未勾）。
+- [x] 确认 EF Core 模型与 R3.1 基线一致（2026-12-30 二次：外键命名与 EF 自动外键索引差异已消除，模型库与迁移库比对差异归零；默认约束命名差异经确认作为已知差异保留）。
 - [x] 更新最终 OpenSpec 状态（2026-12-29：`r3-1-initial-implementation` 任务清单已按真实代码与测试证据全面刷新）。
 
 ## 2026-12-29 核验补充（部分已被 12-30 更新取代）
@@ -111,3 +111,12 @@
 - R3.1 建库脚本已在 SQL Server 2025 隔离库 `CityRelay_R31_Verify` 执行成功，结构核验全部通过；脚本缺少 `SET QUOTED_IDENTIFIER ON` 的缺陷已修复。
 - `openspec validate --all --strict` 10/10 通过；基线 spec 已规范为 `## Purpose` + `## Requirements` + `### Requirement:` + `#### Scenario:` 结构。
 - ~~当前授权服务依赖仅存在于 EF 侧的 `Vehicles.IsCancelled`、`DriverVehicles.AuthorizedAt/RevocationReason/UpdatedAt/RowVersion`~~（2026-12-30：CON-001/002 已在代码侧解决，授权服务已适配 `VehicleStatus`；基线库可运行性待 Migration 验证后最终确认）。
+
+## 2026-12-30 二次复核（全模型差异归零）
+
+- 全模型外键命名差异已消除：10 个外键补显式 `HasConstraintName`（其中 DB05 相关为 `FK_DriverVehicles_*` 已于 12-30 首轮对齐，本轮补齐 DB01/DB03/DB04 侧）。
+- EF 自动外键索引 24 处已在 `CityRelayDbContext.ConfigureConventions` 中通过移除 `ForeignKeyIndexConvention` 抑制（经确认移除，不修订基线）。
+- 新增 `docs/database/sql/03_EF模型与基线结构比对.sql`；模型库 `CityRelay_EfModel` 与迁移库 `CityRelay_Migration_Verify` 对 `CityRelay_R31_Verify` 比对，表/列/外键/索引/CHECK 差异均为 0。
+- 初始 Migration 重新生成（`20261230091620_InitialCreate`）并已在 SQL Server 实际执行，`02_建库后结构核验.sql` 全部通过。
+- 证据：`docs/database/06-R3.1建库核验与差异报告.md` 第 11 节；同日构建 0 警告 0 错误、单元 30/30、集成 56/56、OpenSpec 10/10。
+- 本变更仍未完成：授权并发场景集成测试、首尾相接授权测试、异常回滚测试、审核服务相关任务。

@@ -93,6 +93,7 @@ public sealed class UserSessionConfiguration
         builder.HasOne(x => x.User)
             .WithMany(x => x.Sessions)
             .HasForeignKey(x => x.UserId)
+            .HasConstraintName("FK_UserSessions_Users")
             .OnDelete(DeleteBehavior.NoAction);
 
         // R3-01：会话替换关系，自关联外键。
@@ -100,6 +101,7 @@ public sealed class UserSessionConfiguration
             .WithOne(x => x.ReplacesSession)
             .HasForeignKey<UserSession>(
                 x => x.ReplacedBySessionId)
+            .HasConstraintName("FK_UserSessions_Replaced")
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

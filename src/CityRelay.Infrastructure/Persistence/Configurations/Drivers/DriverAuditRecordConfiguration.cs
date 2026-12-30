@@ -67,6 +67,7 @@ public sealed class DriverAuditRecordConfiguration
         builder.HasOne(x => x.Driver)
             .WithMany(x => x.AuditRecords)
             .HasForeignKey(x => x.DriverId)
+            .HasConstraintName("FK_DriverAuditRecords_Driver")
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne(x => x.OperatorUser)

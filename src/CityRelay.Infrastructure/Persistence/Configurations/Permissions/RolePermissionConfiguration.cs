@@ -39,11 +39,13 @@ public sealed class RolePermissionConfiguration
         builder.HasOne(x => x.Role)
             .WithMany(x => x.RolePermissions)
             .HasForeignKey(x => x.RoleId)
+            .HasConstraintName("FK_RolePermissions_Roles")
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne(x => x.Permission)
             .WithMany(x => x.RolePermissions)
             .HasForeignKey(x => x.PermissionId)
+            .HasConstraintName("FK_RolePermissions_Permissions")
             .OnDelete(DeleteBehavior.NoAction);
     }
 }

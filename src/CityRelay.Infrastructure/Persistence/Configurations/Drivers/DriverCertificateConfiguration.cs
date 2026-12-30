@@ -120,6 +120,7 @@ public sealed class DriverCertificateConfiguration
         builder.HasOne(x => x.Driver)
             .WithMany(x => x.Certificates)
             .HasForeignKey(x => x.DriverId)
+            .HasConstraintName("FK_DriverCertificates_Driver")
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne(x => x.AuditedByUser)

@@ -42,11 +42,13 @@ public sealed class UserRoleConfiguration
         builder.HasOne(x => x.User)
             .WithMany(x => x.UserRoles)
             .HasForeignKey(x => x.UserId)
+            .HasConstraintName("FK_UserRoles_Users")
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne(x => x.Role)
             .WithMany(x => x.UserRoles)
             .HasForeignKey(x => x.RoleId)
+            .HasConstraintName("FK_UserRoles_Roles")
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne(x => x.AssignedByUser)

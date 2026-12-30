@@ -445,30 +445,30 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateNotSubmitted_ShouldUpdateCertificate()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext,
+            GetDatabase().DbContext,
             ownerId,
             vehicleId,
             certificateStatus: 1);
 
         var oldRowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext,
+            GetDatabase().DbContext,
             certificateId);
 
         var request = CreateUpdateRequest(
             oldRowVersion,
             certificateNumber: "NEW-CERT-001");
 
-        await CreateService(_database.DbContext).UpdateAsync(
+        await CreateService(GetDatabase().DbContext).UpdateAsync(
             ownerId,
             certificateId,
             request);
 
-        await using var verifyDb = _database.CreateDbContext();
+        await using var verifyDb = GetDatabase().CreateDbContext();
 
         var certificate = await verifyDb.VehicleCertificates
             .SingleAsync(x => x.Id == certificateId);
@@ -489,26 +489,26 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateRejected_ShouldResetStatusToNotSubmitted()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext,
+            GetDatabase().DbContext,
             ownerId,
             vehicleId,
             certificateStatus: 4);
 
         var request = CreateUpdateRequest(
             await GetCertificateRowVersionAsync(
-                _database.DbContext, certificateId));
+                GetDatabase().DbContext, certificateId));
 
-        await CreateService(_database.DbContext).UpdateAsync(
+        await CreateService(GetDatabase().DbContext).UpdateAsync(
             ownerId,
             certificateId,
             request);
 
-        await using var verifyDb = _database.CreateDbContext();
+        await using var verifyDb = GetDatabase().CreateDbContext();
 
         var certificate = await verifyDb.VehicleCertificates
             .SingleAsync(x => x.Id == certificateId);
@@ -525,17 +525,17 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateNumberChanged_ShouldRegenerateCiphertextAndHash()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
         var originalCiphertext = new byte[] { 1, 2, 3 };
         var originalHash = new byte[32];
 
-        await using (var setupDb = _database.CreateDbContext())
+        await using (var setupDb = GetDatabase().CreateDbContext())
         {
             var certificate = await setupDb.VehicleCertificates
                 .SingleAsync(x => x.Id == certificateId);
@@ -546,7 +546,7 @@ public class VehicleCertificateServiceTests
             await setupDb.SaveChangesAsync();
         }
 
-        await using var updateDb = _database.CreateDbContext();
+        await using var updateDb = GetDatabase().CreateDbContext();
 
         var rowVersion = await GetCertificateRowVersionAsync(
             updateDb, certificateId);
@@ -556,7 +556,7 @@ public class VehicleCertificateServiceTests
             certificateId,
             CreateUpdateRequest(rowVersion, "NEW-CERT-002"));
 
-        await using var verifyDb = _database.CreateDbContext();
+        await using var verifyDb = GetDatabase().CreateDbContext();
 
         var updated = await verifyDb.VehicleCertificates
             .SingleAsync(x => x.Id == certificateId);
@@ -582,14 +582,14 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateNumberIsNull_ShouldClearCiphertextAndHash()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
-        await using (var setupDb = _database.CreateDbContext())
+        await using (var setupDb = GetDatabase().CreateDbContext())
         {
             var certificate = await setupDb.VehicleCertificates
                 .SingleAsync(x => x.Id == certificateId);
@@ -600,7 +600,7 @@ public class VehicleCertificateServiceTests
             await setupDb.SaveChangesAsync();
         }
 
-        await using var updateDb = _database.CreateDbContext();
+        await using var updateDb = GetDatabase().CreateDbContext();
 
         var rowVersion = await GetCertificateRowVersionAsync(
             updateDb, certificateId);
@@ -610,7 +610,7 @@ public class VehicleCertificateServiceTests
             certificateId,
             CreateUpdateRequest(rowVersion, certificateNumber: null));
 
-        await using var verifyDb = _database.CreateDbContext();
+        await using var verifyDb = GetDatabase().CreateDbContext();
 
         var updated = await verifyDb.VehicleCertificates
             .SingleAsync(x => x.Id == certificateId);
@@ -626,25 +626,25 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenNewFileIsValid_ShouldUpdateFileId()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
         var newFileId = await CreateFileAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
-        await CreateService(_database.DbContext).UpdateAsync(
+        await CreateService(GetDatabase().DbContext).UpdateAsync(
             ownerId,
             certificateId,
             CreateUpdateRequest(rowVersion, fileId: newFileId));
 
-        await using var verifyDb = _database.CreateDbContext();
+        await using var verifyDb = GetDatabase().CreateDbContext();
 
         var certificate = await verifyDb.VehicleCertificates
             .SingleAsync(x => x.Id == certificateId);
@@ -659,26 +659,26 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenFileUploadedByOtherUser_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
-        var otherUserId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
+        var otherUserId = await CreateUserAsync(GetDatabase().DbContext);
 
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
         var otherFileId = await CreateFileAsync(
-            _database.DbContext, otherUserId);
+            GetDatabase().DbContext, otherUserId);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         var request = CreateUpdateRequest(
             rowVersion, fileId: otherFileId);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId, certificateId, request));
     }
 
@@ -689,24 +689,24 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenFileDeleted_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
         var deletedFileId = await CreateFileAsync(
-            _database.DbContext, ownerId, fileStatus: 2);
+            GetDatabase().DbContext, ownerId, fileStatus: 2);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         var request = CreateUpdateRequest(
             rowVersion, fileId: deletedFileId);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId, certificateId, request));
     }
 
@@ -718,22 +718,22 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenOtherUserUpdatesCertificate_ShouldThrowKeyNotFoundException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
-        var otherUserId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
+        var otherUserId = await CreateUserAsync(GetDatabase().DbContext);
 
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         var request = CreateUpdateRequest(rowVersion);
 
         await Assert.ThrowsExceptionAsync<KeyNotFoundException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 otherUserId, certificateId, request));
     }
     /// <summary>
@@ -744,12 +744,12 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateDoesNotExist_ShouldThrowKeyNotFoundException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
 
         var request = CreateUpdateRequest(new byte[8]);
 
         await Assert.ThrowsExceptionAsync<KeyNotFoundException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId,
                 long.MaxValue,
                 request));
@@ -763,14 +763,14 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenUserDisabled_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
-        await using (var updateUserDb = _database.CreateDbContext())
+        await using (var updateUserDb = GetDatabase().CreateDbContext())
         {
             var user = await updateUserDb.Users
                 .SingleAsync(x => x.Id == ownerId);
@@ -781,10 +781,10 @@ public class VehicleCertificateServiceTests
         }
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId,
                 certificateId,
                 CreateUpdateRequest(rowVersion)));
@@ -797,14 +797,14 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenVehicleDisabled_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
-        await using (var updateVehicleDb = _database.CreateDbContext())
+        await using (var updateVehicleDb = GetDatabase().CreateDbContext())
         {
             var vehicle = await updateVehicleDb.Vehicles
                 .SingleAsync(x => x.Id == vehicleId);
@@ -814,7 +814,7 @@ public class VehicleCertificateServiceTests
             await updateVehicleDb.SaveChangesAsync();
         }
 
-        await using var updateDb = _database.CreateDbContext();
+        await using var updateDb = GetDatabase().CreateDbContext();
         var rowVersion = await GetCertificateRowVersionAsync(
             updateDb, certificateId);
 
@@ -832,21 +832,21 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificatePending_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext,
+            GetDatabase().DbContext,
             ownerId,
             vehicleId,
             certificateStatus: 2);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId,
                 certificateId,
                 CreateUpdateRequest(rowVersion)));
@@ -859,21 +859,21 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateApproved_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext,
+            GetDatabase().DbContext,
             ownerId,
             vehicleId,
             certificateStatus: 3);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId,
                 certificateId,
                 CreateUpdateRequest(rowVersion)));
@@ -887,22 +887,22 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateIsHistoricalVersion_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext,
+            GetDatabase().DbContext,
             ownerId,
             vehicleId,
             certificateStatus: 1,
             isCurrent: false);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId,
                 certificateId,
                 CreateUpdateRequest(rowVersion)));
@@ -916,15 +916,15 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenExpiryDateEarlierThanIssueDate_ShouldThrowArgumentException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         var request = CreateUpdateRequest(
             rowVersion,
@@ -932,7 +932,7 @@ public class VehicleCertificateServiceTests
             expiryDate: new DateOnly(2027, 1, 1));
 
         await Assert.ThrowsExceptionAsync<ArgumentException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId, certificateId, request));
     }
 
@@ -943,24 +943,24 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenRowVersionIsStale_ShouldThrowDbUpdateConcurrencyException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext, ownerId, vehicleId);
+            GetDatabase().DbContext, ownerId, vehicleId);
 
         // 请求 A 读取旧版本。
         byte[] oldRowVersion;
 
-        await using (var contextA = _database.CreateDbContext())
+        await using (var contextA = GetDatabase().CreateDbContext())
         {
             oldRowVersion = await GetCertificateRowVersionAsync(
                 contextA, certificateId);
         }
 
         // 请求 B 先完成修改。
-        await using (var contextB = _database.CreateDbContext())
+        await using (var contextB = GetDatabase().CreateDbContext())
         {
             var certificate = await contextB.VehicleCertificates
                 .SingleAsync(x => x.Id == certificateId);
@@ -971,7 +971,7 @@ public class VehicleCertificateServiceTests
         }
 
         // 请求 A 使用旧 RowVersion 再次修改。
-        await using var contextAUpdate = _database.CreateDbContext();
+        await using var contextAUpdate = GetDatabase().CreateDbContext();
 
         var request = CreateUpdateRequest(
             oldRowVersion,
@@ -989,21 +989,21 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenCertificateExpired_ShouldThrowInvalidOperationException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
         var vehicleId = await CreateVehicleAsync(
-            _database.DbContext, ownerId);
+            GetDatabase().DbContext, ownerId);
 
         var certificateId = await CreateCertificateAsync(
-            _database.DbContext,
+            GetDatabase().DbContext,
             ownerId,
             vehicleId,
             certificateStatus: 5);
 
         var rowVersion = await GetCertificateRowVersionAsync(
-            _database.DbContext, certificateId);
+            GetDatabase().DbContext, certificateId);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId,
                 certificateId,
                 CreateUpdateRequest(rowVersion)));
@@ -1016,13 +1016,13 @@ public class VehicleCertificateServiceTests
     [TestMethod]
     public async Task UpdateAsync_WhenRowVersionLengthIsInvalid_ShouldThrowArgumentException()
     {
-        var ownerId = await CreateUserAsync(_database.DbContext);
+        var ownerId = await CreateUserAsync(GetDatabase().DbContext);
 
         var request = CreateUpdateRequest(
             new byte[] { 1, 2, 3 });
 
         await Assert.ThrowsExceptionAsync<ArgumentException>(
-            () => CreateService(_database.DbContext).UpdateAsync(
+            () => CreateService(GetDatabase().DbContext).UpdateAsync(
                 ownerId,
                 1,
                 request));

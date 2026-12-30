@@ -63,12 +63,12 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_RolePermissions", x => new { x.RoleId, x.PermissionId });
                     table.ForeignKey(
-                        name: "FK_RolePermissions_Permissions_PermissionId",
+                        name: "FK_RolePermissions_Permissions",
                         column: x => x.PermissionId,
                         principalTable: "Permissions",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_RolePermissions_Roles_RoleId",
+                        name: "FK_RolePermissions_Roles",
                         column: x => x.RoleId,
                         principalTable: "Roles",
                         principalColumn: "Id");
@@ -409,7 +409,7 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     table.UniqueConstraint("UQ_UserIdentities_ProviderScopeHash", x => new { x.ProviderCode, x.ProviderAppScope, x.IdentityValueHash });
                     table.CheckConstraint("CK_UserIdentities_Verified", "([IsVerified] = 0 AND [VerifiedAt] IS NULL) OR ([IsVerified] = 1 AND [VerifiedAt] IS NOT NULL)");
                     table.ForeignKey(
-                        name: "FK_UserIdentities_Users_UserId",
+                        name: "FK_UserIdentities_Users",
                         column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "Id");
@@ -433,12 +433,12 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         principalTable: "Users",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_UserRoles_Roles_RoleId",
+                        name: "FK_UserRoles_Roles",
                         column: x => x.RoleId,
                         principalTable: "Roles",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_UserRoles_Users_UserId",
+                        name: "FK_UserRoles_Users",
                         column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "Id");
@@ -469,12 +469,12 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     table.CheckConstraint("CK_UserSessions_Expiry", "[ExpiresAt] > [CreatedAt]");
                     table.CheckConstraint("CK_UserSessions_NotSelf", "[ReplacedBySessionId] IS NULL OR [ReplacedBySessionId] <> [Id]");
                     table.ForeignKey(
-                        name: "FK_UserSessions_UserSessions_ReplacedBySessionId",
+                        name: "FK_UserSessions_Replaced",
                         column: x => x.ReplacedBySessionId,
                         principalTable: "UserSessions",
                         principalColumn: "Id");
                     table.ForeignKey(
-                        name: "FK_UserSessions_Users_UserId",
+                        name: "FK_UserSessions_Users",
                         column: x => x.UserId,
                         principalTable: "Users",
                         principalColumn: "Id");
@@ -976,34 +976,9 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 column: "TraceId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_DriverAuditRecords_DriverId",
-                table: "DriverAuditRecords",
-                column: "DriverId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_DriverAuditRecords_OperatorUserId",
-                table: "DriverAuditRecords",
-                column: "OperatorUserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_DriverCertificates_AuditedByUserId",
-                table: "DriverCertificates",
-                column: "AuditedByUserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_DriverCertificates_BackFileId",
-                table: "DriverCertificates",
-                column: "BackFileId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_DriverCertificates_Driver_Type_Status",
                 table: "DriverCertificates",
                 columns: new[] { "DriverId", "CertificateType", "CertificateStatus" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_DriverCertificates_FrontFileId",
-                table: "DriverCertificates",
-                column: "FrontFileId");
 
             migrationBuilder.CreateIndex(
                 name: "UX_DriverCertificates_Current",
@@ -1013,34 +988,14 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 filter: "[IsCurrent] = 1");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Drivers_LastAuditedByUserId",
-                table: "Drivers",
-                column: "LastAuditedByUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Drivers_Status_Audit",
                 table: "Drivers",
                 columns: new[] { "DriverStatus", "AuditStatus" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_DriverVehicles_AuthorizedByUserId",
-                table: "DriverVehicles",
-                column: "AuthorizedByUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_DriverVehicles_Driver_Vehicle_Status_Range",
                 table: "DriverVehicles",
                 columns: new[] { "DriverId", "VehicleId", "AuthorizationStatus", "StartAt", "EndAt" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_DriverVehicles_RevokedByUserId",
-                table: "DriverVehicles",
-                column: "RevokedByUserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_DriverVehicles_VehicleId",
-                table: "DriverVehicles",
-                column: "VehicleId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_FileRecords_Category_Status",
@@ -1068,11 +1023,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 columns: new[] { "FreightId", "FreightVersion", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_FreightAuditRecords_OperatorUserId",
-                table: "FreightAuditRecords",
-                column: "OperatorUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_FreightDealRecords_Deal_Time",
                 table: "FreightDealRecords",
                 columns: new[] { "DealId", "CreatedAt" });
@@ -1083,34 +1033,14 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 columns: new[] { "OperatorUserId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_FreightDeals_ClosedByUserId",
-                table: "FreightDeals",
-                column: "ClosedByUserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_FreightDeals_CloseRequestedByUserId",
-                table: "FreightDeals",
-                column: "CloseRequestedByUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_FreightDeals_Driver_Created",
                 table: "FreightDeals",
                 columns: new[] { "DriverId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_FreightDeals_FreightId_PublisherUserId_FreightVersion",
-                table: "FreightDeals",
-                columns: new[] { "FreightId", "PublisherUserId", "FreightVersion" });
-
-            migrationBuilder.CreateIndex(
                 name: "IX_FreightDeals_Publisher_Created",
                 table: "FreightDeals",
                 columns: new[] { "PublisherUserId", "CreatedAt" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_FreightDeals_QuotationId_FreightId_DriverId_VehicleId_FreightVersion",
-                table: "FreightDeals",
-                columns: new[] { "QuotationId", "FreightId", "DriverId", "VehicleId", "FreightVersion" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_FreightDeals_Status_Created",
@@ -1121,11 +1051,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 name: "IX_FreightDeals_Vehicle_Created",
                 table: "FreightDeals",
                 columns: new[] { "VehicleId", "CreatedAt" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Freights_LastAuditedByUserId",
-                table: "Freights",
-                column: "LastAuditedByUserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Freights_Publisher_Created",
@@ -1141,11 +1066,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 name: "IX_Freights_Status_Audit_Published",
                 table: "Freights",
                 columns: new[] { "FreightStatus", "AuditStatus", "PublishedAt" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_FreightTargets_CreatedByUserId",
-                table: "FreightTargets",
-                column: "CreatedByUserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_FreightTargets_Driver_Freight",
@@ -1200,29 +1120,14 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 columns: new[] { "ConfigGroup", "IsEnabled" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_SystemConfigurations_UpdatedByUserId",
-                table: "SystemConfigurations",
-                column: "UpdatedByUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_UserIdentities_UserId_ProviderCode",
                 table: "UserIdentities",
                 columns: new[] { "UserId", "ProviderCode" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserRoles_AssignedByUserId",
-                table: "UserRoles",
-                column: "AssignedByUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_UserRoles_RoleId_UserId",
                 table: "UserRoles",
                 columns: new[] { "RoleId", "UserId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Users_AvatarFileId",
-                table: "Users",
-                column: "AvatarFileId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_UserSessions_User_Expiry",
@@ -1242,36 +1147,11 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 filter: "[ReplacedBySessionId] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "IX_VehicleAuditRecords_OperatorUserId",
-                table: "VehicleAuditRecords",
-                column: "OperatorUserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_VehicleAuditRecords_VehicleId",
-                table: "VehicleAuditRecords",
-                column: "VehicleId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_VehicleCertificates_AuditedByUserId",
-                table: "VehicleCertificates",
-                column: "AuditedByUserId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_VehicleCertificates_FileId",
-                table: "VehicleCertificates",
-                column: "FileId");
-
-            migrationBuilder.CreateIndex(
                 name: "UX_VehicleCertificates_Current",
                 table: "VehicleCertificates",
                 columns: new[] { "VehicleId", "CertificateType" },
                 unique: true,
                 filter: "[IsCurrent] = 1");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Vehicles_LastAuditedByUserId",
-                table: "Vehicles",
-                column: "LastAuditedByUserId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Vehicles_Owner_Status",
@@ -1293,7 +1173,7 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 principalColumn: "Id");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_DriverAuditRecords_Drivers_DriverId",
+                name: "FK_DriverAuditRecords_Driver",
                 table: "DriverAuditRecords",
                 column: "DriverId",
                 principalTable: "Drivers",
@@ -1328,7 +1208,7 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 principalColumn: "Id");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_DriverCertificates_Drivers_DriverId",
+                name: "FK_DriverCertificates_Driver",
                 table: "DriverCertificates",
                 column: "DriverId",
                 principalTable: "Drivers",
@@ -1342,7 +1222,7 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                 principalColumn: "Id");
 
             migrationBuilder.AddForeignKey(
-                name: "FK_Drivers_Users_UserId",
+                name: "FK_Drivers_Users",
                 table: "Drivers",
                 column: "UserId",
                 principalTable: "Users",

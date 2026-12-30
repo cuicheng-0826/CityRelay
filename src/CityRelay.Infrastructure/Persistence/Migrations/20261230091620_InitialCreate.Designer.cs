@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CityRelay.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(CityRelayDbContext))]
-    [Migration("20261229095731_InitialCreate")]
+    [Migration("20261230091620_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -223,10 +223,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("QuotationId")
                         .HasName("UQ_FreightDeals_Quotation");
 
-                    b.HasIndex("CloseRequestedByUserId");
-
-                    b.HasIndex("ClosedByUserId");
-
                     b.HasIndex("DealStatus", "CreatedAt")
                         .HasDatabaseName("IX_FreightDeals_Status_Created");
 
@@ -238,10 +234,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VehicleId", "CreatedAt")
                         .HasDatabaseName("IX_FreightDeals_Vehicle_Created");
-
-                    b.HasIndex("FreightId", "PublisherUserId", "FreightVersion");
-
-                    b.HasIndex("QuotationId", "FreightId", "DriverId", "VehicleId", "FreightVersion");
 
                     b.ToTable("FreightDeals", null, t =>
                         {
@@ -397,8 +389,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("UserId")
                         .HasName("UQ_Drivers_UserId");
 
-                    b.HasIndex("LastAuditedByUserId");
-
                     b.HasIndex("DriverStatus", "AuditStatus")
                         .HasDatabaseName("IX_Drivers_Status_Audit");
 
@@ -455,10 +445,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("AuditRecordNo")
                         .HasName("UQ_DriverAuditRecords_No");
-
-                    b.HasIndex("DriverId");
-
-                    b.HasIndex("OperatorUserId");
 
                     b.ToTable("DriverAuditRecords", null, t =>
                         {
@@ -548,12 +534,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("CertificateNo")
                         .HasName("UQ_DriverCertificates_No");
-
-                    b.HasIndex("AuditedByUserId");
-
-                    b.HasIndex("BackFileId");
-
-                    b.HasIndex("FrontFileId");
 
                     b.HasIndex("DriverId", "CertificateType")
                         .IsUnique()
@@ -771,8 +751,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("Id", "PublisherUserId", "FreightVersion")
                         .HasName("UQ_Freights_DealMatch");
 
-                    b.HasIndex("LastAuditedByUserId");
-
                     b.HasIndex("PublisherUserId", "CreatedAt")
                         .HasDatabaseName("IX_Freights_Publisher_Created");
 
@@ -903,8 +881,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("AuditRecordNo")
                         .HasName("UQ_FreightAuditRecords_No");
 
-                    b.HasIndex("OperatorUserId");
-
                     b.HasIndex("FreightId", "FreightVersion", "CreatedAt")
                         .HasDatabaseName("IX_FreightAuditRecords_Freight_Version_Time");
 
@@ -946,8 +922,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("FreightId", "TargetDriverId")
                         .HasName("UQ_FreightTargets_Freight_Driver");
-
-                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("TargetDriverId", "FreightId")
                         .HasDatabaseName("IX_FreightTargets_Driver_Freight");
@@ -1209,8 +1183,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("ConfigKey")
                         .HasName("UQ_SystemConfigurations_Key");
 
-                    b.HasIndex("UpdatedByUserId");
-
                     b.HasIndex("ConfigGroup", "IsEnabled")
                         .HasDatabaseName("IX_SystemConfigurations_Group_Enabled");
 
@@ -1362,8 +1334,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("UserId", "RoleId");
-
-                    b.HasIndex("AssignedByUserId");
 
                     b.HasIndex("RoleId", "UserId")
                         .HasDatabaseName("IX_UserRoles_RoleId_UserId");
@@ -1645,8 +1615,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("UserNo")
                         .HasName("UQ_Users_UserNo");
 
-                    b.HasIndex("AvatarFileId");
-
                     b.ToTable("Users", null, t =>
                         {
                             t.HasCheckConstraint("CK_Users_UserStatus", "[UserStatus] IN (1, 2, 3)");
@@ -1833,12 +1801,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AuthorizedByUserId");
-
-                    b.HasIndex("RevokedByUserId");
-
-                    b.HasIndex("VehicleId");
-
                     b.HasIndex("DriverId", "VehicleId", "AuthorizationStatus", "StartAt", "EndAt")
                         .HasDatabaseName("IX_DriverVehicles_Driver_Vehicle_Status_Range");
 
@@ -1931,8 +1893,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("VehicleNo")
                         .HasName("UQ_Vehicles_VehicleNo");
 
-                    b.HasIndex("LastAuditedByUserId");
-
                     b.HasIndex("PlateNumberNormalized")
                         .IsUnique()
                         .HasDatabaseName("UX_Vehicles_Plate_Active")
@@ -1998,10 +1958,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("AuditRecordNo")
                         .HasName("UQ_VehicleAuditRecords_No");
-
-                    b.HasIndex("OperatorUserId");
-
-                    b.HasIndex("VehicleId");
 
                     b.ToTable("VehicleAuditRecords", null, t =>
                         {
@@ -2088,10 +2044,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("CertificateNo")
                         .HasName("UQ_VehicleCertificates_No");
-
-                    b.HasIndex("AuditedByUserId");
-
-                    b.HasIndex("FileId");
 
                     b.HasIndex("VehicleId", "CertificateType")
                         .IsUnique()
@@ -2222,7 +2174,8 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .WithOne("Driver")
                         .HasForeignKey("CityRelay.Domain.Entities.Drivers.Driver", "UserId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_Drivers_Users");
 
                     b.Navigation("LastAuditedByUser");
 
@@ -2235,7 +2188,8 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .WithMany("AuditRecords")
                         .HasForeignKey("DriverId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_DriverAuditRecords_Driver");
 
                     b.HasOne("CityRelay.Domain.Entities.Users.User", "OperatorUser")
                         .WithMany()
@@ -2266,7 +2220,8 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .WithMany("Certificates")
                         .HasForeignKey("DriverId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_DriverCertificates_Driver");
 
                     b.HasOne("CityRelay.Domain.Entities.Infrastructure.FileRecord", null)
                         .WithMany()
@@ -2409,13 +2364,15 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .WithMany("RolePermissions")
                         .HasForeignKey("PermissionId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_RolePermissions_Permissions");
 
                     b.HasOne("CityRelay.Domain.Entities.Permissions.Role", "Role")
                         .WithMany("RolePermissions")
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_RolePermissions_Roles");
 
                     b.Navigation("Permission");
 
@@ -2434,13 +2391,15 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .WithMany("UserRoles")
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_UserRoles_Roles");
 
                     b.HasOne("CityRelay.Domain.Entities.Users.User", "User")
                         .WithMany("UserRoles")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_UserRoles_Users");
 
                     b.Navigation("AssignedByUser");
 
@@ -2514,7 +2473,8 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .WithMany("Identities")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_UserIdentities_Users");
 
                     b.Navigation("User");
                 });
@@ -2524,13 +2484,15 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasOne("CityRelay.Domain.Entities.Users.UserSession", "ReplacedBySession")
                         .WithOne("ReplacesSession")
                         .HasForeignKey("CityRelay.Domain.Entities.Users.UserSession", "ReplacedBySessionId")
-                        .OnDelete(DeleteBehavior.NoAction);
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_UserSessions_Replaced");
 
                     b.HasOne("CityRelay.Domain.Entities.Users.User", "User")
                         .WithMany("Sessions")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .IsRequired()
+                        .HasConstraintName("FK_UserSessions_Users");
 
                     b.Navigation("ReplacedBySession");
 

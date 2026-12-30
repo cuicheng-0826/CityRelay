@@ -50,11 +50,12 @@ CityRelay/
 | [sql/README.md](docs/database/sql/README.md) | 建库脚本执行顺序、前提与未由 DDL 解决的业务规则 |
 | [sql/01_城际物流平台_V1.0_完整建库脚本_R3.1.sql](docs/database/sql/01_城际物流平台_V1.0_完整建库脚本_R3.1.sql) | 25 张表完整建库 DDL（非升级脚本，不可重复执行） |
 | [sql/02_建库后结构核验.sql](docs/database/sql/02_建库后结构核验.sql) | 建库后表数量、外键删除规则、过滤索引与复合外键核验 |
+| [sql/03_EF模型与基线结构比对.sql](docs/database/sql/03_EF模型与基线结构比对.sql) | EF Core 模型库/迁移库与 R3.1 基线库的自动化逐项结构比对 |
 | `tables/DBxx_*/` | 按模块拆分的 25 张表单表设计文档 |
 
 模块与表数：DB01 用户与身份认证（3）、DB03 角色权限（4）、DB04 司机管理（3）、DB05 车辆管理（4）、DB06 货源管理（4）、DB07 报价管理（2）、DB08 撮合成交记录（2）、DB13 系统基础设施（3），合计 **25 张表**。DB02、DB09–DB12 一期不建表，表号不得重新编号。
 
-> 注意：R3.1 建库脚本已于 2026-12-29 在 SQL Server 2025 隔离库执行并通过结构核验；EF Core 模型已大幅对齐基线（差异 262 → 44 处），但初始 Migration 尚未在 SQL Server 执行验证，不得视为"数据库已全面验证通过"。
+> 注意：R3.1 建库脚本已于 2026-12-29 在 SQL Server 2025 隔离库执行并通过结构核验；EF Core 模型与 R3.1 基线的结构差异已于 2026-12-30 归零，初始 Migration `20261230091620_InitialCreate` 已在 SQL Server 实际执行并与基线逐项比对通过（默认约束命名差异为经确认的已知差异）。结论见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11 节。
 
 ### 2.2 `docs/openspec/` — OpenSpec 基线、变更与配套文档
 
@@ -106,12 +107,12 @@ CityRelay/
 - **授权时间规则**：`DriverVehicleAuthorizationPeriodRules` 使用半开区间 `[StartAt, EndAt)`，`EndAt = NULL` 表示无预设结束时间，强制 UTC 时间与区间合法性校验。
 - **司机车辆授权服务**：`IDriverVehicleAuthorizationService` / `DriverVehicleAuthorizationService` 实现授权创建与撤销，包含司机、车辆、操作人及车主资格校验、授权区间重叠检查；使用 `Serializable` 事务与 SQL Server `sp_getapplock`（锁资源 `DriverVehicle:{driverId}:{vehicleId}`）防止并发冲突。
 - **车辆管理**：`VehicleManagementService`（创建/查询/修改/禁用/注销，基于 `VehicleStatus`）与 `VehicleCertificateService`（证件版本管理、`IsCurrent` 版本、审核状态流转、RowVersion 并发保护）。`IVehicleAuditService` 仅有接口、无实现。
-- **EF Core Migration**：初始 Migration `20261229095731_InitialCreate` 已生成（25 张表，快照与当前模型一致），**尚未在 SQL Server 执行验证**。
+- **EF Core Migration**：初始 Migration `20261230091620_InitialCreate` 已按对齐后的模型重新生成（25 张表，快照与当前模型一致），并已在 SQL Server 实际执行验证，与 R3.1 基线逐项比对差异归零。
 - **Web API**：`GET /health`、`GET /api/health`、认证接口，以及 `Program.cs` 中各服务的 DI 注册；`WeatherForecastController` 为项目模板示例接口（待清理）。
 
 **尚未实现**：JWT Bearer 认证中间件、后台 RBAC 服务、司机/车辆审核业务、货源发布与审核、报价与议价、成交记录、文件与审计、7 个枚举、前端工程。
 
-> 2026-12-30 复测：EF Core 模型与 R3.1 基线差异已从 262 处收敛至 **44 处**（列级与 CHECK 差异归零；剩余为外键命名 20 处 + EF 自动外键索引 24 处）；原 CON-001/002/003 三处语义冲突已全部按基线在代码侧解决。明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md)。
+> 2026-12-30 复测：EF Core 模型与 R3.1 基线差异已从 262 处收敛至 **0 处**（表、列、外键、索引、CHECK 全部一致；默认约束命名差异经确认作为已知差异保留）。原 CON-001/002/003 三处语义冲突已全部按基线在代码侧解决。明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11 节。
 
 ---
 
@@ -140,14 +141,15 @@ dotnet run --project src/CityRelay.WebApi
 
 | 项目 | 结果 |
 | --- | --- |
-| `dotnet build CityRelay.sln` | 成功，0 错误、18 个 CS8602 警告（全部位于 `VehicleCertificateServiceTests.cs`） |
+| `dotnet build CityRelay.sln --no-incremental` | 成功，0 错误、0 警告（此前 18 个 CS8602 警告已修复） |
 | `CityRelay.UnitTests` | 30 通过 / 0 失败 |
 | `CityRelay.IntegrationTests` | 56 通过 / 0 失败（本地 SQL Server 独立测试库，含认证链路与车辆证件服务） |
 | R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`，12-29） | 执行成功，25 张表全部创建；`02_建库后结构核验.sql` 全部通过 |
+| 初始 Migration `20261230091620_InitialCreate`（`CityRelay_Migration_Verify`，12-30） | 脚本实际执行成功；`02_建库后结构核验.sql` 全部通过；与基线逐项比对差异归零 |
 | `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/` 下执行） | 10/10 通过（8 个基线 spec + 2 个 change），0 失败 0 警告 |
-| EF Core 模型 vs R3.1 基线比对（2026-12-30 复测） | **44 处差异**（列级 0、CHECK 0；外键命名 20 + EF 自动外键索引 24），CON-001/002/003 已解决 |
+| EF Core 模型 vs R3.1 基线比对（2026-12-30 二次复测） | **0 处差异**（表/列/外键/索引/CHECK 全部一致），CON-001/002/003 已解决 |
 
-> 初始 Migration 已生成但尚未在 SQL Server 执行验证，EF 模型与基线尚余 44 处差异，因此不得宣称数据库基线已全面验证通过。
+> 结构层面已验证通过：模型库与迁移库均与 R3.1 基线逐项比对差异归零。唯一保留的已知差异是 66 个默认值约束的命名（基线 `DF_Table_Column` vs EF 自动 `DF__Table__Column__hash`，取值语义等价），经确认接受，见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11.5 节。目标部署环境仍需按 `docs/database/sql/README.md` 复验。
 
 ---
 
@@ -160,10 +162,11 @@ dotnet run --project src/CityRelay.WebApi
 
 ## 7. 待复核与后续工作
 
-- [ ] **P0** 消除 EF Core 与 R3.1 基线剩余 44 处差异：外键命名 20 处（EF 默认名 vs 基线短名）、EF 自动外键索引 24 处（需决策移除或修订基线）——明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 10 节复测附录。
-- [ ] **P0** 在 SQL Server 执行初始 Migration 并与 R3.1 建库脚本逐项比对，差异归零后才能标记"数据库验证通过"。
+- [x] **P0** 消除 EF Core 与 R3.1 基线结构差异：外键命名 10 处补显式 `HasConstraintName`；移除 `ForeignKeyIndexConvention` 抑制 24 个 EF 自动外键索引（经确认不修订基线）。模型库与迁移库与基线比对差异归零。
+- [x] **P0** 在 SQL Server 执行初始 Migration 并与 R3.1 建库脚本逐项比对，差异归零（`CityRelay_Migration_Verify`）。
 - [ ] **P1** 在 `Program.cs` 接入 JWT Bearer 认证/授权中间件（当前 JWT 仅签发，接口层无认证）。
 - [ ] **P1** 实现 `IVehicleAuditService`（车辆审核）及其控制器；补建 7 个缺失枚举（账户状态、后台角色状态、报价操作人类型、文件状态和分类、审计操作类型等）并核对与 CHECK 约束一致。
 - [ ] 实现司机审核、货源发布与审核、报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
-- [ ] 修复 `VehicleCertificateServiceTests.cs` 的 18 个 CS8602 可空警告；清理模板残留 `WeatherForecastController`。
-- [ ] 完成 DB05 授权并发场景的集成测试与 OpenSpec 变更归档（`r3-1` 142/431、`db05` 53/70）。
+- [x] 修复 `VehicleCertificateServiceTests.cs` 的 18 个 CS8602 可空警告（改用既有 `GetDatabase()` 辅助方法，未配置 SQL Server 时按 Inconclusive 处理）。
+- [ ] 清理模板残留 `WeatherForecastController`。
+- [ ] 完成 DB05 授权并发场景的集成测试与 OpenSpec 变更归档（`r3-1`、`db05`）。
