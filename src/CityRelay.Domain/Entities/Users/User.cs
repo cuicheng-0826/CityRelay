@@ -1,5 +1,6 @@
-﻿using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Entities.Drivers;
 using CityRelay.Domain.Entities.Permissions;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Users;
 
@@ -36,7 +37,7 @@ public class User
     /// 2 禁用
     /// 3 注销
     /// </summary>
-    public byte UserStatus { get; set; } = 1;
+    public UserStatus UserStatus { get; set; } = UserStatus.Normal;
 
     /// <summary>
     /// 创建时间（UTC）。

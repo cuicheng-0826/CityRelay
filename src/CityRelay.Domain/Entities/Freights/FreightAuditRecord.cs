@@ -1,4 +1,5 @@
 using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Freights;
 
@@ -16,7 +17,7 @@ public class FreightAuditRecord
 
     public int FreightVersion { get; set; }
 
-    public byte AuditAction { get; set; }
+    public AuditActionType AuditAction { get; set; }
 
     public byte? PreviousAuditStatus { get; set; }
 
@@ -26,7 +27,7 @@ public class FreightAuditRecord
 
     public long? OperatorUserId { get; set; }
 
-    public byte OperatorType { get; set; }
+    public AuditOperatorType OperatorType { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

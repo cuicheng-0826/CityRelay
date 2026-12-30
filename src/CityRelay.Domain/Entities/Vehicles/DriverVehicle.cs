@@ -1,4 +1,4 @@
-﻿using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Entities.Drivers;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 
@@ -19,7 +19,7 @@ public class DriverVehicle
     /// <summary>
     /// 授权类型：1 本人车辆使用、2 车主授权使用。
     /// </summary>
-    public byte AuthorizationType { get; set; }
+    public DriverVehicleAuthorizationType AuthorizationType { get; set; }
 
     /// <summary>
     /// 授权状态：1 有效、2 撤销、3 过期。

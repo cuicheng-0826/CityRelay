@@ -1,4 +1,4 @@
-﻿using CityRelay.Application.Vehicles;
+using CityRelay.Application.Vehicles;
 using CityRelay.Application.Vehicles.Models;
 using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
@@ -49,7 +49,7 @@ public sealed class VehicleManagementService : IVehicleManagementService
             VehicleType = request.VehicleType,
             VehicleLength = request.VehicleLength,
             LoadWeight = request.LoadWeight,
-            VehicleStatus = (byte)VehicleStatus.Normal,
+            VehicleStatus = VehicleStatus.Normal,
             AuditStatus = VehicleAuditStatus.NotSubmitted,
             CreatedAt = now,
             UpdatedAt = now
@@ -91,7 +91,7 @@ public sealed class VehicleManagementService : IVehicleManagementService
             throw new KeyNotFoundException("车辆不存在或无权操作。");
         }
 
-        if (vehicle.VehicleStatus == (byte)VehicleStatus.Cancelled)
+        if (vehicle.VehicleStatus == VehicleStatus.Cancelled)
         {
             throw new InvalidOperationException("已注销车辆不能修改。");
         }
@@ -236,7 +236,7 @@ public sealed class VehicleManagementService : IVehicleManagementService
             throw new KeyNotFoundException("车辆不存在或无权操作。");
         }
 
-        var currentStatus = (VehicleStatus)vehicle.VehicleStatus;
+        var currentStatus = vehicle.VehicleStatus;
 
         if (currentStatus == VehicleStatus.Cancelled)
         {
@@ -272,7 +272,7 @@ public sealed class VehicleManagementService : IVehicleManagementService
             .Property(x => x.RowVersion)
             .OriginalValue = rowVersion;
 
-        vehicle.VehicleStatus = (byte)targetStatus;
+        vehicle.VehicleStatus = targetStatus;
         vehicle.UpdatedAt = DateTime.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -283,7 +283,7 @@ public sealed class VehicleManagementService : IVehicleManagementService
         CancellationToken cancellationToken)
     {
         var isActive = await _dbContext.Users.AnyAsync(
-            x => x.Id == userId && x.UserStatus == 1,
+            x => x.Id == userId && x.UserStatus == UserStatus.Normal,
             cancellationToken);
 
         if (!isActive)
@@ -300,7 +300,7 @@ public sealed class VehicleManagementService : IVehicleManagementService
         var exists = await _dbContext.Vehicles.AnyAsync(
             x =>
                 x.PlateNumberNormalized == normalizedPlate &&
-                x.VehicleStatus != (byte)VehicleStatus.Cancelled &&
+                x.VehicleStatus != VehicleStatus.Cancelled &&
                 (!excludedVehicleId.HasValue ||
                  x.Id != excludedVehicleId.Value),
             cancellationToken);

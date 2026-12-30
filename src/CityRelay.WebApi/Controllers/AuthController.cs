@@ -1,4 +1,6 @@
 using CityRelay.Application.Auth;
+using CityRelay.WebApi.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CityRelay.WebApi.Controllers;
@@ -8,12 +10,17 @@ namespace CityRelay.WebApi.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly CurrentUserContext _currentUser;
 
-    public AuthController(IAuthService authService)
+    public AuthController(
+        IAuthService authService,
+        CurrentUserContext currentUser)
     {
         _authService = authService;
+        _currentUser = currentUser;
     }
 
+    [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<AuthTokenResponse>> Register(
         [FromBody] RegisterRequest request,
@@ -35,6 +42,7 @@ public sealed class AuthController : ControllerBase
         }
     }
 
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<AuthTokenResponse>> Login(
         [FromBody] LoginRequest request,
@@ -56,6 +64,7 @@ public sealed class AuthController : ControllerBase
         }
     }
 
+    [AllowAnonymous]
     [HttpPost("refresh")]
     public async Task<ActionResult<AuthTokenResponse>> Refresh(
         [FromBody] RefreshTokenRequest request,
@@ -77,12 +86,26 @@ public sealed class AuthController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// 退出登录。
+    /// 退出主体一律取自令牌，客户端不得指定其他用户。
+    /// </summary>
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(
         [FromBody] LogoutRequest request,
         CancellationToken cancellationToken)
     {
-        await _authService.LogoutAsync(request, cancellationToken);
+        var userId = _currentUser.UserId;
+
+        if (userId is null)
+        {
+            return Unauthorized(new { message = "调用者身份无效。" });
+        }
+
+        await _authService.LogoutAsync(
+            request with { UserId = userId.Value },
+            cancellationToken);
+
         return NoContent();
     }
 }

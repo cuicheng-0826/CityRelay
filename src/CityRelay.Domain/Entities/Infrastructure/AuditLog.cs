@@ -1,4 +1,5 @@
 using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Infrastructure;
 
@@ -14,7 +15,7 @@ public class AuditLog
 
     public long? ActorUserId { get; set; }
 
-    public byte ActorType { get; set; }
+    public AuditOperatorType ActorType { get; set; }
 
     public string ModuleCode { get; set; } = null!;
 
@@ -24,7 +25,7 @@ public class AuditLog
 
     public string? ResourceId { get; set; }
 
-    public byte ActionResult { get; set; }
+    public AuditActionResult ActionResult { get; set; }
 
     public string? ClientIp { get; set; }
 

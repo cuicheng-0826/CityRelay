@@ -1,4 +1,4 @@
-﻿
+
 using CityRelay.Application.Vehicles.Models;
 using CityRelay.Domain.Entities.Infrastructure;
 using CityRelay.Domain.Entities.Users;
@@ -183,7 +183,7 @@ public class VehicleCertificateServiceTests
 
         var ownerUserId = await CreateUserAsync(
             db,
-            userStatus: 2);
+            userStatus: UserStatus.Disabled);
 
         var vehicleId = await CreateVehicleAsync(db, ownerUserId);
 
@@ -226,7 +226,7 @@ public class VehicleCertificateServiceTests
         var vehicle = await db.Vehicles
             .SingleAsync(x => x.Id == vehicleId);
 
-        vehicle.VehicleStatus = (byte)VehicleStatus.Disabled;
+        vehicle.VehicleStatus = VehicleStatus.Disabled;
 
         await db.SaveChangesAsync();
 
@@ -308,7 +308,7 @@ public class VehicleCertificateServiceTests
         var fileId = await CreateFileAsync(
             db,
             ownerUserId,
-            fileStatus: 2);
+            fileStatus: FileStatus.Deleted);
 
         var service = CreateService(db);
 
@@ -697,7 +697,7 @@ public class VehicleCertificateServiceTests
             GetDatabase().DbContext, ownerId, vehicleId);
 
         var deletedFileId = await CreateFileAsync(
-            GetDatabase().DbContext, ownerId, fileStatus: 2);
+            GetDatabase().DbContext, ownerId, fileStatus: FileStatus.Deleted);
 
         var rowVersion = await GetCertificateRowVersionAsync(
             GetDatabase().DbContext, certificateId);
@@ -775,7 +775,7 @@ public class VehicleCertificateServiceTests
             var user = await updateUserDb.Users
                 .SingleAsync(x => x.Id == ownerId);
 
-            user.UserStatus = 2;
+            user.UserStatus = UserStatus.Disabled;
 
             await updateUserDb.SaveChangesAsync();
         }
@@ -809,7 +809,7 @@ public class VehicleCertificateServiceTests
             var vehicle = await updateVehicleDb.Vehicles
                 .SingleAsync(x => x.Id == vehicleId);
 
-            vehicle.VehicleStatus = 2;
+            vehicle.VehicleStatus = VehicleStatus.Disabled;
 
             await updateVehicleDb.SaveChangesAsync();
         }
@@ -1224,7 +1224,7 @@ public class VehicleCertificateServiceTests
         var vehicle = await db.Vehicles
             .SingleAsync(x => x.Id == vehicleId);
 
-        vehicle.VehicleStatus = (byte)VehicleStatus.Disabled;
+        vehicle.VehicleStatus = VehicleStatus.Disabled;
 
         await db.SaveChangesAsync();
 
@@ -1329,7 +1329,7 @@ public class VehicleCertificateServiceTests
         var deletedFileId = await CreateFileAsync(
             db,
             ownerUserId,
-            fileStatus: 2);
+            fileStatus: FileStatus.Deleted);
 
         var service = CreateService(db);
 
@@ -1830,7 +1830,7 @@ public class VehicleCertificateServiceTests
 
     private static async Task<long> CreateUserAsync(
         CityRelayDbContext dbContext,
-        byte userStatus = 1)
+        UserStatus userStatus = UserStatus.Normal)
     {
         var now = DateTime.UtcNow;
 
@@ -1865,7 +1865,7 @@ public class VehicleCertificateServiceTests
             PlateNumber = $"测{unique}",
             PlateNumberNormalized = $"测{unique}",
             VehicleType = VehicleType.Flatbed,
-            VehicleStatus = (byte)VehicleStatus.Normal,
+            VehicleStatus = VehicleStatus.Normal,
             AuditStatus = VehicleAuditStatus.NotSubmitted,
             CreatedAt = now,
             UpdatedAt = now
@@ -1882,7 +1882,7 @@ public class VehicleCertificateServiceTests
     private static async Task<long> CreateFileAsync(
     CityRelayDbContext dbContext,
     long uploadedByUserId,
-    byte fileStatus = 1)
+    FileStatus fileStatus = FileStatus.Active)
     {
         var now = DateTime.UtcNow;
 
@@ -1892,7 +1892,7 @@ public class VehicleCertificateServiceTests
             OriginalFileName = "certificate.jpg",
             StoredFileName = $"{Guid.NewGuid():N}.jpg",
 
-            StorageProvider = 1,
+            StorageProvider = FileStorageProvider.LocalFileSystem,
             StorageContainer = "test",
             StoragePath = $"certificates/{Guid.NewGuid():N}.jpg",
 
@@ -1901,14 +1901,14 @@ public class VehicleCertificateServiceTests
             FileSize = 1024,
             FileHash = RandomNumberGenerator.GetBytes(32),
 
-            FileCategory = 1,
+            FileCategory = FileCategory.UserAvatar,
             FileStatus = fileStatus,
 
             UploadedByUserId = uploadedByUserId,
             UploadedAt = now,
 
             // 必须遵守 CK_FileRecords_DeletedAt 约束
-            DeletedAt = fileStatus == 2 ? now : null,
+            DeletedAt = fileStatus == FileStatus.Deleted ? now : null,
 
             CreatedAt = now
         };

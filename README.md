@@ -102,15 +102,18 @@ CityRelay/
 
 已实现的业务能力：
 
-- **枚举与常量**：16 个业务枚举（含 `VehicleStatus`、`VehicleCertificateType`、`VehicleCertificateStatus`）；仍缺 7 个：司机证件类型、车辆授权类型、账户状态、后台角色状态、报价操作人类型、文件状态和分类、审计操作类型；`PlatformRoleCodes`、`DomainValidationLimits`。
-- **用户与身份认证**：`AuthService`（注册/登录/Refresh Token 轮换/重放防护/退出/撤销/过期）+ `SecurityCryptoService`（HMAC-SHA256 检索摘要、AES-256-GCM 加密、SHA-256 Token 哈希、HS256 JWT 签发）+ `AuthController`。**注意：JWT Bearer 认证/授权中间件尚未接入 `Program.cs`**，JWT 目前仅签发。
+- **枚举与常量**：28 个业务枚举。2026-12-30 补建 12 个：账户状态、后台角色状态、司机证件类型与状态、车辆授权类型、报价操作人类型、文件存储提供方、文件分类、文件状态、审核动作、审核操作人类型、审计操作结果；全部以 `byte` 为底层类型，库结构仍为 `TINYINT`/`BIT` 不变。仍缺 `PlatformRoleCodes`、`DomainValidationLimits`。
+- **用户与身份认证**：`AuthService`（注册/登录/Refresh Token 轮换/重放防护/退出/撤销/过期）+ `SecurityCryptoService`（HMAC-SHA256 检索摘要、AES-256-GCM 加密、SHA-256 Token 哈希、HS256 JWT 签发）+ `AuthController`。
+- **认证管道**：JWT Bearer 认证/授权中间件已接入 `Program.cs`（校验参数与签发参数同源于 `JwtTokenValidationFactory`，限定 HS256）；默认授权策略要求已认证用户，注册/登录/刷新/健康检查显式匿名；`AccountStatusMiddleware` 使禁用或注销账户的既有令牌立即失效。
 - **授权时间规则**：`DriverVehicleAuthorizationPeriodRules` 使用半开区间 `[StartAt, EndAt)`，`EndAt = NULL` 表示无预设结束时间，强制 UTC 时间与区间合法性校验。
 - **司机车辆授权服务**：`IDriverVehicleAuthorizationService` / `DriverVehicleAuthorizationService` 实现授权创建与撤销，包含司机、车辆、操作人及车主资格校验、授权区间重叠检查；使用 `Serializable` 事务与 SQL Server `sp_getapplock`（锁资源 `DriverVehicle:{driverId}:{vehicleId}`）防止并发冲突。
-- **车辆管理**：`VehicleManagementService`（创建/查询/修改/禁用/注销，基于 `VehicleStatus`）与 `VehicleCertificateService`（证件版本管理、`IsCurrent` 版本、审核状态流转、RowVersion 并发保护）。`IVehicleAuditService` 仅有接口、无实现。
+- **车辆管理**：`VehicleManagementService`（创建/查询/修改/禁用/注销，基于 `VehicleStatus`）与 `VehicleCertificateService`（证件版本管理、`IsCurrent` 版本、审核状态流转、RowVersion 并发保护）。
+- **车辆资料审核**：`IVehicleAuditService` / `VehicleAuditService` 已实现提交审核、通过、拒绝、待审核分页与审核历史；车辆状态更新与审核历史新增同事务提交，提交与审核均以 `RowVersion` 做并发检查。**注意：后台 RBAC 权限判定尚未实现，审核接口当前只校验审核人账户有效性。**
 - **EF Core Migration**：初始 Migration `20261230091620_InitialCreate` 已按对齐后的模型重新生成（25 张表，快照与当前模型一致），并已在 SQL Server 实际执行验证，与 R3.1 基线逐项比对差异归零。
-- **Web API**：`GET /health`、`GET /api/health`、认证接口，以及 `Program.cs` 中各服务的 DI 注册；`WeatherForecastController` 为项目模板示例接口（待清理）。
+- **用户资料与登录身份**：`IUserProfileService` / `UserProfileService` 实现资料查询与修改、登录身份绑定与解绑（至少保留一个身份）、账户注销（撤销全部会话但保留身份绑定，避免同一身份重复注册账户）。
+- **Web API**：`GET /health`、`GET /api/health`、认证接口、车辆与车辆审核接口、用户资料与身份接口；`WeatherForecastController` 模板残留已清理。
 
-**尚未实现**：JWT Bearer 认证中间件、后台 RBAC 服务、司机/车辆审核业务、货源发布与审核、报价与议价、成交记录、文件与审计、7 个枚举、前端工程。
+**尚未实现**：后台 RBAC 服务（角色/权限判定）、司机审核业务、货源发布与审核、报价与议价、成交记录、文件管理与审计写入、`PlatformRoleCodes`、`DomainValidationLimits`、前端工程。
 
 > 2026-12-30 复测：EF Core 模型与 R3.1 基线差异已从 262 处收敛至 **0 处**（表、列、外键、索引、CHECK 全部一致；默认约束命名差异经确认作为已知差异保留）。原 CON-001/002/003 三处语义冲突已全部按基线在代码侧解决。明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11 节。
 
@@ -137,17 +140,43 @@ dotnet run --project src/CityRelay.WebApi
 
 集成测试通过 `CITYRELAY_TEST_SQLSERVER` 与 `CITYRELAY_ALLOW_TEST_DATABASE_CREATION=1` 两个环境变量启用，每次运行创建独立的 `CityRelay_IntegrationTests_{GUID}` 数据库并在结束时删除。`src/CityRelay.IntegrationTests/.runsettings` 含本地开发连接串且已被 `.gitignore` 忽略，配置真实环境时不要提交敏感凭据。
 
+**安全配置（必须通过环境变量或安全配置提供，不得写入仓库文件）**：
+
+| 环境变量 | 说明 |
+| --- | --- |
+| `Security__JwtSigningKey` | JWT 签名密钥，至少 32 个字符 |
+| `Security__HmacKey` | 敏感字段 HMAC-SHA256 密钥，至少 32 个字符 |
+| `Security__EncryptionKey` | 敏感字段 AES-256-GCM 加密密钥，至少 32 个字符 |
+| `Security__JwtIssuer` / `Security__JwtAudience` | 签发方与接收方，必须与签发端一致 |
+| `Security__AccessTokenMinutes` / `Security__RefreshTokenDays` | 访问令牌与刷新令牌有效期 |
+| `ConnectionStrings__DefaultConnection` | 业务库连接串 |
+
+非开发环境启动时会校验上述配置：密钥缺失、长度不足或仍使用代码内置的开发默认值都会直接阻止启动（见 `SecurityOptionsValidator`）。
+
+**安全配置（必须通过环境变量或安全配置提供，不得写入仓库文件）**：
+
+| 环境变量 | 说明 |
+| --- | --- |
+| `Security__JwtSigningKey` | JWT 签名密钥，至少 32 个字符 |
+| `Security__HmacKey` | 敏感字段 HMAC-SHA256 密钥，至少 32 个字符 |
+| `Security__EncryptionKey` | 敏感字段 AES-256-GCM 加密密钥，至少 32 个字符 |
+| `Security__JwtIssuer` / `Security__JwtAudience` | 签发方与接收方，必须与签发端一致 |
+| `Security__AccessTokenMinutes` / `Security__RefreshTokenDays` | 访问令牌与刷新令牌有效期 |
+| `ConnectionStrings__DefaultConnection` | 业务库连接串 |
+
+非开发环境启动时会校验上述配置：密钥缺失、长度不足或仍使用代码内置的开发默认值都会直接阻止启动（见 `SecurityOptionsValidator`）。
+
 **本机验证记录（2026-12-30 最新，12-29 记录见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md)）**：
 
 | 项目 | 结果 |
 | --- | --- |
 | `dotnet build CityRelay.sln --no-incremental` | 成功，0 错误、0 警告（此前 18 个 CS8602 警告已修复） |
 | `CityRelay.UnitTests` | 30 通过 / 0 失败 |
-| `CityRelay.IntegrationTests` | 56 通过 / 0 失败（本地 SQL Server 独立测试库，含认证链路与车辆证件服务） |
+| `CityRelay.IntegrationTests` | 85 通过 / 0 失败（本地 SQL Server 独立测试库，含认证链路、车辆证件、车辆审核、用户资料与身份管理、JWT 管道） |
 | R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`，12-29） | 执行成功，25 张表全部创建；`02_建库后结构核验.sql` 全部通过 |
 | 初始 Migration `20261230091620_InitialCreate`（`CityRelay_Migration_Verify`，12-30） | 脚本实际执行成功；`02_建库后结构核验.sql` 全部通过；与基线逐项比对差异归零 |
-| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/` 下执行） | 10/10 通过（8 个基线 spec + 2 个 change），0 失败 0 警告 |
-| EF Core 模型 vs R3.1 基线比对（2026-12-30 二次复测） | **0 处差异**（表/列/外键/索引/CHECK 全部一致），CON-001/002/003 已解决 |
+| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/` 下执行） | 11/11 通过（8 个基线 spec + 3 个 change），0 失败 0 警告 |
+| EF Core 模型 vs R3.1 基线比对（2026-12-30 三次复测） | **0 处差异**（表/列/外键/索引/CHECK 全部一致），枚举统一后回归复测仍为 0 |
 
 > 结构层面已验证通过：模型库与迁移库均与 R3.1 基线逐项比对差异归零。唯一保留的已知差异是 66 个默认值约束的命名（基线 `DF_Table_Column` vs EF 自动 `DF__Table__Column__hash`，取值语义等价），经确认接受，见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11.5 节。目标部署环境仍需按 `docs/database/sql/README.md` 复验。
 
@@ -164,9 +193,13 @@ dotnet run --project src/CityRelay.WebApi
 
 - [x] **P0** 消除 EF Core 与 R3.1 基线结构差异：外键命名 10 处补显式 `HasConstraintName`；移除 `ForeignKeyIndexConvention` 抑制 24 个 EF 自动外键索引（经确认不修订基线）。模型库与迁移库与基线比对差异归零。
 - [x] **P0** 在 SQL Server 执行初始 Migration 并与 R3.1 建库脚本逐项比对，差异归零（`CityRelay_Migration_Verify`）。
-- [ ] **P1** 在 `Program.cs` 接入 JWT Bearer 认证/授权中间件（当前 JWT 仅签发，接口层无认证）。
-- [ ] **P1** 实现 `IVehicleAuditService`（车辆审核）及其控制器；补建 7 个缺失枚举（账户状态、后台角色状态、报价操作人类型、文件状态和分类、审计操作类型等）并核对与 CHECK 约束一致。
-- [ ] 实现司机审核、货源发布与审核、报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
+- [x] **P1** 在 `Program.cs` 接入 JWT Bearer 认证/授权中间件，校验参数与签发参数同源，限定 HS256；默认授权策略要求已认证用户；`AccountStatusMiddleware` 使禁用/注销账户的既有令牌立即失效。
+- [x] **P1** 实现 `IVehicleAuditService`（车辆审核）及其控制器；补建 12 个缺失枚举并与 R3.1 CHECK 约束逐项核对，枚举统一后模型与基线差异仍为 0。
+- [x] **P1** 实现登录身份绑定/解绑、用户资料管理与账户注销（撤销全部会话但保留身份绑定）。
 - [x] 修复 `VehicleCertificateServiceTests.cs` 的 18 个 CS8602 可空警告（改用既有 `GetDatabase()` 辅助方法，未配置 SQL Server 时按 Inconclusive 处理）。
-- [ ] 清理模板残留 `WeatherForecastController`。
-- [ ] 完成 DB05 授权并发场景的集成测试与 OpenSpec 变更归档（`r3-1`、`db05`）。
+- [x] 清理模板残留 `WeatherForecastController` 与 `WeatherForecast`。
+- [ ] **P1** 后台 RBAC 角色权限判定：审核接口当前只校验审核人账户有效性，角色权限服务落地后必须补齐。
+- [ ] 实现司机审核、货源发布与审核、报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
+- [ ] 确认 `FileRecords.FileCategory` 6—9、`FileRecords.FileStatus = 3`、
+      `QuotationRecords/FreightDealRecords.OperatorType` 1—4 的业务语义（当前为占位或推定值，见 [08-已知限制](docs/openspec/docs/08-已知限制与待验证事项.md)）。
+- [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`）。

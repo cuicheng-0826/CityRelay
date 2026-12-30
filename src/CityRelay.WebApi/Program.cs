@@ -1,36 +1,91 @@
 using CityRelay.Application.Auth;
+using CityRelay.Application.Users;
 using CityRelay.Application.Vehicles;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Auth;
+using CityRelay.Infrastructure.Services.Users;
 using CityRelay.Infrastructure.Services.Vehicles;
+using CityRelay.WebApi.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString =
-    builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? Environment.GetEnvironmentVariable("CITYRELAY_TEST_SQLSERVER")
-    ?? "Server=localhost,1433;Database=CityRelay;Trusted_Connection=True;TrustServerCertificate=True;";
+// 连接串在 DbContext 首次创建时解析，
+// 这样运行期配置覆盖（例如集成测试注入测试库连接串）能够生效。
+builder.Services.AddDbContext<CityRelayDbContext>((serviceProvider, options) =>
+{
+    var configuration = serviceProvider
+        .GetRequiredService<IConfiguration>();
 
-builder.Services.AddDbContext<CityRelayDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    var connectionString =
+        configuration.GetConnectionString("DefaultConnection")
+        ?? Environment.GetEnvironmentVariable("CITYRELAY_TEST_SQLSERVER")
+        ?? "Server=localhost,1433;Database=CityRelay;Trusted_Connection=True;TrustServerCertificate=True;";
+
+    options.UseSqlServer(connectionString);
+});
 
 builder.Services.Configure<SecurityOptions>(
     builder.Configuration.GetSection(SecurityOptions.SectionName));
 builder.Services.AddSingleton<SecurityCryptoService>();
 
+// 安全配置校验：密钥必须来自环境变量或安全配置。
+var securityOptions =
+    builder.Configuration.GetSection(SecurityOptions.SectionName)
+        .Get<SecurityOptions>() ?? new SecurityOptions();
+
+SecurityOptionsValidator.Validate(securityOptions, builder.Environment);
+
+// JWT Bearer 认证。
+// 校验参数必须与 SecurityCryptoService.IssueAccessToken 的签发参数严格一致：
+// 同一份 UTF-8 密钥字节、HS256 算法、相同签发方与接收方。
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+        options.SaveToken = false;
+
+        options.TokenValidationParameters =
+            JwtTokenValidationFactory.Create(securityOptions);
+    });
+
+// 默认策略：除显式匿名接口外，全部接口都需要已认证用户。
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder(
+            JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .Build();
+});
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<CurrentUserContext>();
+
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<IDriverVehicleAuthorizationService, DriverVehicleAuthorizationService>();
 builder.Services.AddScoped<IVehicleManagementService, VehicleManagementService>();
 builder.Services.AddScoped<IVehicleCertificateService, VehicleCertificateService>();
+builder.Services.AddScoped<IVehicleAuditService, VehicleAuditService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
+
 app.UseHttpsRedirection();
+app.UseAuthentication();
+
+// 账户状态校验：禁用或注销的账户不得继续执行受保护业务操作。
+app.UseMiddleware<AccountStatusMiddleware>();
+app.UseAuthorization();
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy", application = "CityRelay.WebApi" }));
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy", application = "CityRelay.WebApi" }))
+    .AllowAnonymous();
 app.Run();
 
 public partial class Program;

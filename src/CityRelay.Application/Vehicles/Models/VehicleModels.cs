@@ -1,4 +1,4 @@
-﻿using CityRelay.Domain.Enums;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Application.Vehicles.Models;
 
@@ -54,7 +54,7 @@ public sealed class VehicleDto
 
     public decimal? LoadWeight { get; init; }
 
-    public byte VehicleStatus { get; init; }
+    public VehicleStatus VehicleStatus { get; init; }
 
     public VehicleAuditStatus AuditStatus { get; init; }
 

@@ -1,4 +1,4 @@
-﻿
+
 using CityRelay.Application.Vehicles;
 using CityRelay.Application.Vehicles.Models;
 using CityRelay.Domain.Entities.Users;
@@ -70,7 +70,7 @@ public class VehicleManagementServiceTests
         Assert.AreEqual(VehicleType.Flatbed, vehicle.VehicleType);
         Assert.AreEqual(9.6m, vehicle.VehicleLength);
         Assert.AreEqual(20m, vehicle.LoadWeight);
-        Assert.AreEqual((byte)VehicleStatus.Normal, vehicle.VehicleStatus);
+        Assert.AreEqual(VehicleStatus.Normal, vehicle.VehicleStatus);
         Assert.AreEqual(
             VehicleAuditStatus.NotSubmitted,
             vehicle.AuditStatus);
@@ -80,7 +80,7 @@ public class VehicleManagementServiceTests
     public async Task CreateAsync_WithInactiveUser_ShouldThrowInvalidOperationException()
     {
         await using var db = CreateDbContext();
-        var ownerUserId = await CreateUserAsync(db, userStatus: 2);
+        var ownerUserId = await CreateUserAsync(db, userStatus: UserStatus.Disabled);
 
         var service = CreateService(db);
 
@@ -602,7 +602,7 @@ public class VehicleManagementServiceTests
 
         Assert.IsNotNull(updated);
         Assert.AreEqual(
-            (byte)VehicleStatus.Disabled,
+            VehicleStatus.Disabled,
             updated.VehicleStatus);
     }
 
@@ -640,7 +640,7 @@ public class VehicleManagementServiceTests
 
         Assert.IsNotNull(updated);
         Assert.AreEqual(
-            (byte)VehicleStatus.Cancelled,
+            VehicleStatus.Cancelled,
             updated.VehicleStatus);
     }
 
@@ -703,7 +703,7 @@ public class VehicleManagementServiceTests
 
     private static async Task<long> CreateUserAsync(
         CityRelayDbContext dbContext,
-        byte userStatus = 1)
+        UserStatus userStatus = UserStatus.Normal)
     {
         var connection = dbContext.Database.GetDbConnection();
         var now = DateTime.UtcNow;

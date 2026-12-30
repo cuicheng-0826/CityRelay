@@ -1,6 +1,7 @@
 using CityRelay.Domain.Entities.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Infrastructure.Persistence.Configurations.Infrastructure;
 
@@ -79,7 +80,7 @@ public sealed class FileRecordConfiguration : IEntityTypeConfiguration<FileRecor
             .IsRequired();
 
         builder.Property(x => x.FileStatus)
-            .HasDefaultValue((byte)1)
+            .HasDefaultValue(FileStatus.Active)
             .IsRequired();
 
         builder.Property(x => x.UploadedByUserId)

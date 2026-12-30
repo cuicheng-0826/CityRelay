@@ -31,7 +31,7 @@ public class QuotationRecord
 
     public long? OperatorUserId { get; set; }
 
-    public byte OperatorType { get; set; }
+    public OperatorType OperatorType { get; set; }
 
     public string? Remark { get; set; }
 

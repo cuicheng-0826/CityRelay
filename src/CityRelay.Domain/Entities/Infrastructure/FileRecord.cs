@@ -1,4 +1,5 @@
 using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Infrastructure;
 
@@ -16,7 +17,7 @@ public class FileRecord
 
     public string StoredFileName { get; set; } = null!;
 
-    public byte StorageProvider { get; set; }
+    public FileStorageProvider StorageProvider { get; set; }
 
     public string StorageContainer { get; set; } = null!;
 
@@ -30,9 +31,9 @@ public class FileRecord
 
     public byte[]? FileHash { get; set; }
 
-    public byte FileCategory { get; set; }
+    public FileCategory FileCategory { get; set; }
 
-    public byte FileStatus { get; set; } = 1;
+    public FileStatus FileStatus { get; set; } = FileStatus.Active;
 
     public long? UploadedByUserId { get; set; }
 

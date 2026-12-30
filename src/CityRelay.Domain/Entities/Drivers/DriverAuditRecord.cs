@@ -1,4 +1,5 @@
-﻿using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Drivers;
 
@@ -23,7 +24,7 @@ public class DriverAuditRecord
     /// <summary>
     /// 审核动作：1 提交、2 通过、3 拒绝、4 重新提交。
     /// </summary>
-    public byte AuditAction { get; set; }
+    public AuditActionType AuditAction { get; set; }
 
     /// <summary>
     /// 审核前状态。
@@ -48,7 +49,7 @@ public class DriverAuditRecord
     /// <summary>
     /// 操作人类型：1 普通用户、2 后台管理员、3 系统。
     /// </summary>
-    public byte OperatorType { get; set; }
+    public AuditOperatorType OperatorType { get; set; }
 
     /// <summary>
     /// 记录创建时间（UTC）。

@@ -6,6 +6,7 @@ using CityRelay.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.IntegrationTests.Auth;
 
@@ -73,7 +74,7 @@ public sealed class AuthServiceIntegrationTests
 
         // 7. 禁用账户不可登录
         var user = await dbContext.Users.SingleAsync(x => x.Id == reg.UserId);
-        user.UserStatus = 2;
+        user.UserStatus = UserStatus.Disabled;
         await dbContext.SaveChangesAsync();
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>

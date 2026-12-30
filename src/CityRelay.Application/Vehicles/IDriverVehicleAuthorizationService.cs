@@ -1,4 +1,6 @@
-﻿
+
+using CityRelay.Domain.Enums;
+
 namespace CityRelay.Application.Vehicles;
 
 /// <summary>
@@ -12,7 +14,7 @@ public interface IDriverVehicleAuthorizationService
     Task<long> GrantAsync(
         long driverId,
         long vehicleId,
-        byte authorizationType,
+        DriverVehicleAuthorizationType authorizationType,
         long authorizedByUserId,
         DateTime startAt,
         DateTime? endAt,

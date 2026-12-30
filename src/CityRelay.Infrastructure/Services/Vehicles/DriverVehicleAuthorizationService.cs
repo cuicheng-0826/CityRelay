@@ -1,4 +1,4 @@
-﻿
+
 using CityRelay.Application.Vehicles;
 using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
@@ -29,7 +29,7 @@ public sealed class DriverVehicleAuthorizationService
     public async Task<long> GrantAsync(
         long driverId,
         long vehicleId,
-        byte authorizationType,
+        DriverVehicleAuthorizationType authorizationType,
         long authorizedByUserId,
         DateTime startAt,
         DateTime? endAt,
@@ -46,7 +46,7 @@ public sealed class DriverVehicleAuthorizationService
                 "授权操作人 ID 无效。",
                 nameof(authorizedByUserId));
 
-        if (authorizationType is not (1 or 2))
+        if (!Enum.IsDefined(authorizationType))
             throw new ArgumentException("授权类型无效。", nameof(authorizationType));
 
         DriverVehicleAuthorizationPeriodRules.ValidateRange(
@@ -80,7 +80,7 @@ public sealed class DriverVehicleAuthorizationService
         if (driver is null)
             throw new InvalidOperationException("司机档案不存在。");
 
-        if (driver.UserStatus != 1)
+        if (driver.UserStatus != UserStatus.Normal)
             throw new InvalidOperationException("司机账户不可用。");
 
         if (driver.DriverStatus != 1 || driver.AuditStatus != 3)
@@ -104,10 +104,10 @@ public sealed class DriverVehicleAuthorizationService
         if (vehicle is null)
             throw new InvalidOperationException("车辆不存在。");
 
-        if (vehicle.VehicleStatus == 3)
+        if (vehicle.VehicleStatus == VehicleStatus.Cancelled)
             throw new InvalidOperationException("车辆已经注销。");
 
-        if (vehicle.VehicleStatus != 1)
+        if (vehicle.VehicleStatus != VehicleStatus.Normal)
             throw new InvalidOperationException("车辆当前状态不可用。");
 
         if (vehicle.AuditStatus != VehicleAuditStatus.Approved)
@@ -123,13 +123,13 @@ public sealed class DriverVehicleAuthorizationService
             })
             .SingleOrDefaultAsync(cancellationToken);
 
-        if (operatorUser is null || operatorUser.UserStatus != 1)
+        if (operatorUser is null || operatorUser.UserStatus != UserStatus.Normal)
         {
             throw new InvalidOperationException(
                 "授权操作人不存在或账户不可用。");
         }
 
-        if (authorizationType == 1)
+        if (authorizationType == DriverVehicleAuthorizationType.SelfOwned)
         {
             // 本人车辆使用：
             // 司机本人必须就是车辆所有人。
@@ -282,7 +282,7 @@ public sealed class DriverVehicleAuthorizationService
             })
             .SingleOrDefaultAsync(cancellationToken);
 
-        if (operatorUser is null || operatorUser.UserStatus != 1)
+        if (operatorUser is null || operatorUser.UserStatus != UserStatus.Normal)
         {
             throw new InvalidOperationException(
                 "操作人不存在或账户不可用。");

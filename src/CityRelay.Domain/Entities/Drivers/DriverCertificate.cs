@@ -1,4 +1,5 @@
-﻿using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Drivers;
 
@@ -23,7 +24,7 @@ public class DriverCertificate
     /// <summary>
     /// 证件类型编码：1 身份证、2 驾驶证、3 从业资格证。
     /// </summary>
-    public byte CertificateType { get; set; }
+    public DriverCertificateType CertificateType { get; set; }
 
     /// <summary>
     /// 证件号码加密数据。
@@ -63,7 +64,7 @@ public class DriverCertificate
     /// <summary>
     /// 证件状态：1 未提交、2 待审核、3 通过、4 拒绝、5 过期。
     /// </summary>
-    public byte CertificateStatus { get; set; } = 1;
+    public DriverCertificateStatus CertificateStatus { get; set; } = DriverCertificateStatus.NotSubmitted;
 
     /// <summary>
     /// 审核人用户 ID。

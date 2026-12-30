@@ -1,4 +1,5 @@
 using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Deals;
 
@@ -24,7 +25,7 @@ public class FreightDealRecord
 
     public long? OperatorUserId { get; set; }
 
-    public byte OperatorType { get; set; }
+    public OperatorType OperatorType { get; set; }
 
     public string? Reason { get; set; }
 

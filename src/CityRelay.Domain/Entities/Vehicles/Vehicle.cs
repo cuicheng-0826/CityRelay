@@ -1,4 +1,4 @@
-﻿using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Vehicles;
@@ -49,7 +49,7 @@ public class Vehicle
     /// <summary>
     /// 车辆状态：1 正常、2 禁用、3 注销。
     /// </summary>
-    public byte VehicleStatus { get; set; } = 1;
+    public VehicleStatus VehicleStatus { get; set; } = VehicleStatus.Normal;
 
     /// <summary>
     /// 车辆审核状态：1 未提交、2 待审核、3 审核通过、4 审核拒绝。

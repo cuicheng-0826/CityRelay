@@ -1,4 +1,4 @@
-﻿
+
 using CityRelay.Domain.Enums;
 
 namespace CityRelay.Application.Vehicles.Models;
@@ -45,7 +45,7 @@ public sealed class VehicleAuditRecordDto
     /// <summary>
     /// 1 提交、2 通过、3 拒绝、4 重新提交。
     /// </summary>
-    public byte AuditAction { get; init; }
+    public AuditActionType AuditAction { get; init; }
 
     public VehicleAuditStatus? PreviousAuditStatus { get; init; }
 
@@ -58,7 +58,7 @@ public sealed class VehicleAuditRecordDto
     /// <summary>
     /// 1 普通用户、2 后台管理员、3 系统。
     /// </summary>
-    public byte OperatorType { get; init; }
+    public AuditOperatorType OperatorType { get; init; }
 
     public DateTime CreatedAt { get; init; }
 }

@@ -1,4 +1,4 @@
-﻿
+
 using System.Data;
 using System.Text;
 using CityRelay.Application.Vehicles;
@@ -59,7 +59,7 @@ public sealed class VehicleCertificateService
         // 1. 验证用户状态。
         var isActiveUser = await _dbContext.Users
             .AnyAsync(
-                x => x.Id == ownerUserId && x.UserStatus == 1,
+                x => x.Id == ownerUserId && x.UserStatus == UserStatus.Normal,
                 cancellationToken);
 
         if (!isActiveUser)
@@ -83,7 +83,7 @@ public sealed class VehicleCertificateService
                 "车辆不存在或无权操作。");
         }
 
-        if (vehicle.VehicleStatus != (byte)VehicleStatus.Normal)
+        if (vehicle.VehicleStatus != VehicleStatus.Normal)
         {
             throw new InvalidOperationException(
                 "只有正常状态的车辆才能新增证件。");
@@ -97,7 +97,7 @@ public sealed class VehicleCertificateService
                     x =>
                         x.Id == request.FileId.Value &&
                         x.UploadedByUserId == ownerUserId &&
-                        x.FileStatus == 1 &&
+                        x.FileStatus == FileStatus.Active &&
                         x.DeletedAt == null,
                     cancellationToken);
 
@@ -235,7 +235,7 @@ public sealed class VehicleCertificateService
             throw new KeyNotFoundException("用户不存在。");
         }
 
-        if (user.UserStatus != 1)
+        if (user.UserStatus != UserStatus.Normal)
         {
             throw new InvalidOperationException("当前用户状态不可操作车辆证件。");
         }
@@ -257,7 +257,7 @@ public sealed class VehicleCertificateService
             throw new InvalidOperationException("历史版本证件不允许修改。");
         }
 
-        if (certificate.Vehicle.VehicleStatus != 1)
+        if (certificate.Vehicle.VehicleStatus != VehicleStatus.Normal)
         {
             throw new InvalidOperationException("车辆当前状态不允许修改证件。");
         }
@@ -290,7 +290,7 @@ public sealed class VehicleCertificateService
 
             if (file is null ||
                 file.UploadedByUserId != ownerUserId ||
-                file.FileStatus != 1 ||
+                file.FileStatus != FileStatus.Active ||
                 file.DeletedAt.HasValue)
             {
                 throw new InvalidOperationException(
@@ -387,7 +387,7 @@ public sealed class VehicleCertificateService
         // 1. 验证用户状态。
         var isActiveUser = await _dbContext.Users
             .AnyAsync(
-                x => x.Id == ownerUserId && x.UserStatus == 1,
+                x => x.Id == ownerUserId && x.UserStatus == UserStatus.Normal,
                 cancellationToken);
 
         if (!isActiveUser)
@@ -419,7 +419,7 @@ public sealed class VehicleCertificateService
 
         // 4. 验证车辆状态。
         if (originalCertificate.Vehicle.VehicleStatus !=
-            (byte)VehicleStatus.Normal)
+            VehicleStatus.Normal)
         {
             throw new InvalidOperationException(
                 "只有正常状态的车辆才能创建证件新版本。");
@@ -454,7 +454,7 @@ public sealed class VehicleCertificateService
                     x =>
                         x.Id == request.FileId.Value &&
                         x.UploadedByUserId == ownerUserId &&
-                        x.FileStatus == 1 &&
+                        x.FileStatus == FileStatus.Active &&
                         x.DeletedAt == null,
                     cancellationToken);
 

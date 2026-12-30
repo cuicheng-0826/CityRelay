@@ -1,0 +1,329 @@
+using System.Data;
+using CityRelay.Application.Vehicles;
+using CityRelay.Application.Vehicles.Models;
+using CityRelay.Domain.Entities.Vehicles;
+using CityRelay.Domain.Enums;
+using CityRelay.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace CityRelay.Infrastructure.Services.Vehicles;
+
+/// <summary>
+/// 车辆资料审核服务实现（DB05）。
+/// </summary>
+/// <remarks>
+/// 车辆主表状态更新与审核历史新增必须在同一事务内完成，
+/// 审核历史只新增，不允许覆盖既有记录。
+/// </remarks>
+public sealed class VehicleAuditService : IVehicleAuditService
+{
+    private readonly CityRelayDbContext _dbContext;
+
+    public VehicleAuditService(CityRelayDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task SubmitAsync(
+        long ownerUserId,
+        long vehicleId,
+        SubmitVehicleAuditRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.RowVersion.Length == 0)
+        {
+            throw new ArgumentException("RowVersion 不能为空。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var vehicle = await _dbContext.Vehicles
+            .SingleOrDefaultAsync(
+                x => x.Id == vehicleId && x.OwnerUserId == ownerUserId,
+                cancellationToken);
+
+        if (vehicle is null)
+        {
+            throw new KeyNotFoundException("车辆不存在或无权操作。");
+        }
+
+        if (vehicle.VehicleStatus == VehicleStatus.Cancelled)
+        {
+            throw new InvalidOperationException("已注销车辆不能提交审核。");
+        }
+
+        var previousStatus = vehicle.AuditStatus;
+
+        if (previousStatus is not (
+            VehicleAuditStatus.NotSubmitted or
+            VehicleAuditStatus.Rejected))
+        {
+            throw new InvalidOperationException(
+                "车辆当前审核状态不允许提交审核。");
+        }
+
+        // 将客户端读取到的版本作为并发检查基准。
+        _dbContext.Entry(vehicle)
+            .Property(x => x.RowVersion)
+            .OriginalValue = request.RowVersion;
+
+        var now = DateTime.UtcNow;
+
+        vehicle.AuditStatus = VehicleAuditStatus.Pending;
+        vehicle.LastAuditRemark = null;
+        vehicle.LastAuditedByUserId = null;
+        vehicle.LastAuditedAt = null;
+        vehicle.UpdatedAt = now;
+
+        var record = new VehicleAuditRecord
+        {
+            AuditRecordNo = GenerateNo("VAR"),
+            VehicleId = vehicle.Id,
+            AuditAction = previousStatus == VehicleAuditStatus.Rejected
+                ? AuditActionType.Resubmitted
+                : AuditActionType.Submitted,
+            PreviousAuditStatus = (byte)previousStatus,
+            CurrentAuditStatus = (byte)VehicleAuditStatus.Pending,
+            OperatorUserId = ownerUserId,
+            OperatorType = AuditOperatorType.NormalUser,
+            CreatedAt = now
+        };
+
+        _dbContext.VehicleAuditRecords.Add(record);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task ApproveAsync(
+        long auditorUserId,
+        long vehicleId,
+        ReviewVehicleRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await ReviewAsync(
+            auditorUserId,
+            vehicleId,
+            request,
+            VehicleAuditStatus.Approved,
+            AuditActionType.Approved,
+            cancellationToken);
+    }
+
+    public async Task RejectAsync(
+        long auditorUserId,
+        long vehicleId,
+        ReviewVehicleRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.AuditRemark))
+        {
+            throw new ArgumentException("审核拒绝必须填写审核意见。");
+        }
+
+        await ReviewAsync(
+            auditorUserId,
+            vehicleId,
+            request,
+            VehicleAuditStatus.Rejected,
+            AuditActionType.Rejected,
+            cancellationToken);
+    }
+
+    public async Task<PendingVehicleAuditPageDto> GetPendingPageAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber));
+        }
+
+        if (pageSize < 1 || pageSize > 100)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize),
+                "每页数量必须在 1 到 100 之间。");
+        }
+
+        var query = _dbContext.Vehicles
+            .AsNoTracking()
+            .Where(x => x.AuditStatus == VehicleAuditStatus.Pending);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderBy(x => x.UpdatedAt)
+            .ThenBy(x => x.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new VehicleDto
+            {
+                Id = x.Id,
+                VehicleNo = x.VehicleNo,
+                OwnerUserId = x.OwnerUserId,
+                PlateNumber = x.PlateNumber,
+                VehicleType = x.VehicleType,
+                VehicleLength = x.VehicleLength,
+                LoadWeight = x.LoadWeight,
+                VehicleStatus = x.VehicleStatus,
+                AuditStatus = x.AuditStatus,
+                LastAuditRemark = x.LastAuditRemark,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt,
+                RowVersion = x.RowVersion
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PendingVehicleAuditPageDto
+        {
+            Items = items,
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<VehicleAuditHistoryDto?> GetHistoryAsync(
+        long ownerUserId,
+        long vehicleId,
+        CancellationToken cancellationToken = default)
+    {
+        var ownsVehicle = await _dbContext.Vehicles
+            .AsNoTracking()
+            .AnyAsync(
+                x => x.Id == vehicleId && x.OwnerUserId == ownerUserId,
+                cancellationToken);
+
+        if (!ownsVehicle)
+        {
+            return null;
+        }
+
+        var records = await _dbContext.VehicleAuditRecords
+            .AsNoTracking()
+            .Where(x => x.VehicleId == vehicleId)
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .Select(x => new VehicleAuditRecordDto
+            {
+                Id = x.Id,
+                AuditRecordNo = x.AuditRecordNo,
+                VehicleId = x.VehicleId,
+                AuditAction = x.AuditAction,
+                PreviousAuditStatus = x.PreviousAuditStatus.HasValue
+                    ? (VehicleAuditStatus?)x.PreviousAuditStatus.Value
+                    : null,
+                CurrentAuditStatus = (VehicleAuditStatus)x.CurrentAuditStatus,
+                AuditRemark = x.AuditRemark,
+                OperatorUserId = x.OperatorUserId,
+                OperatorType = x.OperatorType,
+                CreatedAt = x.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return new VehicleAuditHistoryDto
+        {
+            VehicleId = vehicleId,
+            Items = records
+        };
+    }
+
+    private async Task ReviewAsync(
+        long auditorUserId,
+        long vehicleId,
+        ReviewVehicleRequest request,
+        VehicleAuditStatus targetStatus,
+        AuditActionType action,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.RowVersion.Length == 0)
+        {
+            throw new ArgumentException("RowVersion 不能为空。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var auditor = await _dbContext.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.Id == auditorUserId,
+                cancellationToken);
+
+        if (auditor is null)
+        {
+            throw new KeyNotFoundException("审核人不存在。");
+        }
+
+        if (auditor.UserStatus != UserStatus.Normal)
+        {
+            throw new InvalidOperationException("审核人账户不可用。");
+        }
+
+        var vehicle = await _dbContext.Vehicles
+            .SingleOrDefaultAsync(
+                x => x.Id == vehicleId,
+                cancellationToken);
+
+        if (vehicle is null)
+        {
+            throw new KeyNotFoundException("车辆不存在。");
+        }
+
+        if (vehicle.AuditStatus != VehicleAuditStatus.Pending)
+        {
+            throw new InvalidOperationException(
+                "车辆当前不在待审核状态，不能执行审核。");
+        }
+
+        // 将客户端读取到的版本作为并发检查基准。
+        _dbContext.Entry(vehicle)
+            .Property(x => x.RowVersion)
+            .OriginalValue = request.RowVersion;
+
+        var now = DateTime.UtcNow;
+        var previousStatus = vehicle.AuditStatus;
+
+        vehicle.AuditStatus = targetStatus;
+        vehicle.LastAuditRemark = string.IsNullOrWhiteSpace(request.AuditRemark)
+            ? null
+            : request.AuditRemark.Trim();
+        vehicle.LastAuditedByUserId = auditorUserId;
+        vehicle.LastAuditedAt = now;
+        vehicle.UpdatedAt = now;
+
+        var record = new VehicleAuditRecord
+        {
+            AuditRecordNo = GenerateNo("VAR"),
+            VehicleId = vehicle.Id,
+            AuditAction = action,
+            PreviousAuditStatus = (byte)previousStatus,
+            CurrentAuditStatus = (byte)targetStatus,
+            AuditRemark = vehicle.LastAuditRemark,
+            OperatorUserId = auditorUserId,
+            OperatorType = AuditOperatorType.PlatformAdmin,
+            CreatedAt = now
+        };
+
+        _dbContext.VehicleAuditRecords.Add(record);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static string GenerateNo(string prefix)
+    {
+        return $"{prefix}{DateTime.UtcNow:yyyyMMddHHmmss}{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+    }
+}

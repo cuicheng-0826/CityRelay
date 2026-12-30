@@ -1,4 +1,6 @@
-﻿namespace CityRelay.Domain.Entities.Permissions;
+using CityRelay.Domain.Enums;
+
+namespace CityRelay.Domain.Entities.Permissions;
 
 /// <summary>
 /// 平台后台角色。
@@ -31,7 +33,7 @@ public class Role
     /// <summary>
     /// 是否启用。
     /// </summary>
-    public bool IsEnabled { get; set; } = true;
+    public BackendRoleStatus IsEnabled { get; set; } = BackendRoleStatus.Enabled;
 
     public DateTime CreatedAt { get; set; }
 

@@ -1,6 +1,7 @@
-﻿using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Entities.Drivers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Infrastructure.Persistence.Configurations.Drivers;
 
@@ -70,7 +71,7 @@ public sealed class DriverCertificateConfiguration
             .IsRequired();
 
         builder.Property(x => x.CertificateStatus)
-            .HasDefaultValue((byte)1)
+            .HasDefaultValue(DriverCertificateStatus.NotSubmitted)
             .IsRequired();
 
         builder.Property(x => x.AuditedByUserId)

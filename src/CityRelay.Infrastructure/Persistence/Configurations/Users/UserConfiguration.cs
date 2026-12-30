@@ -1,6 +1,7 @@
-﻿using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Entities.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Infrastructure.Persistence.Configurations.Users;
 
@@ -33,7 +34,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired(false);
 
         builder.Property(x => x.UserStatus)
-            .HasDefaultValue((byte)1)
+            .HasDefaultValue(UserStatus.Normal)
             .IsRequired();
 
         builder.Property(x => x.CreatedAt)

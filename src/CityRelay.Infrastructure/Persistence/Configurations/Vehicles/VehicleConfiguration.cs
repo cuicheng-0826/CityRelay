@@ -1,4 +1,4 @@
-﻿using CityRelay.Domain.Entities.Vehicles;
+using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -60,7 +60,7 @@ public sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
             .HasColumnType("decimal(10,3)");
 
         builder.Property(x => x.VehicleStatus)
-            .HasDefaultValue((byte)1)
+            .HasDefaultValue(VehicleStatus.Normal)
             .IsRequired();
 
         builder.Property(x => x.AuditStatus)

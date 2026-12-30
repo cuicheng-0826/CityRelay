@@ -5,6 +5,7 @@ using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Infrastructure.Services.Auth;
 
@@ -59,7 +60,7 @@ public sealed class AuthService : IAuthService
         {
             UserNo = GenerateNo("U"),
             Nickname = request.Nickname.Trim(),
-            UserStatus = 1,
+            UserStatus = UserStatus.Normal,
             LastLoginAt = now,
             CreatedAt = now,
             UpdatedAt = now
@@ -119,7 +120,7 @@ public sealed class AuthService : IAuthService
         if (identity is null)
             throw new InvalidOperationException("登录身份不存在或凭证无效。");
 
-        if (identity.User.UserStatus != 1)
+        if (identity.User.UserStatus != UserStatus.Normal)
             throw new InvalidOperationException("当前账户已被禁用或注销，无法登录。");
 
         var now = DateTime.UtcNow;
@@ -166,7 +167,7 @@ public sealed class AuthService : IAuthService
         if (oldSession.ExpiresAt <= now)
             throw new InvalidOperationException("刷新令牌已过期。");
 
-        if (oldSession.User.UserStatus != 1)
+        if (oldSession.User.UserStatus != UserStatus.Normal)
             throw new InvalidOperationException("当前账户已被禁用或注销，无法刷新令牌。");
 
         var (response, newSession) = CreateSessionAndTokens(

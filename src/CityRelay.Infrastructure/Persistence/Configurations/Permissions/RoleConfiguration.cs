@@ -1,6 +1,7 @@
-﻿using CityRelay.Domain.Entities.Permissions;
+using CityRelay.Domain.Entities.Permissions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Infrastructure.Persistence.Configurations.Permissions;
 
@@ -32,7 +33,12 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
             .IsRequired();
 
         builder.Property(x => x.IsEnabled)
-            .HasDefaultValue(true)
+            .HasConversion(
+                status => status == BackendRoleStatus.Enabled,
+                enabled => enabled
+                    ? BackendRoleStatus.Enabled
+                    : BackendRoleStatus.Disabled)
+            .HasDefaultValue(BackendRoleStatus.Enabled)
             .IsRequired();
 
         builder.Property(x => x.CreatedAt)
