@@ -54,7 +54,7 @@ CityRelay/
 
 模块与表数：DB01 用户与身份认证（3）、DB03 角色权限（4）、DB04 司机管理（3）、DB05 车辆管理（4）、DB06 货源管理（4）、DB07 报价管理（2）、DB08 撮合成交记录（2）、DB13 系统基础设施（3），合计 **25 张表**。DB02、DB09–DB12 一期不建表，表号不得重新编号。
 
-> 注意：R3.1 建库脚本已于 2026-12-29 在 SQL Server 2025 隔离库执行并通过结构核验；EF Core 模型尚未与基线对齐、Migration 尚未生成，不得视为"数据库已全面验证通过"。
+> 注意：R3.1 建库脚本已于 2026-12-29 在 SQL Server 2025 隔离库执行并通过结构核验；EF Core 模型已大幅对齐基线（差异 262 → 44 处），但初始 Migration 尚未在 SQL Server 执行验证，不得视为"数据库已全面验证通过"。
 
 ### 2.2 `docs/openspec/` — OpenSpec 基线、变更与配套文档
 
@@ -85,7 +85,7 @@ CityRelay/
 
 ## 4. 代码现状（对照 R3.1 25 张表）
 
-代码已落地 **14 / 25** 张表的实体与 EF Core Fluent API 配置，其余 11 张表尚未实现：
+代码已落地 **25 / 25** 张表的实体与 EF Core Fluent API 配置（DB01–DB08、DB13），并生成初始 Migration：
 
 | 模块 | 表数 | 已落地实体/配置 | 状态 |
 | --- | ---: | ---: | --- |
@@ -93,20 +93,25 @@ CityRelay/
 | DB03 角色权限 | 4 | 4 | `Role`、`Permission`、`UserRole`、`RolePermission` |
 | DB04 司机管理 | 3 | 3 | `Driver`、`DriverCertificate`、`DriverAuditRecord` |
 | DB05 车辆管理 | 4 | 4 | `Vehicle`、`VehicleCertificate`、`DriverVehicle`、`VehicleAuditRecord` |
-| DB06 货源管理 | 4 | 0 | 尚未落地 |
-| DB07 报价管理 | 2 | 0 | 尚未落地 |
-| DB08 撮合成交记录 | 2 | 0 | 尚未落地 |
-| DB13 系统基础设施 | 3 | 0 | 尚未落地 |
-| **合计** | **25** | **14** | |
+| DB06 货源管理 | 4 | 4 | 实体与配置已落地，业务服务未实现 |
+| DB07 报价管理 | 2 | 2 | 实体与配置已落地，业务服务未实现 |
+| DB08 撮合成交记录 | 2 | 2 | 实体与配置已落地，业务服务未实现 |
+| DB13 系统基础设施 | 3 | 3 | `FileRecord`、`SystemConfiguration`、`AuditLog` |
+| **合计** | **25** | **25** | |
 
 已实现的业务能力：
 
-- **枚举与常量**：13 个业务枚举（`DriverStatus`、`DriverAuditStatus`、`DriverVehicleAuthorizationStatus`、`VehicleType`、`VehicleAuditStatus`、`FreightStatus`、`FreightAuditStatus`、`FreightPricingType`、`FreightLoadingTimeType`、`FreightVisibilityType`、`QuotationStatus`、`QuotationActionType`、`FreightDealStatus`）；`PlatformRoleCodes`、`DomainValidationLimits`。
+- **枚举与常量**：16 个业务枚举（含 `VehicleStatus`、`VehicleCertificateType`、`VehicleCertificateStatus`）；仍缺 7 个：司机证件类型、车辆授权类型、账户状态、后台角色状态、报价操作人类型、文件状态和分类、审计操作类型；`PlatformRoleCodes`、`DomainValidationLimits`。
+- **用户与身份认证**：`AuthService`（注册/登录/Refresh Token 轮换/重放防护/退出/撤销/过期）+ `SecurityCryptoService`（HMAC-SHA256 检索摘要、AES-256-GCM 加密、SHA-256 Token 哈希、HS256 JWT 签发）+ `AuthController`。**注意：JWT Bearer 认证/授权中间件尚未接入 `Program.cs`**，JWT 目前仅签发。
 - **授权时间规则**：`DriverVehicleAuthorizationPeriodRules` 使用半开区间 `[StartAt, EndAt)`，`EndAt = NULL` 表示无预设结束时间，强制 UTC 时间与区间合法性校验。
 - **司机车辆授权服务**：`IDriverVehicleAuthorizationService` / `DriverVehicleAuthorizationService` 实现授权创建与撤销，包含司机、车辆、操作人及车主资格校验、授权区间重叠检查；使用 `Serializable` 事务与 SQL Server `sp_getapplock`（锁资源 `DriverVehicle:{driverId}:{vehicleId}`）防止并发冲突。
-- **Web API**：`GET /health`、`GET /api/health`，以及 `Program.cs` 中授权服务的 DI 注册；`WeatherForecastController` 为项目模板示例接口。
+- **车辆管理**：`VehicleManagementService`（创建/查询/修改/禁用/注销，基于 `VehicleStatus`）与 `VehicleCertificateService`（证件版本管理、`IsCurrent` 版本、审核状态流转、RowVersion 并发保护）。`IVehicleAuditService` 仅有接口、无实现。
+- **EF Core Migration**：初始 Migration `20261229095731_InitialCreate` 已生成（25 张表，快照与当前模型一致），**尚未在 SQL Server 执行验证**。
+- **Web API**：`GET /health`、`GET /api/health`、认证接口，以及 `Program.cs` 中各服务的 DI 注册；`WeatherForecastController` 为项目模板示例接口（待清理）。
 
-**尚未实现**：JWT 身份认证与会话管理、后台 RBAC 服务、司机/车辆审核、货源发布与审核、报价与议价、成交记录、文件与审计、EF Core Migration、前端工程。
+**尚未实现**：JWT Bearer 认证中间件、后台 RBAC 服务、司机/车辆审核业务、货源发布与审核、报价与议价、成交记录、文件与审计、7 个枚举、前端工程。
+
+> 2026-12-30 复测：EF Core 模型与 R3.1 基线差异已从 262 处收敛至 **44 处**（列级与 CHECK 差异归零；剩余为外键命名 20 处 + EF 自动外键索引 24 处）；原 CON-001/002/003 三处语义冲突已全部按基线在代码侧解决。明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md)。
 
 ---
 
@@ -131,19 +136,18 @@ dotnet run --project src/CityRelay.WebApi
 
 集成测试通过 `CITYRELAY_TEST_SQLSERVER` 与 `CITYRELAY_ALLOW_TEST_DATABASE_CREATION=1` 两个环境变量启用，每次运行创建独立的 `CityRelay_IntegrationTests_{GUID}` 数据库并在结束时删除。`src/CityRelay.IntegrationTests/.runsettings` 含本地开发连接串且已被 `.gitignore` 忽略，配置真实环境时不要提交敏感凭据。
 
-**本机验证记录（2026-12-29）**：
+**本机验证记录（2026-12-30 最新，12-29 记录见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md)）**：
 
 | 项目 | 结果 |
 | --- | --- |
-| `dotnet build CityRelay.sln` | 成功，0 警告、0 错误 |
-| `CityRelay.UnitTests` | 11 通过 / 0 失败 |
-| `CityRelay.IntegrationTests` | 3 通过 / 0 失败（使用本地 SQL Server 测试库） |
-| R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`） | 执行成功，25 张表全部创建 |
-| `02_建库后结构核验.sql` | 全部通过：25 张表 OK、非 NO ACTION 外键为空、5 个过滤唯一索引与 3 个复合外键命中 |
-| `openspec validate --all --strict`（OpenSpec CLI 2.2.0） | 10/10 通过（8 个基线 spec + 2 个 change），0 失败 0 警告 |
-| EF Core 模型 vs R3.1 基线比对 | 262 处结构差异，见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) |
+| `dotnet build CityRelay.sln` | 成功，0 错误、18 个 CS8602 警告（全部位于 `VehicleCertificateServiceTests.cs`） |
+| `CityRelay.UnitTests` | 30 通过 / 0 失败 |
+| `CityRelay.IntegrationTests` | 56 通过 / 0 失败（本地 SQL Server 独立测试库，含认证链路与车辆证件服务） |
+| R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`，12-29） | 执行成功，25 张表全部创建；`02_建库后结构核验.sql` 全部通过 |
+| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/` 下执行） | 10/10 通过（8 个基线 spec + 2 个 change），0 失败 0 警告 |
+| EF Core 模型 vs R3.1 基线比对（2026-12-30 复测） | **44 处差异**（列级 0、CHECK 0；外键命名 20 + EF 自动外键索引 24），CON-001/002/003 已解决 |
 
-> 建库脚本已实际执行并通过核验，但 EF Core 模型与 R3.1 基线尚未对齐、初始 Migration 尚未生成，因此不得宣称数据库基线已全面验证通过。
+> 初始 Migration 已生成但尚未在 SQL Server 执行验证，EF 模型与基线尚余 44 处差异，因此不得宣称数据库基线已全面验证通过。
 
 ---
 
@@ -156,9 +160,10 @@ dotnet run --project src/CityRelay.WebApi
 
 ## 7. 待复核与后续工作
 
-- [ ] **P0** 解决 EF Core 与基线的语义冲突：车辆注销（`IsCancelled` vs `VehicleStatus = 3`）、`DriverVehicles.AuthorizedAt` 与 `RevocationReason` 是否补入基线、`Users.AccountStatus` vs `UserStatus`——详见差异报告 CON-001 ~ CON-003，需项目负责人确认。
-- [ ] **P1** 按 R3.1 基线修订 14 张表的实体与 Fluent API（列名、类型、可空性、`UQ_*`/`UX_*` 命名、CHECK 约束、外键），使 EF 模型与基线逐项一致。
-- [ ] 对照 R3.1 SQL 基线完成 DB05 全量实体与配置复核；其中 `DriverVehicleConfiguration` 中 `CK_DriverVehicles_RevocationFields` 存在重复定义，需确认与数据库约束的一致性。
-- [ ] 补齐 DB06–DB08、DB13 共 11 张表的实体与配置，生成并验证初始 EF Core Migration。
-- [ ] 实现身份认证、RBAC、审核、货源、报价、成交及文件审计等核心业务与事务/并发测试。
-- [ ] 完成 DB05 授权并发场景的集成测试与 OpenSpec 变更归档。
+- [ ] **P0** 消除 EF Core 与 R3.1 基线剩余 44 处差异：外键命名 20 处（EF 默认名 vs 基线短名）、EF 自动外键索引 24 处（需决策移除或修订基线）——明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 10 节复测附录。
+- [ ] **P0** 在 SQL Server 执行初始 Migration 并与 R3.1 建库脚本逐项比对，差异归零后才能标记"数据库验证通过"。
+- [ ] **P1** 在 `Program.cs` 接入 JWT Bearer 认证/授权中间件（当前 JWT 仅签发，接口层无认证）。
+- [ ] **P1** 实现 `IVehicleAuditService`（车辆审核）及其控制器；补建 7 个缺失枚举（账户状态、后台角色状态、报价操作人类型、文件状态和分类、审计操作类型等）并核对与 CHECK 约束一致。
+- [ ] 实现司机审核、货源发布与审核、报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
+- [ ] 修复 `VehicleCertificateServiceTests.cs` 的 18 个 CS8602 可空警告；清理模板残留 `WeatherForecastController`。
+- [ ] 完成 DB05 授权并发场景的集成测试与 OpenSpec 变更归档（`r3-1` 142/431、`db05` 53/70）。
