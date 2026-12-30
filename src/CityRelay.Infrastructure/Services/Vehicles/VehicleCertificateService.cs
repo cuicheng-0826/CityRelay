@@ -354,15 +354,187 @@ public sealed class VehicleCertificateService
     /// 创建证件新版本。
     /// 后续阶段实现。
     /// </summary>
-    public Task<long> CreateNewVersionAsync(
+
+    /// <summary>
+    /// 为已有车辆证件创建新版本。
+    /// 原版本保留为历史记录，新版本成为当前版本。
+    /// </summary>
+    public async Task<long> CreateNewVersionAsync(
         long ownerUserId,
         long certificateId,
         CreateVehicleCertificateRequest request,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException(
-            "DB05-03-04 实现证件版本管理功能。");
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (ownerUserId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ownerUserId));
+        }
+
+        if (certificateId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(certificateId));
+        }
+
+        ValidateRequest(request);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
+        // 1. 验证用户状态。
+        var isActiveUser = await _dbContext.Users
+            .AnyAsync(
+                x => x.Id == ownerUserId && x.UserStatus == 1,
+                cancellationToken);
+
+        if (!isActiveUser)
+        {
+            throw new InvalidOperationException(
+                "用户不存在或当前账号不可用。");
+        }
+
+        // 2. 查询原证件及所属车辆。
+        var originalCertificate = await _dbContext.VehicleCertificates
+            .Include(x => x.Vehicle)
+            .SingleOrDefaultAsync(
+                x => x.Id == certificateId,
+                cancellationToken);
+
+        if (originalCertificate is null ||
+            originalCertificate.Vehicle.OwnerUserId != ownerUserId)
+        {
+            throw new KeyNotFoundException(
+                "车辆证件不存在或无权操作。");
+        }
+
+        // 3. 必须是当前版本。
+        if (!originalCertificate.IsCurrent)
+        {
+            throw new InvalidOperationException(
+                "不能基于历史版本创建新版本。");
+        }
+
+        // 4. 验证车辆状态。
+        if (originalCertificate.Vehicle.VehicleStatus !=
+            (byte)VehicleStatus.Normal)
+        {
+            throw new InvalidOperationException(
+                "只有正常状态的车辆才能创建证件新版本。");
+        }
+
+        // 5. 新版本必须与原证件属于同一种类型。
+        if ((byte)request.CertificateType !=
+            originalCertificate.CertificateType)
+        {
+            throw new ArgumentException(
+                "新版本的证件类型必须与原证件一致。",
+                nameof(request.CertificateType));
+        }
+
+        // 未提交或审核拒绝的证件应直接修改原记录。
+        // 待审核、审核通过或已过期的证件通过新版本变更。
+        var originalStatus =
+            (VehicleCertificateStatus)originalCertificate.CertificateStatus;
+
+        if (originalStatus is VehicleCertificateStatus.NotSubmitted
+            or VehicleCertificateStatus.Rejected)
+        {
+            throw new InvalidOperationException(
+                "未提交或审核拒绝的证件应直接修改，不需要创建新版本。");
+        }
+
+        // 6. 验证附件。
+        if (request.FileId.HasValue)
+        {
+            var isValidFile = await _dbContext.FileRecords
+                .AnyAsync(
+                    x =>
+                        x.Id == request.FileId.Value &&
+                        x.UploadedByUserId == ownerUserId &&
+                        x.FileStatus == 1 &&
+                        x.DeletedAt == null,
+                    cancellationToken);
+
+            if (!isValidFile)
+            {
+                throw new InvalidOperationException(
+                    "证件附件不存在、已删除或不属于当前用户。");
+            }
+        }
+
+        // 7. 证件号码加密及 HMAC。
+        byte[]? ciphertext = null;
+        byte[]? certificateNumberHash = null;
+
+        var certificateNumber = request.CertificateNumber?.Trim();
+
+        if (!string.IsNullOrWhiteSpace(certificateNumber))
+        {
+            var plainBytes =
+                Encoding.UTF8.GetByteCount(certificateNumber);
+
+            if (plainBytes > 484)
+            {
+                throw new ArgumentException(
+                    "证件号码长度超出允许范围。",
+                    nameof(request.CertificateNumber));
+            }
+
+            ciphertext =
+                _cryptoService.EncryptSensitive(certificateNumber);
+
+            certificateNumberHash =
+                _cryptoService.ComputeIdentityHmac(certificateNumber);
+        }
+
+        // 8. 将原版本设置为历史版本。
+        originalCertificate.IsCurrent = false;
+        originalCertificate.UpdatedAt = DateTime.UtcNow;
+
+        // 先保存原版本变更，确保唯一索引不会因新版本插入而冲突。
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        // 9. 创建新的当前版本。
+        var now = DateTime.UtcNow;
+
+        var newCertificate = new VehicleCertificate
+        {
+            CertificateNo = Guid.NewGuid().ToString("N"),
+            VehicleId = originalCertificate.VehicleId,
+            CertificateType = originalCertificate.CertificateType,
+
+            CertificateNumberCiphertext = ciphertext,
+            CertificateNumberHash = certificateNumberHash,
+
+            FileId = request.FileId,
+            IssueDate = request.IssueDate,
+            ExpiryDate = request.ExpiryDate,
+
+            IsCurrent = true,
+            CertificateStatus =
+                (byte)VehicleCertificateStatus.NotSubmitted,
+
+            AuditedByUserId = null,
+            AuditedAt = null,
+            AuditRemark = null,
+
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _dbContext.VehicleCertificates.Add(newCertificate);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        // 10. 提交事务。
+        await transaction.CommitAsync(cancellationToken);
+
+        return newCertificate.Id;
     }
+
 
     /// <summary>
     /// 查询证件详情。

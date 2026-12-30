@@ -1028,6 +1028,465 @@ public class VehicleCertificateServiceTests
                 request));
     }
 
+
+    // =========================================================
+    // 创建证件新版本
+    // =========================================================
+
+    /// <summary>
+    /// 审核通过后创建新版本
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenCertificateApproved_ShouldCreateNewVersion()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var service = CreateService(db);
+
+        var newId = await service.CreateNewVersionAsync(
+            ownerUserId,
+            originalId,
+            CreateRequest());
+
+        Assert.AreNotEqual(originalId, newId);
+
+        var original = await db.VehicleCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == originalId);
+
+        var current = await db.VehicleCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == newId);
+
+        Assert.IsFalse(original.IsCurrent);
+        Assert.IsTrue(current.IsCurrent);
+
+        Assert.AreEqual(
+            (byte)VehicleCertificateStatus.NotSubmitted,
+            current.CertificateStatus);
+    }
+
+    /// <summary>
+    /// 已过期证件创建新版本
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenCertificateExpired_ShouldCreateNewVersion()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Expired);
+
+        var service = CreateService(db);
+
+        var newId = await service.CreateNewVersionAsync(
+            ownerUserId,
+            originalId,
+            CreateRequest());
+
+        var current = await db.VehicleCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == newId);
+
+        Assert.IsTrue(current.IsCurrent);
+        Assert.AreEqual(
+            (byte)VehicleCertificateStatus.NotSubmitted,
+            current.CertificateStatus);
+    }
+
+    /// <summary>
+    /// 待审核证件创建新版本
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenCertificatePending_ShouldCreateNewVersion()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Pending);
+
+        var service = CreateService(db);
+
+        var newId = await service.CreateNewVersionAsync(
+            ownerUserId,
+            originalId,
+            CreateRequest());
+
+        var current = await db.VehicleCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == newId);
+
+        Assert.IsTrue(current.IsCurrent);
+        Assert.AreEqual(
+            (byte)VehicleCertificateStatus.NotSubmitted,
+            current.CertificateStatus);
+    }
+
+    /// <summary>
+    /// 历史版本不能创建新版本
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenOriginalVersionIsHistorical_ShouldThrowInvalidOperationException()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved,
+            isCurrent: false);
+
+        var service = CreateService(db);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.CreateNewVersionAsync(
+                ownerUserId,
+                originalId,
+                CreateRequest()));
+    }
+
+    /// <summary>
+    /// 不允许跨用户操作
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenCertificateBelongsToOtherUser_ShouldThrowKeyNotFoundException()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var otherUserId = await CreateUserAsync(db);
+
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var service = CreateService(db);
+
+        await Assert.ThrowsExceptionAsync<KeyNotFoundException>(
+            () => service.CreateNewVersionAsync(
+                otherUserId,
+                originalId,
+                CreateRequest()));
+    }
+
+    /// <summary>
+    /// 禁用车辆不能创建新版本
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenVehicleDisabled_ShouldThrowInvalidOperationException()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var vehicle = await db.Vehicles
+            .SingleAsync(x => x.Id == vehicleId);
+
+        vehicle.VehicleStatus = (byte)VehicleStatus.Disabled;
+
+        await db.SaveChangesAsync();
+
+        var service = CreateService(db);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.CreateNewVersionAsync(
+                ownerUserId,
+                originalId,
+                CreateRequest()));
+    }
+
+    /// <summary>
+    /// 不允许改变证件类型
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenCertificateTypeChanged_ShouldThrowArgumentException()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var service = CreateService(db);
+
+        var request = new CreateVehicleCertificateRequest
+        {
+            CertificateType = VehicleCertificateType.MotorVehicleRegistrationCertificate,
+            CertificateNumber = "NEW-CERT-001"
+        };
+
+        await Assert.ThrowsExceptionAsync<ArgumentException>(
+            () => service.CreateNewVersionAsync(
+                ownerUserId,
+                originalId,
+                request));
+    }
+
+    /// <summary>
+    /// 不允许关联他人附件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenFileBelongsToOtherUser_ShouldThrowInvalidOperationException()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var otherUserId = await CreateUserAsync(db);
+
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var fileId = await CreateFileAsync(db, otherUserId);
+
+        var service = CreateService(db);
+
+        var request = new CreateVehicleCertificateRequest
+        {
+            CertificateType = VehicleCertificateType.VehicleLicense,
+            CertificateNumber = "NEW-CERT-002",
+            FileId = fileId
+        };
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.CreateNewVersionAsync(
+                ownerUserId,
+                originalId,
+                request));
+    }
+
+    /// <summary>
+    /// 不允许关联已删除附件
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenFileIsDeleted_ShouldThrowInvalidOperationException()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var deletedFileId = await CreateFileAsync(
+            db,
+            ownerUserId,
+            fileStatus: 2);
+
+        var service = CreateService(db);
+
+        var request = new CreateVehicleCertificateRequest
+        {
+            CertificateType = VehicleCertificateType.VehicleLicense,
+            CertificateNumber = "NEW-CERT-003",
+            FileId = deletedFileId
+        };
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.CreateNewVersionAsync(
+                ownerUserId,
+                originalId,
+                request));
+    }
+
+    /// <summary>
+    /// 原版本保留且变为历史版本
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenVersionCreated_ShouldPreserveOriginalCertificate()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var originalBefore = await db.VehicleCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == originalId);
+
+        var service = CreateService(db);
+
+        var newId = await service.CreateNewVersionAsync(
+            ownerUserId,
+            originalId,
+            CreateRequest());
+
+        var originalAfter = await db.VehicleCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == originalId);
+
+        Assert.AreEqual(
+            originalBefore.CertificateNo,
+            originalAfter.CertificateNo);
+
+        Assert.AreEqual(
+            originalBefore.VehicleId,
+            originalAfter.VehicleId);
+
+        Assert.AreEqual(
+            originalBefore.CertificateType,
+            originalAfter.CertificateType);
+
+        Assert.AreEqual(
+            originalBefore.CertificateStatus,
+            originalAfter.CertificateStatus);
+
+        Assert.IsFalse(originalAfter.IsCurrent);
+
+        Assert.IsTrue(
+            await db.VehicleCertificates.AnyAsync(x => x.Id == newId));
+    }
+
+    /// <summary>
+    /// 新版本审核信息为空
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenVersionCreated_ShouldResetAuditInformation()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var auditorUserId = await CreateUserAsync(db);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var original = await db.VehicleCertificates
+            .SingleAsync(x => x.Id == originalId);
+
+        original.AuditedByUserId = auditorUserId;
+        original.AuditedAt = DateTime.UtcNow;
+        original.AuditRemark = "原版本审核通过";
+
+        await db.SaveChangesAsync();
+
+        var service = CreateService(db);
+
+        var newId = await service.CreateNewVersionAsync(
+            ownerUserId,
+            originalId,
+            CreateRequest());
+
+        var current = await db.VehicleCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == newId);
+
+        Assert.IsNull(current.AuditedByUserId);
+        Assert.IsNull(current.AuditedAt);
+        Assert.IsNull(current.AuditRemark);
+    }
+
+    /// <summary>
+    /// 新版本业务编号不同
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CreateNewVersionAsync_WhenVersionCreated_ShouldGenerateNewCertificateNo()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var originalId = await CreateCertificateAsync(
+            db,
+            ownerUserId,
+            vehicleId,
+            certificateStatus: (byte)VehicleCertificateStatus.Approved);
+
+        var originalNo = await db.VehicleCertificates
+            .Where(x => x.Id == originalId)
+            .Select(x => x.CertificateNo)
+            .SingleAsync();
+
+        var service = CreateService(db);
+
+        var newId = await service.CreateNewVersionAsync(
+            ownerUserId,
+            originalId,
+            CreateRequest());
+
+        var newNo = await db.VehicleCertificates
+            .Where(x => x.Id == newId)
+            .Select(x => x.CertificateNo)
+            .SingleAsync();
+
+        Assert.AreNotEqual(originalNo, newNo);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(newNo));
+    }
+
+
     // =========================================================
     // 测试辅助方法
     // =========================================================
