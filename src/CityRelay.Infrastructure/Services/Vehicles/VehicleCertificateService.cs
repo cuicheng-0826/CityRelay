@@ -611,7 +611,7 @@ public sealed class VehicleCertificateService
         // 查询全部版本，包括 IsCurrent=false 的历史版本。
         var certificates = await _dbContext.VehicleCertificates
             .AsNoTracking()
-            .Where(x => x.VehicleId == vehicleId)
+            .Where(x => x.VehicleId == vehicleId&&x.Vehicle.OwnerUserId==ownerUserId)
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);

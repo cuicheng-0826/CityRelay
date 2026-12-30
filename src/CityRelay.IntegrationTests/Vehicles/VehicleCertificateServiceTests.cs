@@ -1671,6 +1671,130 @@ public class VehicleCertificateServiceTests
     }
 
 
+    /// <summary>
+    /// 测试完整证件生命周期
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task CertificateLifecycle_CreateUpdateCreateNewVersionAndQuery_ShouldRemainConsistent()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var auditorUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var service = CreateService(db);
+
+        // 1. 创建证件。
+        var originalId = await service.CreateAsync(
+            ownerUserId,
+            vehicleId,
+            CreateRequest());
+
+        Assert.IsTrue(originalId > 0);
+
+        // 2. 修改证件。
+        var rowVersion = await GetCertificateRowVersionAsync(
+            db, originalId);
+
+        await service.UpdateAsync(
+            ownerUserId,
+            originalId,
+            CreateUpdateRequest(
+                rowVersion,
+                certificateNumber: "UPDATED-CERTIFICATE"));
+
+        // 3. 查询修改后的证件。
+        var updated = await service.GetByIdAsync(
+            ownerUserId, originalId);
+
+        Assert.IsNotNull(updated);
+        Assert.AreEqual(originalId, updated.Id);
+        Assert.IsTrue(updated.HasCertificateNumber);
+        Assert.IsTrue(updated.IsCurrent);
+
+        Assert.AreEqual(
+            VehicleCertificateStatus.NotSubmitted,
+            updated.CertificateStatus);
+
+        // 4. 模拟证件审核通过。
+        var original = await db.VehicleCertificates
+            .SingleAsync(x => x.Id == originalId);
+
+        original.CertificateStatus =
+            (byte)VehicleCertificateStatus.Approved;
+
+        original.AuditedByUserId = auditorUserId;
+        original.AuditedAt = DateTime.UtcNow;
+        original.AuditRemark = "审核通过";
+
+        await db.SaveChangesAsync();
+
+        // 5. 创建证件新版本。
+        var newId = await service.CreateNewVersionAsync(
+            ownerUserId,
+            originalId,
+            CreateRequest());
+
+        Assert.IsTrue(newId > 0);
+        Assert.AreNotEqual(originalId, newId);
+
+        // 6. 查询车辆全部证件版本。
+        var result = await service.GetByVehicleAsync(
+            ownerUserId, vehicleId);
+
+        Assert.IsNotNull(result);
+        Assert.AreEqual(vehicleId, result.VehicleId);
+        Assert.AreEqual(2, result.Items.Count);
+
+        // 7. 验证原版本。
+        var historical = result.Items.Single(
+            x => x.Id == originalId);
+
+        Assert.IsFalse(historical.IsCurrent);
+
+        Assert.AreEqual(
+            VehicleCertificateStatus.Approved,
+            historical.CertificateStatus);
+
+        // 8. 验证新版本。
+        var current = result.Items.Single(
+            x => x.Id == newId);
+
+        Assert.IsTrue(current.IsCurrent);
+
+        Assert.AreEqual(
+            VehicleCertificateStatus.NotSubmitted,
+            current.CertificateStatus);
+
+        Assert.IsNull(current.AuditedByUserId);
+        Assert.IsNull(current.AuditedAt);
+        Assert.IsNull(current.AuditRemark);
+    }
+
+    /// <summary>
+    /// 测试车辆没有证件时返回空列表
+    /// </summary>
+    /// <returns></returns>
+    [TestMethod]
+    public async Task GetByVehicleAsync_WhenVehicleHasNoCertificates_ShouldReturnEmptyList()
+    {
+        await using var db = CreateDbContext();
+
+        var ownerUserId = await CreateUserAsync(db);
+        var vehicleId = await CreateVehicleAsync(db, ownerUserId);
+
+        var result = await CreateService(db).GetByVehicleAsync(
+            ownerUserId, vehicleId);
+
+        Assert.IsNotNull(result);
+        Assert.AreEqual(vehicleId, result.VehicleId);
+        Assert.AreEqual(0, result.Items.Count);
+    }
+
+
+
     // =========================================================
     // 测试辅助方法
     // =========================================================
