@@ -219,6 +219,71 @@ export interface VehicleAuditHistoryDto {
   items: VehicleAuditRecordDto[]
 }
 
+// ===== 车辆证件 =====
+
+export interface VehicleCertificateDto {
+  id: number
+  certificateNo: string
+  vehicleId: number
+  certificateType: number
+  hasCertificateNumber: boolean
+  fileId: number | null
+  issueDate: string | null
+  expiryDate: string | null
+  isCurrent: boolean
+  certificateStatus: number
+  auditedByUserId: number | null
+  auditedAt: string | null
+  auditRemark: string | null
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface VehicleCertificateListDto {
+  vehicleId: number
+  items: VehicleCertificateDto[]
+}
+
+export interface CreateVehicleCertificateRequest {
+  certificateType: number
+  certificateNumber?: string | null
+  fileId?: number | null
+  issueDate?: string | null
+  expiryDate?: string | null
+}
+
+export interface UpdateVehicleCertificateRequest {
+  certificateNumber?: string | null
+  fileId?: number | null
+  issueDate?: string | null
+  expiryDate?: string | null
+  rowVersion: string
+}
+
+export interface PendingVehicleCertificateAuditItemDto {
+  id: number
+  certificateNo: string
+  vehicleId: number
+  vehicleNo: string
+  plateNumber: string
+  ownerUserId: number
+  certificateType: number
+  hasCertificateNumber: boolean
+  issueDate: string | null
+  expiryDate: string | null
+  certificateStatus: number
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface PendingVehicleCertificateAuditPageDto {
+  items: PendingVehicleCertificateAuditItemDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
 // ===== 货源 =====
 
 export interface FreightDto {

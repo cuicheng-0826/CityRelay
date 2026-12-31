@@ -25,6 +25,9 @@ import type {
   MyPermissionsDto,
   PendingDriverAuditPageDto,
   PendingVehicleAuditPageDto,
+  PendingVehicleCertificateAuditPageDto,
+  VehicleCertificateDto,
+  VehicleCertificateListDto,
   PermissionDto,
   QuotationDto,
   QuotationRecordDto,
@@ -49,6 +52,7 @@ import type {
   CreatePermissionRequest,
   CreateRoleRequest,
   CreateSystemConfigurationRequest,
+  CreateVehicleCertificateRequest,
   CreateVehicleRequest,
   DealReasonRequest,
   ModifyQuotationAmountRequest,
@@ -61,6 +65,7 @@ import type {
   UpdateRoleRequest,
   UpdateRoleStatusRequest,
   UpdateSystemConfigurationRequest,
+  UpdateVehicleCertificateRequest,
   UpdateVehicleRequest
 } from '@/types/models'
 
@@ -231,6 +236,46 @@ export function submitVehicleAuditApi(vehicleId: number, rowVersion: string): Pr
 
 export function getVehicleAuditHistoryApi(vehicleId: number): Promise<VehicleAuditHistoryDto> {
   return get<VehicleAuditHistoryDto>(`/api/vehicles/${vehicleId}/audit-history`)
+}
+
+// ===== 车辆证件 =====
+
+export function createVehicleCertificateApi(
+  vehicleId: number,
+  payload: CreateVehicleCertificateRequest
+): Promise<number> {
+  return post<number>(`/api/vehicle-certificates/vehicles/${vehicleId}`, payload)
+}
+
+export function updateVehicleCertificateApi(
+  certificateId: number,
+  payload: UpdateVehicleCertificateRequest
+): Promise<void> {
+  return put<void>(`/api/vehicle-certificates/${certificateId}`, payload)
+}
+
+export function createVehicleCertificateVersionApi(
+  certificateId: number,
+  payload: CreateVehicleCertificateRequest
+): Promise<number> {
+  return post<number>(`/api/vehicle-certificates/${certificateId}/versions`, payload)
+}
+
+export function submitVehicleCertificateAuditApi(
+  certificateId: number,
+  rowVersion: string
+): Promise<void> {
+  return post<void>(`/api/vehicle-certificates/${certificateId}/audit`, undefined, {
+    params: { rowVersion }
+  })
+}
+
+export function getVehicleCertificateApi(certificateId: number): Promise<VehicleCertificateDto> {
+  return get<VehicleCertificateDto>(`/api/vehicle-certificates/${certificateId}`)
+}
+
+export function getVehicleCertificatesApi(vehicleId: number): Promise<VehicleCertificateListDto> {
+  return get<VehicleCertificateListDto>(`/api/vehicle-certificates/vehicles/${vehicleId}`)
 }
 
 // ===== 货源 =====
@@ -492,6 +537,30 @@ export function approveDriverAuditApi(driverId: number, payload: ReviewRequest):
 
 export function rejectDriverAuditApi(driverId: number, payload: ReviewRequest): Promise<void> {
   return post<void>(`/api/driver-audits/${driverId}/reject`, payload)
+}
+
+export function getPendingVehicleCertificateAuditsApi(
+  pageNumber: number,
+  pageSize: number
+): Promise<PendingVehicleCertificateAuditPageDto> {
+  return get<PendingVehicleCertificateAuditPageDto>('/api/vehicle-certificates/pending', {
+    pageNumber,
+    pageSize
+  })
+}
+
+export function approveVehicleCertificateAuditApi(
+  certificateId: number,
+  payload: ReviewRequest
+): Promise<void> {
+  return post<void>(`/api/vehicle-certificates/${certificateId}/approve`, payload)
+}
+
+export function rejectVehicleCertificateAuditApi(
+  certificateId: number,
+  payload: ReviewRequest
+): Promise<void> {
+  return post<void>(`/api/vehicle-certificates/${certificateId}/reject`, payload)
 }
 
 // ===== 后台角色权限（RBAC） =====

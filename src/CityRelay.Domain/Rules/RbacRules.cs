@@ -72,9 +72,9 @@ public static class RbacRules
     [
         new(
             PlatformPermissionCodes.VehicleAudit,
-            "车辆资料审核",
+            "车辆资料与车辆证件审核",
             "VEHICLE",
-            "审核车辆资料（通过/拒绝）并查询待审核车辆。"),
+            "审核车辆资料与车辆证件（通过/拒绝），查询待审核车辆与待审核车辆证件。"),
         new(
             PlatformPermissionCodes.DriverAudit,
             "司机资料审核与状态处置",

@@ -108,3 +108,70 @@ public sealed class VehicleCertificateListDto
     public IReadOnlyList<VehicleCertificateDto> Items { get; init; }
         = Array.Empty<VehicleCertificateDto>();
 }
+
+/// <summary>
+/// 车辆证件审核处理请求。
+/// </summary>
+public sealed class ReviewVehicleCertificateRequest
+{
+    /// <summary>
+    /// 审核前读取到的证件 RowVersion。
+    /// </summary>
+    public byte[] RowVersion { get; init; } = [];
+
+    /// <summary>
+    /// 审核意见。
+    /// 审核拒绝时必填。
+    /// </summary>
+    public string? AuditRemark { get; init; }
+}
+
+/// <summary>
+/// 待审核车辆证件列表项。
+/// </summary>
+public sealed class PendingVehicleCertificateAuditItemDto
+{
+    public long Id { get; init; }
+
+    public string CertificateNo { get; init; } = string.Empty;
+
+    public long VehicleId { get; init; }
+
+    public string VehicleNo { get; init; } = string.Empty;
+
+    public string PlateNumber { get; init; } = string.Empty;
+
+    public long OwnerUserId { get; init; }
+
+    public VehicleCertificateType CertificateType { get; init; }
+
+    /// <summary>
+    /// 是否已设置证件号码。
+    /// </summary>
+    public bool HasCertificateNumber { get; init; }
+
+    public DateOnly? IssueDate { get; init; }
+
+    public DateOnly? ExpiryDate { get; init; }
+
+    public VehicleCertificateStatus CertificateStatus { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+
+    public byte[] RowVersion { get; init; } = [];
+}
+
+/// <summary>
+/// 待审核车辆证件分页查询结果。
+/// </summary>
+public sealed class PendingVehicleCertificateAuditPageDto
+{
+    public IReadOnlyList<PendingVehicleCertificateAuditItemDto> Items { get; init; }
+        = Array.Empty<PendingVehicleCertificateAuditItemDto>();
+
+    public int PageNumber { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int TotalCount { get; init; }
+}

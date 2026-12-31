@@ -86,6 +86,21 @@ export const VehicleCertificateTypeLabels: Record<number, string> = {
   4: '保险凭证'
 }
 
+export const VehicleCertificateStatus = {
+  NotSubmitted: 1,
+  Pending: 2,
+  Approved: 3,
+  Rejected: 4,
+  Expired: 5
+} as const
+export const VehicleCertificateStatusLabels: Record<number, string> = {
+  1: '未提交',
+  2: '待审核',
+  3: '已通过',
+  4: '已拒绝',
+  5: '已过期'
+}
+
 export const FileCategory = {
   UserAvatar: 1,
   DriverCertificate: 2,

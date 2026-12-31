@@ -8,6 +8,7 @@ using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Infrastructure;
+using CityRelay.IntegrationTests.Rbac;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -1809,7 +1810,8 @@ public class VehicleCertificateServiceTests
     {
         return new VehicleCertificateService(
             dbContext,
-            CreateCryptoService());
+            CreateCryptoService(),
+            RbacTestHelper.CreateAuditWriter(dbContext));
     }
 
     private static SecurityCryptoService CreateCryptoService()

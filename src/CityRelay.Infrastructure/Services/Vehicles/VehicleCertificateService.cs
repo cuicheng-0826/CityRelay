@@ -3,29 +3,35 @@ using System.Data;
 using System.Text;
 using CityRelay.Application.Vehicles;
 using CityRelay.Application.Vehicles.Models;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Audits;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Vehicles;
 
 /// <summary>
 /// 车辆证件管理服务。
+/// 证件审核要求操作人持有 VEHICLE_AUDIT 权限。
 /// </summary>
 public sealed class VehicleCertificateService
     : IVehicleCertificateService
 {
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _cryptoService;
+    private readonly AuditLogWriter _auditLogWriter;
 
     public VehicleCertificateService(
         CityRelayDbContext dbContext,
-        SecurityCryptoService cryptoService)
+        SecurityCryptoService cryptoService,
+        AuditLogWriter auditLogWriter)
     {
         _dbContext = dbContext;
         _cryptoService = cryptoService;
+        _auditLogWriter = auditLogWriter;
     }
 
     /// <summary>
@@ -330,11 +336,14 @@ public sealed class VehicleCertificateService
         certificate.IssueDate = request.IssueDate;
         certificate.ExpiryDate = request.ExpiryDate;
 
-        // 被拒绝的证件修改后重新进入未提交状态。
+        // 被拒绝的证件修改后重新进入未提交状态，并清空上一次审核信息。
         if (currentStatus == VehicleCertificateStatus.Rejected)
         {
             certificate.CertificateStatus =
                 (byte)VehicleCertificateStatus.NotSubmitted;
+            certificate.AuditRemark = null;
+            certificate.AuditedByUserId = null;
+            certificate.AuditedAt = null;
         }
 
         certificate.UpdatedAt = DateTime.UtcNow;
@@ -625,6 +634,303 @@ public sealed class VehicleCertificateService
         };
     }
 
+    /// <summary>
+    /// 提交车辆证件审核。
+    /// 仅当前版本、未提交或审核拒绝的证件允许提交；车辆须为正常状态。
+    /// </summary>
+    public async Task SubmitAuditAsync(
+        long ownerUserId,
+        long certificateId,
+        byte[] rowVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (rowVersion is null || rowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "证件版本信息无效。",
+                nameof(rowVersion));
+        }
+
+        var certificate = await _dbContext.VehicleCertificates
+            .Include(x => x.Vehicle)
+            .SingleOrDefaultAsync(
+                x => x.Id == certificateId,
+                cancellationToken);
+
+        if (certificate is null ||
+            certificate.Vehicle.OwnerUserId != ownerUserId)
+        {
+            throw new KeyNotFoundException("车辆证件不存在或无权操作。");
+        }
+
+        if (!certificate.IsCurrent)
+        {
+            throw new InvalidOperationException(
+                "历史版本证件不允许提交审核。");
+        }
+
+        if (certificate.Vehicle.VehicleStatus != VehicleStatus.Normal)
+        {
+            throw new InvalidOperationException(
+                "车辆当前状态不允许提交证件审核。");
+        }
+
+        if (certificate.CertificateStatus is not (
+            (byte)VehicleCertificateStatus.NotSubmitted or
+            (byte)VehicleCertificateStatus.Rejected))
+        {
+            throw new InvalidOperationException(
+                "当前证件状态不允许提交审核。");
+        }
+
+        if (!certificate.RowVersion.SequenceEqual(rowVersion))
+        {
+            throw new DbUpdateConcurrencyException(
+                "车辆证件已被其他操作修改，请刷新后重试。");
+        }
+
+        certificate.CertificateStatus =
+            (byte)VehicleCertificateStatus.Pending;
+        certificate.AuditedByUserId = null;
+        certificate.AuditedAt = null;
+        certificate.AuditRemark = null;
+        certificate.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DbUpdateConcurrencyException(
+                "车辆证件已被其他操作修改，请刷新后重试。");
+        }
+    }
+
+    /// <summary>
+    /// 审核通过车辆证件。要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    public Task ApproveAsync(
+        long auditorUserId,
+        long certificateId,
+        ReviewVehicleCertificateRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return ReviewAsync(
+            auditorUserId,
+            certificateId,
+            request,
+            VehicleCertificateStatus.Approved,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 审核拒绝车辆证件。要求操作人持有 VEHICLE_AUDIT 权限，且必须填写审核意见。
+    /// </summary>
+    public Task RejectAsync(
+        long auditorUserId,
+        long certificateId,
+        ReviewVehicleCertificateRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.AuditRemark))
+        {
+            throw new ArgumentException("审核拒绝必须填写审核意见。");
+        }
+
+        return ReviewAsync(
+            auditorUserId,
+            certificateId,
+            request,
+            VehicleCertificateStatus.Rejected,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 分页查询待审核车辆证件。要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    public async Task<PendingVehicleCertificateAuditPageDto> GetPendingPageAsync(
+        long auditorUserId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber));
+        }
+
+        if (pageSize < 1 || pageSize > 100)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize),
+                "每页数量必须在 1 到 100 之间。");
+        }
+
+        await EnsureVehicleAuditPermissionAsync(
+            auditorUserId,
+            "查询待审核车辆证件",
+            null,
+            cancellationToken);
+
+        var query = _dbContext.VehicleCertificates
+            .AsNoTracking()
+            .Where(x =>
+                x.IsCurrent &&
+                x.CertificateStatus == (byte)VehicleCertificateStatus.Pending);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderBy(x => x.UpdatedAt)
+            .ThenBy(x => x.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new PendingVehicleCertificateAuditItemDto
+            {
+                Id = x.Id,
+                CertificateNo = x.CertificateNo,
+                VehicleId = x.VehicleId,
+                VehicleNo = x.Vehicle.VehicleNo,
+                PlateNumber = x.Vehicle.PlateNumber,
+                OwnerUserId = x.Vehicle.OwnerUserId,
+                CertificateType =
+                    (VehicleCertificateType)x.CertificateType,
+                HasCertificateNumber =
+                    x.CertificateNumberCiphertext != null,
+                IssueDate = x.IssueDate,
+                ExpiryDate = x.ExpiryDate,
+                CertificateStatus =
+                    (VehicleCertificateStatus)x.CertificateStatus,
+                UpdatedAt = x.UpdatedAt,
+                RowVersion = x.RowVersion
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PendingVehicleCertificateAuditPageDto
+        {
+            Items = items,
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    private async Task ReviewAsync(
+        long auditorUserId,
+        long certificateId,
+        ReviewVehicleCertificateRequest request,
+        VehicleCertificateStatus targetStatus,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.RowVersion is null || request.RowVersion.Length != 8)
+        {
+            throw new ArgumentException(
+                "证件版本信息无效。",
+                nameof(request.RowVersion));
+        }
+
+        await EnsureVehicleAuditPermissionAsync(
+            auditorUserId,
+            targetStatus == VehicleCertificateStatus.Approved
+                ? "审核通过车辆证件"
+                : "审核拒绝车辆证件",
+            certificateId.ToString(),
+            cancellationToken);
+
+        var certificate = await _dbContext.VehicleCertificates
+            .SingleOrDefaultAsync(
+                x => x.Id == certificateId,
+                cancellationToken);
+
+        if (certificate is null)
+        {
+            throw new KeyNotFoundException("车辆证件不存在。");
+        }
+
+        if (!certificate.IsCurrent)
+        {
+            throw new InvalidOperationException(
+                "历史版本证件不允许审核。");
+        }
+
+        if ((VehicleCertificateStatus)certificate.CertificateStatus !=
+            VehicleCertificateStatus.Pending)
+        {
+            throw new InvalidOperationException(
+                "证件当前不在待审核状态，不能执行审核。");
+        }
+
+        if (!certificate.RowVersion.SequenceEqual(request.RowVersion))
+        {
+            throw new DbUpdateConcurrencyException(
+                "车辆证件已被其他操作修改，请刷新后重试。");
+        }
+
+        var now = DateTime.UtcNow;
+
+        certificate.CertificateStatus = (byte)targetStatus;
+        certificate.AuditRemark = string.IsNullOrWhiteSpace(request.AuditRemark)
+            ? null
+            : request.AuditRemark.Trim();
+        certificate.AuditedByUserId = auditorUserId;
+        certificate.AuditedAt = now;
+        certificate.UpdatedAt = now;
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new DbUpdateConcurrencyException(
+                "车辆证件已被其他操作修改，请刷新后重试。");
+        }
+    }
+
+    /// <summary>
+    /// 校验审核人具备 VEHICLE_AUDIT 权限；不通过时写入失败审计并拒绝。
+    /// </summary>
+    private async Task EnsureVehicleAuditPermissionAsync(
+        long auditorUserId,
+        string operationName,
+        string? resourceId,
+        CancellationToken cancellationToken)
+    {
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
+            auditorUserId,
+            cancellationToken);
+
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            auditorUserId,
+            PlatformPermissionCodes.VehicleAudit,
+            cancellationToken);
+
+        if (authorized)
+        {
+            return;
+        }
+
+        await _auditLogWriter.WriteAsync(
+            new AuditLogEntry
+            {
+                ActorUserId = auditorUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = AuditLogCodes.Modules.Vehicle,
+                ActionCode = AuditLogCodes.Actions.AccessDenied,
+                ResourceType = AuditLogCodes.ResourceTypes.Vehicle,
+                ResourceId = resourceId,
+                ActionResult = AuditActionResult.Failure,
+                ActionSummary = $"无权{operationName}（缺少 VEHICLE_AUDIT 权限），已拒绝。"
+            },
+            cancellationToken);
+
+        throw new UnauthorizedAccessException("无权执行车辆证件审核操作。");
+    }
 
     private static void ValidateRequest(
         CreateVehicleCertificateRequest request)

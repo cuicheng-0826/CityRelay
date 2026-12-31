@@ -24,7 +24,15 @@
 
 ### Requirement: REQ-ADMIN-FE-002 审核管理页面
 
-前端 MUST 提供审核管理页面，按权限码展示车辆审核、司机审核标签页（2027-01-01 起不再包含货源审核标签页）。每个标签页 MUST 分页展示待审核列表，并支持审核通过与审核拒绝；拒绝 MUST 要求填写审核意见；审核处理 MUST 原样回传列表项的 `rowVersion`。司机审核面板 MUST 支持对司机执行平台侧禁用与恢复正常。
+前端 MUST 提供审核管理页面，按权限码展示车辆审核、司机审核标签页（2027-01-01 起不再包含货源审核标签页），并展示需 `VEHICLE_AUDIT` 的车辆证件审核标签页（见 `changes/vehicle-certificate-audit/`）。每个标签页 MUST 分页展示待审核列表，并支持审核通过与审核拒绝；拒绝 MUST 要求填写审核意见；审核处理 MUST 原样回传列表项的 `rowVersion`。司机审核面板 MUST 支持对司机执行平台侧禁用与恢复正常。
+
+#### Scenario: 车辆证件审核标签页
+
+- **GIVEN** 当前用户持有 `VEHICLE_AUDIT`
+- **WHEN** 打开 `/admin/audits`
+- **THEN** 展示「车辆审核」与「车辆证件审核」标签页
+- **WHEN** 在「车辆证件审核」标签页点击通过或拒绝并确认
+- **THEN** 前端调用 `/api/vehicle-certificates/{certificateId}/approve` 或 `/reject` 并携带该证件 `rowVersion`
 
 #### Scenario: 审核通过车辆
 

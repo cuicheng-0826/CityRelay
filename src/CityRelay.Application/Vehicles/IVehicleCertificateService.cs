@@ -53,4 +53,41 @@ public interface IVehicleCertificateService
         long ownerUserId,
         long vehicleId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 提交车辆证件审核。
+    /// 仅当前版本、未提交或审核拒绝的证件允许提交。
+    /// </summary>
+    Task SubmitAuditAsync(
+        long ownerUserId,
+        long certificateId,
+        byte[] rowVersion,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 审核通过车辆证件。要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    Task ApproveAsync(
+        long auditorUserId,
+        long certificateId,
+        ReviewVehicleCertificateRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 审核拒绝车辆证件。要求操作人持有 VEHICLE_AUDIT 权限，且必须填写审核意见。
+    /// </summary>
+    Task RejectAsync(
+        long auditorUserId,
+        long certificateId,
+        ReviewVehicleCertificateRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 分页查询待审核车辆证件。要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    Task<PendingVehicleCertificateAuditPageDto> GetPendingPageAsync(
+        long auditorUserId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 }
