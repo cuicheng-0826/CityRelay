@@ -549,3 +549,190 @@ export interface PageQuery {
   pageIndex?: number
   pageSize?: number
 }
+
+// ===== 后台审核 =====
+
+export interface PendingVehicleAuditPageDto {
+  items: VehicleDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface PendingDriverAuditPageDto {
+  items: DriverDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface FreightAuditPendingItemDto {
+  id: number
+  freightNo: string
+  publisherUserId: number
+  freightTitle: string
+  cargoName: string
+  visibilityType: number
+  freightStatus: number
+  auditStatus: number
+  freightVersion: number
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface FreightAuditPageDto {
+  items: FreightAuditPendingItemDto[]
+  totalCount: number
+  pageIndex: number
+  pageSize: number
+}
+
+/** 车辆/司机/货源审核处理请求（审核拒绝时 auditRemark 必填）。 */
+export interface ReviewRequest {
+  rowVersion: string
+  auditRemark?: string | null
+}
+
+// ===== 后台角色权限（RBAC） =====
+
+export interface RoleDto {
+  id: number
+  roleCode: string
+  roleName: string
+  description: string | null
+  isSystem: boolean
+  /** 后台角色状态：0 禁用、1 启用（后端 BackendRoleStatus）。 */
+  isEnabled: number
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface CreateRoleRequest {
+  roleCode: string
+  roleName: string
+  description?: string | null
+}
+
+export interface UpdateRoleRequest {
+  roleName: string
+  description?: string | null
+  rowVersion: string
+}
+
+export interface UpdateRoleStatusRequest {
+  status: number
+  rowVersion: string
+}
+
+export interface PermissionDto {
+  id: number
+  permissionCode: string
+  permissionName: string
+  moduleCode: string
+  description: string | null
+  isEnabled: boolean
+  createdAt: string
+}
+
+export interface CreatePermissionRequest {
+  permissionCode: string
+  permissionName: string
+  moduleCode: string
+  description?: string | null
+}
+
+export interface UpdatePermissionRequest {
+  permissionName: string
+  description?: string | null
+}
+
+export interface RolePermissionDto {
+  roleId: number
+  permissionId: number
+  permissionCode: string
+  permissionName: string
+  moduleCode: string
+  isPermissionEnabled: boolean
+  createdAt: string
+}
+
+export interface UserRoleDto {
+  userId: number
+  roleId: number
+  roleCode: string
+  roleName: string
+  roleStatus: number
+  assignedByUserId: number | null
+  assignedAt: string
+}
+
+export interface MyPermissionsDto {
+  permissionCodes: string[]
+}
+
+// ===== 系统配置 =====
+
+export interface SystemConfigurationDto {
+  id: number
+  configKey: string
+  configValue: string | null
+  configGroup: string
+  configDescription: string | null
+  isEnabled: boolean
+  createdAt: string
+  updatedAt: string
+  updatedByUserId: number | null
+  rowVersion: string
+}
+
+export interface SystemConfigurationPageDto {
+  items: SystemConfigurationDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface CreateSystemConfigurationRequest {
+  configKey: string
+  configValue?: string | null
+  configGroup: string
+  configDescription?: string | null
+  isEnabled: boolean
+}
+
+export interface UpdateSystemConfigurationRequest {
+  rowVersion: string
+  configValue?: string | null
+  configGroup: string
+  configDescription?: string | null
+  isEnabled: boolean
+}
+
+// ===== 审计日志 =====
+
+export interface AuditLogDto {
+  id: number
+  traceId: string
+  actorUserId: number | null
+  /** 1 普通用户、2 平台后台管理员、3 系统（后端 AuditOperatorType）。 */
+  actorType: number
+  moduleCode: string
+  actionCode: string
+  resourceType: string | null
+  resourceId: string | null
+  /** 1 成功、2 失败（后端 AuditActionResult）。 */
+  actionResult: number
+  clientIp: string | null
+  userAgent: string | null
+  actionSummary: string | null
+  createdAt: string
+}
+
+export interface AuditLogPageDto {
+  items: AuditLogDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}

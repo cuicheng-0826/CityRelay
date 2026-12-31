@@ -52,10 +52,13 @@ public sealed class DriverManagementService : IDriverManagementService
                 "当前账号不可用，不能建立司机档案。");
         }
 
-        var hasDriver = await _dbContext.Drivers
-            .AnyAsync(x => x.UserId == userId, cancellationToken);
+        var hasActiveDriver = await _dbContext.Drivers
+            .AnyAsync(
+                x => x.UserId == userId
+                     && x.DriverStatus != DriverStatus.Cancelled,
+                cancellationToken);
 
-        if (hasDriver)
+        if (hasActiveDriver)
         {
             throw new InvalidOperationException(
                 "该用户已存在司机主资料，不能重复建立。");
@@ -120,9 +123,11 @@ public sealed class DriverManagementService : IDriverManagementService
         long userId,
         CancellationToken cancellationToken = default)
     {
+        // 当前档案取最新一份：注销后未重建时为已注销档案，重建后为新档案。
         return await _dbContext.Drivers
             .AsNoTracking()
             .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.Id)
             .Select(x => new DriverDto
             {
                 Id = x.Id,
@@ -138,7 +143,7 @@ public sealed class DriverManagementService : IDriverManagementService
                 UpdatedAt = x.UpdatedAt,
                 RowVersion = x.RowVersion
             })
-            .SingleOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task UpdateAsync(

@@ -11,7 +11,19 @@
       <div class="page-card">
         <div class="page-header">
           <h3>司机证件</h3>
-          <el-button type="primary" @click="openCreate">新增证件</el-button>
+          <el-button v-if="!isDriverCancelled" type="primary" @click="openCreate">
+            新增证件
+          </el-button>
+        </div>
+
+        <el-alert
+          v-if="isDriverCancelled"
+          type="warning"
+          :closable="false"
+          title="司机档案已注销，不能维护证件。如需继续使用司机证件，请先在司机档案页重新建立司机档案。"
+        />
+        <div v-if="isDriverCancelled" style="margin: 12px 0">
+          <el-button type="primary" @click="router.push('/driver')">前往司机档案</el-button>
         </div>
 
         <el-table v-loading="loading" :data="certificates" border>
@@ -56,7 +68,7 @@
               <el-button v-if="canEdit(row)" link type="primary" @click="submitAudit(row)">
                 提交审核
               </el-button>
-              <el-button v-if="row.isCurrent" link type="primary" @click="openNewVersion(row)">
+              <el-button v-if="row.isCurrent && !isDriverCancelled" link type="primary" @click="openNewVersion(row)">
                 换发
               </el-button>
             </template>
@@ -149,6 +161,7 @@ import {
   DriverCertificateStatus,
   DriverCertificateStatusLabels,
   DriverCertificateTypeLabels,
+  DriverStatus,
   FileCategory,
   labelOf
 } from '@/types/enums'
@@ -180,6 +193,10 @@ const dialogTitle = computed(() => {
   return '新增司机证件'
 })
 
+const isDriverCancelled = computed(
+  () => auth.driver?.driverStatus === DriverStatus.Cancelled
+)
+
 function statusTag(status: number): 'success' | 'warning' | 'info' | 'danger' {
   if (status === DriverCertificateStatus.Approved) return 'success'
   if (status === DriverCertificateStatus.Pending) return 'warning'
@@ -189,6 +206,7 @@ function statusTag(status: number): 'success' | 'warning' | 'info' | 'danger' {
 
 function canEdit(row: DriverCertificateDto): boolean {
   return (
+    !isDriverCancelled.value &&
     row.isCurrent &&
     (row.certificateStatus === DriverCertificateStatus.NotSubmitted ||
       row.certificateStatus === DriverCertificateStatus.Rejected)

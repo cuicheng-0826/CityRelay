@@ -97,9 +97,24 @@ public sealed class AuthService : IAuthService
         return response;
     }
 
-    public async Task<AuthTokenResponse> LoginAsync(
+    public Task<AuthTokenResponse> LoginAsync(
         LoginRequest request,
         CancellationToken cancellationToken = default)
+    {
+        return AuthenticateAsync(request, requireAdminPermission: false, cancellationToken);
+    }
+
+    public Task<AuthTokenResponse> AdminLoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return AuthenticateAsync(request, requireAdminPermission: true, cancellationToken);
+    }
+
+    private async Task<AuthTokenResponse> AuthenticateAsync(
+        LoginRequest request,
+        bool requireAdminPermission,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderCode);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderAppScope);
@@ -122,6 +137,17 @@ public sealed class AuthService : IAuthService
 
         if (identity.User.UserStatus != UserStatus.Normal)
             throw new InvalidOperationException("当前账户已被禁用或注销，无法登录。");
+
+        if (requireAdminPermission)
+        {
+            var hasAnyPermission = await PlatformRoleAuthorization.HasAnyPermissionAsync(
+                _dbContext,
+                identity.User.Id,
+                cancellationToken);
+
+            if (!hasAnyPermission)
+                throw new UnauthorizedAccessException("当前账号不具备后台管理权限，无法登录后台。");
+        }
 
         var now = DateTime.UtcNow;
         identity.User.LastLoginAt = now;

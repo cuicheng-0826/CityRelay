@@ -64,6 +64,37 @@ public sealed class AuthController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// 后台管理专用登录。
+    /// 除账户正常外，还要求账号至少持有一个经启用角色获得的启用权限；
+    /// 无后台权限的账号返回 403，不创建登录会话。
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("admin/login")]
+    public async Task<ActionResult<AuthTokenResponse>> AdminLogin(
+        [FromBody] LoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var enriched = request with
+            {
+                ClientIp = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                UserAgent = Request.Headers.UserAgent.ToString()
+            };
+            var result = await _authService.AdminLoginAsync(enriched, cancellationToken);
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [AllowAnonymous]
     [HttpPost("refresh")]
     public async Task<ActionResult<AuthTokenResponse>> Refresh(

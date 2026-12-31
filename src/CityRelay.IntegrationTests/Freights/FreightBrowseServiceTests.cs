@@ -361,4 +361,68 @@ public sealed class FreightBrowseServiceTests
 
         Assert.IsNull(detail);
     }
+
+    [TestMethod]
+    public async Task Browse_WhenDriverReregistered_ShouldNotSeeOldAssignedFreight()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var publisherId = await FreightTestHelper.CreateUserAsync(dbContext);
+        var driverUserId = await FreightTestHelper.CreateUserAsync(
+            dbContext,
+            "指定司机");
+        var oldDriverId = await FreightTestHelper.CreateDriverAsync(
+            dbContext,
+            driverUserId);
+
+        var freightId = await FreightTestHelper.CreateFreightAsync(
+            dbContext,
+            publisherId,
+            freightStatus: FreightStatus.Recruiting,
+            auditStatus: FreightAuditStatus.Approved,
+            visibilityType: FreightVisibilityType.AssignedDriversOnly,
+            publishedAt: DateTime.UtcNow);
+
+        dbContext.FreightTargets.Add(
+            new Domain.Entities.Freights.FreightTarget
+            {
+                FreightId = freightId,
+                TargetDriverId = oldDriverId,
+                CreatedByUserId = publisherId,
+                CreatedAt = DateTime.UtcNow
+            });
+
+        await dbContext.SaveChangesAsync();
+
+        // 旧档案注销后重新建立新档案，旧定向名单不继承到新档案。
+        await dbContext.Drivers
+            .Where(x => x.Id == oldDriverId)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                d => d.DriverStatus,
+                DriverStatus.Cancelled));
+
+        await FreightTestHelper.CreateDriverAsync(
+            dbContext,
+            driverUserId,
+            DriverStatus.Normal,
+            DriverAuditStatus.NotSubmitted);
+
+        dbContext.ChangeTracker.Clear();
+
+        var page = await service.BrowseAsync(
+            driverUserId,
+            new BrowseFreightQuery());
+
+        Assert.AreEqual(0, page.TotalCount);
+        Assert.AreEqual(0, page.Items.Count);
+        Assert.IsNull(await service.GetDetailAsync(driverUserId, freightId));
+    }
 }

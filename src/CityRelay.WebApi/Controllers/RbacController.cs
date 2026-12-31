@@ -259,6 +259,21 @@ public sealed class RbacController : CityRelayControllerBase
                 cancellationToken));
     }
 
+    /// <summary>
+    /// 查询当前用户的有效后台权限码集合。
+    /// 仅要求已登录账户状态正常，不要求 RBAC_MANAGE；
+    /// 供前端按权限决定后台菜单与操作入口的可见性（真实授权仍由各接口执行）。
+    /// </summary>
+    [HttpGet("me/permissions")]
+    public Task<ActionResult<MyPermissionsDto>> GetMyPermissions(
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _rbacService.GetMyPermissionsAsync(operatorUserId, cancellationToken));
+    }
+
     private long RequireUserId()
     {
         var userId = _currentUser.UserId;

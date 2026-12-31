@@ -219,6 +219,95 @@ public sealed class DriverQualificationServiceTests
     }
 
     [TestMethod]
+    public async Task Evaluate_WhenDriverCancelled_ShouldNotBeQualified()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(
+            dbContext,
+            userId,
+            DriverStatus.Cancelled,
+            DriverAuditStatus.Approved);
+
+        await AddCertificateAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Approved,
+            null);
+
+        await AddCertificateAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.DrivingLicense,
+            DriverCertificateStatus.Approved,
+            null);
+
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.EvaluateAsync(userId);
+
+        Assert.IsFalse(result.IsQualified);
+        Assert.AreEqual(driverId, result.DriverId);
+        Assert.IsTrue(result.FailedItems.Contains("司机状态正常"));
+    }
+
+    [TestMethod]
+    public async Task Evaluate_WhenDriverReregistered_ShouldUseLatestProfile()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+
+        // 旧档案已注销且曾有有效证件。
+        var cancelledDriverId = await CreateDriverAsync(
+            dbContext,
+            userId,
+            DriverStatus.Cancelled,
+            DriverAuditStatus.Approved);
+
+        await AddCertificateAsync(
+            dbContext,
+            cancelledDriverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Approved,
+            null);
+
+        // 重建的新档案未提交审核、无证件。
+        var newDriverId = await CreateDriverAsync(
+            dbContext,
+            userId,
+            DriverStatus.Normal,
+            DriverAuditStatus.NotSubmitted);
+
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.EvaluateAsync(userId);
+
+        Assert.IsFalse(result.IsQualified);
+        Assert.AreEqual(newDriverId, result.DriverId);
+        Assert.IsTrue(result.FailedItems.Contains("司机资料审核通过"));
+        Assert.IsTrue(result.FailedItems.Contains("必要证件有效"));
+    }
+
+    [TestMethod]
     public async Task Evaluate_WhenCertificatePending_ShouldNotBeQualified()
     {
         if (!SqlServerTestDatabase.IsConfigured)

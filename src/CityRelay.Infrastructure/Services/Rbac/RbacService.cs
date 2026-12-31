@@ -878,6 +878,37 @@ public sealed class RbacService : IRbacService
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<MyPermissionsDto> GetMyPermissionsAsync(
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
+            userId,
+            cancellationToken);
+
+        var permissionCodes = await (
+                from userRole in _dbContext.UserRoles.AsNoTracking()
+                join role in _dbContext.Roles.AsNoTracking()
+                    on userRole.RoleId equals role.Id
+                join rolePermission in _dbContext.RolePermissions.AsNoTracking()
+                    on role.Id equals rolePermission.RoleId
+                join permission in _dbContext.Permissions.AsNoTracking()
+                    on rolePermission.PermissionId equals permission.Id
+                where userRole.UserId == userId
+                      && role.IsEnabled == BackendRoleStatus.Enabled
+                      && permission.IsEnabled
+                select permission.PermissionCode)
+            .Distinct()
+            .OrderBy(x => x)
+            .ToListAsync(cancellationToken);
+
+        return new MyPermissionsDto
+        {
+            PermissionCodes = permissionCodes
+        };
+    }
+
     private async Task EnsureRbacManagerAsync(
         long operatorUserId,
         string actionCode,

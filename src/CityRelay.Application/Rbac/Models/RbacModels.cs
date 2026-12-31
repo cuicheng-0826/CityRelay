@@ -167,3 +167,13 @@ public sealed class UserRoleDto
 
     public DateTime AssignedAt { get; set; }
 }
+
+/// <summary>
+/// 当前用户的有效后台权限码集合。
+/// 仅包含经启用状态后台角色获得的启用状态权限。
+/// </summary>
+public sealed class MyPermissionsDto
+{
+    public IReadOnlyList<string> PermissionCodes { get; init; }
+        = Array.Empty<string>();
+}

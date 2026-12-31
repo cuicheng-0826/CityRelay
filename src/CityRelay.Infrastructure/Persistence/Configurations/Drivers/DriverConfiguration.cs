@@ -72,9 +72,11 @@ public sealed class DriverConfiguration
         builder.HasAlternateKey(x => x.DriverNo)
             .HasName("UQ_Drivers_DriverNo");
 
-        // 一个用户最多对应一个司机档案。
-        builder.HasAlternateKey(x => x.UserId)
-            .HasName("UQ_Drivers_UserId");
+        // 同一用户最多保留一份未注销司机档案；注销档案可作为历史保留多条。
+        builder.HasIndex(x => x.UserId)
+            .IsUnique()
+            .HasFilter("[DriverStatus] <> 3")
+            .HasDatabaseName("UX_Drivers_UserId_Active");
 
         builder.HasIndex(x => new
         {
@@ -85,8 +87,8 @@ public sealed class DriverConfiguration
                 "IX_Drivers_Status_Audit");
 
         builder.HasOne(x => x.User)
-            .WithOne(x => x.Driver)
-            .HasForeignKey<Driver>(x => x.UserId)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
             .HasConstraintName("FK_Drivers_Users")
             .OnDelete(DeleteBehavior.NoAction);
 

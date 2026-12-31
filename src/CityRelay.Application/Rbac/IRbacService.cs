@@ -127,4 +127,13 @@ public interface IRbacService
         long userId,
         long roleId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询当前用户的有效后台权限码集合。
+    /// 仅要求调用者账户正常，不要求 RBAC_MANAGE；
+    /// 结果只包含经启用后台角色获得的启用权限，供前端按权限展示菜单与操作入口。
+    /// </summary>
+    Task<MyPermissionsDto> GetMyPermissionsAsync(
+        long userId,
+        CancellationToken cancellationToken = default);
 }

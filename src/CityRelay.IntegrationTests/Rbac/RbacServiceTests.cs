@@ -697,6 +697,101 @@ public sealed class RbacServiceTests
         Assert.AreEqual(0, await dbContext.AuditLogs.CountAsync());
     }
 
+    [TestMethod]
+    public async Task GetMyPermissions_ShouldReturnOnlyEnabledPermissionsFromEnabledRoles()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var normalId = await RbacTestHelper.CreateUserAsync(dbContext, "普通用户");
+        var service = CreateService(dbContext);
+
+        // 平台管理员：默认持有全部 8 个权限码。
+        var adminPermissions = await service.GetMyPermissionsAsync(adminId);
+        CollectionAssert.AreEquivalent(
+            PlatformPermissionCodes.All.ToList(),
+            adminPermissions.PermissionCodes.ToList());
+
+        // 平台审核员：6 个权限码，不含 RBAC_MANAGE 与 SYSTEM_CONFIG_MANAGE；
+        // 查询自身权限不要求 RBAC_MANAGE。
+        var auditorPermissions = await service.GetMyPermissionsAsync(auditorId);
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                PlatformPermissionCodes.VehicleAudit,
+                PlatformPermissionCodes.DriverAudit,
+                PlatformPermissionCodes.FreightAudit,
+                PlatformPermissionCodes.DealManage,
+                PlatformPermissionCodes.AuditLogView,
+                PlatformPermissionCodes.FileManage
+            },
+            auditorPermissions.PermissionCodes.ToList());
+        Assert.IsFalse(auditorPermissions.PermissionCodes.Contains(PlatformPermissionCodes.RbacManage));
+        Assert.IsFalse(
+            auditorPermissions.PermissionCodes.Contains(PlatformPermissionCodes.SystemConfigManage));
+
+        // 普通用户无后台角色：空集合。
+        var normalPermissions = await service.GetMyPermissionsAsync(normalId);
+        Assert.AreEqual(0, normalPermissions.PermissionCodes.Count);
+
+        // 禁用角色后不再贡献权限。
+        await dbContext.Roles
+            .Where(x => x.RoleCode == PlatformRoleCodes.PlatformAuditor)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                role => role.IsEnabled,
+                BackendRoleStatus.Disabled));
+        dbContext.ChangeTracker.Clear();
+
+        var afterRoleDisabled = await service.GetMyPermissionsAsync(auditorId);
+        Assert.AreEqual(0, afterRoleDisabled.PermissionCodes.Count);
+
+        // 恢复角色但禁用单个权限：该权限从结果中移除。
+        await dbContext.Roles
+            .Where(x => x.RoleCode == PlatformRoleCodes.PlatformAuditor)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                role => role.IsEnabled,
+                BackendRoleStatus.Enabled));
+        await dbContext.Permissions
+            .Where(x => x.PermissionCode == PlatformPermissionCodes.VehicleAudit)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                permission => permission.IsEnabled,
+                false));
+        dbContext.ChangeTracker.Clear();
+
+        var afterPermissionDisabled = await service.GetMyPermissionsAsync(auditorId);
+        Assert.AreEqual(5, afterPermissionDisabled.PermissionCodes.Count);
+        Assert.IsFalse(
+            afterPermissionDisabled.PermissionCodes.Contains(PlatformPermissionCodes.VehicleAudit));
+
+        // 查询自身权限属于只读操作，不产生审计日志。
+        Assert.AreEqual(0, await dbContext.AuditLogs.CountAsync());
+    }
+
+    [TestMethod]
+    public async Task GetMyPermissions_WithMissingOrUnavailableUser_ShouldBeRejected()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var disabledId = await RbacTestHelper.CreateUserAsync(
+            dbContext,
+            "禁用用户",
+            UserStatus.Disabled);
+        var service = CreateService(dbContext);
+
+        var missingException = await Assert.ThrowsExceptionAsync<KeyNotFoundException>(
+            () => service.GetMyPermissionsAsync(999_999L));
+        Assert.AreEqual("操作人不存在。", missingException.Message);
+
+        var disabledException = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.GetMyPermissionsAsync(disabledId));
+        Assert.AreEqual("操作人账户不可用。", disabledException.Message);
+    }
+
     private static void EnsureConfigured()
     {
         if (!SqlServerTestDatabase.IsConfigured)

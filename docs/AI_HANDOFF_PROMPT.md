@@ -2,7 +2,7 @@
 
 你现在正式接手《城际物流平台 V1.0》项目。
 
-这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）、后台角色权限（DB03 RBAC）九个后端模块的业务服务与 Web API，前端工程首期（`src/cityrelay-web`，核心业务主流程），以及前后端本地 Docker 容器化部署（前端 Nginx 反向代理 + 后端 API，`Dockerfile` + `docker-compose.yml`）已落地并通过验证；剩余待做的是后台管理前端页面、按钮级权限控制与前后端联调收尾。
+这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）、后台角色权限（DB03 RBAC）九个后端模块的业务服务与 Web API，前端工程（`src/cityrelay-web`，核心业务主流程 + 后台独立登录与独立布局的后台管理页面 + 按权限码展示入口），以及前后端本地 Docker 容器化部署（前端 Nginx 反向代理 + 后端 API，`Dockerfile` + `docker-compose.yml`）已落地并通过验证；剩余待做的是前端测试与工具链、后台独立页面补齐（司机证件审核、成交解除审核、文件管理）与联调收尾。
 
 你的任务是在不改变既定业务范围和数据库设计原则的前提下，继续完成一期剩余工作的开发与验证。
 
@@ -15,9 +15,9 @@
 3. `docs/project.md` — 项目定位与约束。
 4. `docs/AI_HANDOFF_PROMPT.md` — 本文件。
 5. `docs/database/README.md` — 数据库文档包导航。
-6. `docs/database/06-R3.1建库核验与差异报告.md` — **第 11 节为最新结论**（差异已归零），接手必读。
+6. `docs/database/06-R3.1建库核验与差异报告.md` — **第 11 节（差异归零）与第 13 节（2026-12-31 经批准的唯一约束调整：`Drivers.UserId` 改为过滤唯一索引）为最新结论**，接手必读。
 7. `docs/openspec/specs/` 下 8 个基线规范（account-and-access、role-and-permission、driver-and-vehicle、freight-publishing、quotation-and-negotiation、deal-record、file-config-audit、database-baseline）。
-8. `docs/openspec/changes/` 下 **11 个活跃变更**（均未归档；`archive/` 下有 1 个已归档变更 `2026-12-31-audit-actor-type-wording`，其 delta 已并入基线 `specs/file-config-audit/spec.md`）：
+8. `docs/openspec/changes/` 下 **14 个活跃变更**（均未归档；`archive/` 下有 1 个已归档变更 `2026-12-31-audit-actor-type-wording`，其 delta 已并入基线 `specs/file-config-audit/spec.md`）：
    - `r3-1-initial-implementation` — R3.1 基线导入。
    - `db05-vehicle-authorization-service` — 司机车辆授权服务与测试体系。
    - `auth-profile-and-vehicle-audit` — JWT 认证管道、用户资料与身份管理、车辆资料审核、枚举统一。
@@ -29,6 +29,9 @@
    - `rbac-permission-enforcement` — 后台 RBAC 权限判定、角色与权限管理接口、审核与处置接口权限码判定、司机平台侧状态入口（DB03，**已完成**，7 条新增需求）。
    - `frontend-web-application` — 前端工程（`src/cityrelay-web`，Vue 3 + TypeScript + Element Plus + Pinia + Vue Router + Vite）、HTTP 封装与令牌刷新、认证与路由守卫、核心业务主流程页面、后台占位页、司机审核 `submit`/`history` 端点补齐（**已完成（首期）**，8 条新增需求；第 8 节 5 项遗留）。
    - `local-docker-deployment` — 本地 Docker 部署（前端 Nginx 反向代理 + 后端 API）：后端运行镜像 `Dockerfile`（ASP.NET Core 10 运行时、非 root、8080）、前端运行镜像 `src/cityrelay-web/Dockerfile`（`nginx:1.27-alpine`，复制宿主机 `npm run build` 产物 `dist/`）与 `nginx/default.conf`（静态托管、SPA 路由回落、`/api/` 与 `/health` 反向代理到 `cityrelay-api:8080`、上传上限、gzip 与缓存）、`docker-compose.yml`（`cityrelay-web` 8080:80 + `cityrelay-api` 5237:8080、`.env` 注入、文件卷、健康检查）、`.env.example`、`Database:ApplyMigrationsOnStartup` 启动迁移开关（**已完成**，8 条新增需求）。
+   - `admin-management-frontend` — 后台管理前端页面与当前用户权限码查询：审核管理（车辆/司机/货源待审核列表与通过/拒绝、司机平台侧禁用与恢复正常）、角色权限（角色、权限、用户角色）、系统配置、审计日志页面；后端新增 `GET /api/rbac/me/permissions` 与 2 项集成测试；前端按权限码控制后台菜单与页面入口（**已完成**，6 条新增需求）。
+   - `admin-portal-separation` — 后台管理独立登录与页面隔离：后端新增 `POST /api/auth/admin/login`（账户正常且至少持有一个经启用角色获得的启用权限，否则 403 且不创建会话）与 5 项集成测试；前端独立登录页 `/admin/login` 与 `AdminLayout`、`/admin/**` 独立路由守卫，普通端 `AppLayout` 与 `/login` 彻底移除后台菜单与 `/admin/**` 路由；入口同域 `http://localhost:8080/admin/`（**已完成**，3 条新增需求：REQ-AUTH-009、REQ-ADMIN-FE-007～008）。
+   - `driver-reregistration` — 司机注销后重新建立档案：`Drivers.UserId` 唯一约束 `UQ_Drivers_UserId` 调整为过滤唯一索引 `UX_Drivers_UserId_Active WHERE DriverStatus<>3`（迁移 `20261231113100_DriverReregistration`，**经项目负责人批准**）；注销后可新建独立档案（新 `DriverNo`、正常/未提交），旧注销档案保留为历史；当前档案/资格取最新档案、指定司机货源仅按当前未注销档案判定、本人报价/成交按全部档案查询、已注销档案不参与审核；前端司机档案页注销态提供「重新建立司机档案」入口，司机证件页注销态提示并禁用维护（**已完成**，MODIFIED `REQ-DV-001` + ADDED `REQ-DV-027`）。
 9. `docs/openspec/docs/` 下全部配套文档，尤其 `08-已知限制与待验证事项.md`（逐项记录已完成/待完成边界）。
 10. `docs/openspec/docs/09-AI开发交接指南.md` — 文档优先级与冲突处理规则。
 11. `docs/database/sql/01_城际物流平台_V1.0_完整建库脚本_R3.1.sql`、`02_建库后结构核验.sql`、`03_EF模型与基线结构比对.sql` — 必须实际读取建库脚本全文。
@@ -83,6 +86,7 @@
 - 已修复脚本缺陷 DDL-001：开头补充 `SET QUOTED_IDENTIFIER ON;` 与 `SET ANSI_NULLS ON;`（否则过滤唯一索引在 sqlcmd/ODBC 默认设置下执行失败）。
 - **EF Core 模型与 R3.1 基线的结构差异已从最初的 262 处收敛至 0 处**（表/列/外键/索引/CHECK 全部一致），对象计数三方一致：25 表 / 354 列 / 56 外键 / 95 索引 / 72 CHECK / 66 默认约束。
 - 初始 Migration `20261230091620_InitialCreate` 已在 SQL Server 实际执行验证（`CityRelay_Migration_Verify`），与基线逐项比对差异归零。
+- **2026-12-31 经项目负责人批准（`driver-reregistration`）**：`Drivers.UserId` 唯一约束 `UQ_Drivers_UserId` 删除，改为过滤唯一索引 `UX_Drivers_UserId_Active ON dbo.Drivers(UserId) WHERE DriverStatus <> 3`（迁移 `20261231113100_DriverReregistration`）；R3.1 建库脚本未改动，该 1 处为经批准差异（差异报告第 13 节）。
 - **唯一保留的已知差异**：66 个默认值约束的命名（基线 `DF_Table_Column` vs EF 自动 `DF__Table__Column__hash`），取值语义等价，**已确认接受**，不再作为待办。
 - 本地保留验证库 `CityRelay_R31_Verify`，可复查，可随时删除。
 - 任何对 R3.1 脚本的修订都必须按 AGENTS.md 要求提供修改原因、业务影响、兼容性、迁移与回滚方案。
@@ -110,13 +114,13 @@
 
 **已完成并已实测验证：**
 
-1. **数据库层完全对齐**：25/25 张表实体与 EF Core Fluent API 配置落地；结构差异归零；初始 Migration 已实际执行并逐项比对通过；`dotnet ef migrations has-pending-model-changes` 无待变更。
+1. **数据库层完全对齐**：25/25 张表实体与 EF Core Fluent API 配置落地；结构差异归零（2026-12-31 `driver-reregistration` 经批准将 `Drivers.UserId` 唯一约束替换为过滤唯一索引 `UX_Drivers_UserId_Active WHERE DriverStatus<>3`，见差异报告第 13 节）；初始 Migration 已实际执行并逐项比对通过；`dotnet ef migrations has-pending-model-changes` 无待变更。
 2. **枚举体系**：`src/CityRelay.Domain/Enums/` 下共 **30 个**业务枚举，其中 **28 个**已改为 `: byte` 底层（库结构仍为 `TINYINT`/`BIT` 不变）。2026-12-30 随 `auth-profile-and-vehicle-audit` 补建 12 个；2026-12-31 随 DB07 将 `QuotationStatus`、`QuotationActionType` 一并枚举化，随 DB08 将 `FreightDealStatus` 枚举化并新建 `FreightDealActionType`。**仅剩 2 个为 `int` 底层、靠 `.HasConversion<byte>()` 落库**：`VehicleAuditStatus`、`VehicleType`。
 3. **认证与安全**：`AuthService`（注册/登录/Refresh Token 轮换/重放防护/退出）+ `SecurityCryptoService`（HMAC-SHA256 检索摘要、AES-256-GCM 加密、SHA-256 Token 哈希、HS256 JWT 签发）+ `AuthController`。**JWT Bearer 中间件已接入 `Program.cs`**（校验参数与签发参数同源于 `JwtTokenValidationFactory`，限定 HS256）；默认授权策略要求已认证用户，注册/登录/刷新/健康检查显式匿名；`AccountStatusMiddleware` 使禁用或注销账户的既有令牌立即失效。
 4. **用户资料与登录身份**：`IUserProfileService` / `UserProfileService` 实现资料查询与修改、登录身份绑定与解绑（至少保留一个身份）、账户注销（撤销全部会话但保留身份绑定，避免同一身份重复注册账户）。
 5. **车辆管理**：`VehicleManagementService`（创建/修改/分页查询/禁用/注销，RowVersion 并发控制 + 未结束授权拦截）、`VehicleCertificateService`（证件版本管理、`IsCurrent`、审核状态流转）、`VehicleAuditService`（提交/通过/拒绝/待审核分页/审核历史，车辆状态更新与审核历史新增同事务提交）。车辆控制器已落地，`WeatherForecastController` 模板残留已清理。
 6. **司机车辆授权**：`DriverVehicleAuthorizationService`（Serializable 事务 + `sp_getapplock` 锁资源 `DriverVehicle:{driverId}:{vehicleId}`、半开区间 `[StartAt, EndAt)`）。
-7. **司机管理（DB04）**：司机档案管理（建立/查询/修改/状态变更，同一用户唯一档案、唯一 `DriverNo`、修改强制重置审核状态并清除审核痕迹）、司机资料审核（提交/通过/拒绝/待审核分页/审核历史，重新提交使用独立 `Resubmitted` 动作）、司机证件管理（新增/修改/换发新版本/提交审核/通过/拒绝/版本列表，证件号 AES-256-GCM 密文 + HMAC 摘要查重，换发保留旧版本不改写其审核结果）、司机资格判定（账户状态、档案存在性、司机状态、审核状态、必要证件逐项依据）。
+7. **司机管理（DB04）**：司机档案管理（建立/查询/修改/状态变更，同一用户最多一份未注销档案、唯一 `DriverNo`；**2026-12-31 起注销后可重新建立独立新档案**，旧注销档案保留为历史、新档案新 `DriverNo` 且正常/未提交；当前档案与资格判定取最新档案；修改强制重置审核状态并清除审核痕迹）、司机资料审核（提交/通过/拒绝/待审核分页/审核历史，重新提交使用独立 `Resubmitted` 动作；待审核列表排除已注销档案且拒绝审核已注销档案）、司机证件管理（新增/修改/换发新版本/提交审核/通过/拒绝/版本列表，证件号 AES-256-GCM 密文 + HMAC 摘要查重，换发保留旧版本不改写其审核结果）、司机资格判定（账户状态、档案存在性、司机状态、审核状态、必要证件逐项依据；以最新档案为准）。多档案后：指定司机货源可见性仅按当前未注销档案判定；本人报价与成交历史按该用户全部司机档案查询。
 8. **货源管理（DB06）**：货源档案管理（发布/查询/修改/状态变更，唯一 `FreightNo`、初始版本 1、状态草稿、敏感字段密文存储、修改采用全量替换语义且敏感字段未携带时保留原值、修改后强制重置审核状态）、货源资料审核（提交/通过/拒绝/重新提交/待审核分页/审核历史，拒绝强制校验意见非空，审核记录留存动作发生时的货源版本）、指定司机名单（公开可见货源拒绝维护名单、司机不存在或已注销拒绝添加、不可重复添加、指定司机模式名单为空拒绝提交审核）、货源附件（校验文件存在/分类/状态/归属、同一货源不可重复关联、移除只解关联不删文件本体）、货源浏览与可见性（三种可见范围、指定司机名单内优先排序、司机仅可见起点地址与装货联系电话）、货源版本与旧报价失效（修改影响报价条件字段时递增 `FreightVersion`，同事务失效旧版本未完成报价并写入报价历史）。
 9. **报价与议价（DB07）**：司机提交报价（复用 `IDriverQualificationService` 判定司机资格、校验车辆状态与审核、他人车辆须有有效授权、货源须招募中且审核通过且未过期、指定司机模式须在名单内、金额按定价模式校验、币种须与货源一致、快照固化、重复有效报价由过滤唯一索引拦截并转为可读错误；提交在事务内先锁定货源行并二次校验，防止与接受报价并发）、修改报价金额（状态保持待确认）、货主发起议价（状态推进到议价中，**不改写报价金额**，议价金额只存于历史）、司机还价（状态保持议价中）、司机接受货主议价金额（金额改写为议价金额，状态回到待确认，议价轮次不递增）、货主接受（版本一致性 + 跨表资格复检）、货主拒绝、司机撤回、报价详情与列表查询、报价历史查询。`QuotationStatus` 与 `QuotationActionType` 已 `: byte` 枚举化。
 10. **撮合成交记录（DB08）**：
@@ -134,22 +138,26 @@
     - 遗留 5 项见 `changes/file-config-audit-service/tasks.md` 第 8 节（RBAC 权限码、对象存储适配、短期签名地址、物理文件与数据库无分布式事务、前端界面；其中 RBAC 权限码已由第 12 条变更关闭）。
 12. **后台 RBAC 权限判定与管理（DB03）**：
     - 权限码与默认映射：`PlatformPermissionCodes` 定义 8 个模块级权限码（`VEHICLE_AUDIT`、`DRIVER_AUDIT`、`FREIGHT_AUDIT`、`DEAL_MANAGE`、`FILE_MANAGE`、`SYSTEM_CONFIG_MANAGE`、`AUDIT_LOG_VIEW`、`RBAC_MANAGE`）；`RbacRules` 定义默认权限与默认角色（`PLATFORM_ADMIN` 全部 8 个，`PLATFORM_AUDITOR` 6 个，不含系统配置与 RBAC 管理），以及编码/名称/说明规范化。
-    - 判定链：`PlatformRoleAuthorization.HasPermissionAsync` 沿 `UserRoles → Roles(IsEnabled = Enabled) → RolePermissions → Permissions(IsEnabled = true 且 PermissionCode 匹配)` 判定；`EnsureActiveOperatorAsync` 校验操作人账户存在且状态正常。删除 `HasAnyRoleAsync` 与 `IsPlatformBackendAsync`；保留 `IsPlatformAdminAsync` 用于文件删除双重条件。
+    - 判定链：`PlatformRoleAuthorization.HasPermissionAsync` 沿 `UserRoles → Roles(IsEnabled = Enabled) → RolePermissions → Permissions(IsEnabled = true 且 PermissionCode 匹配)` 判定；`HasAnyPermissionAsync` 判断是否存在任一启用权限（供后台专用登录 `AdminLoginAsync` 使用，无权限抛 `UnauthorizedAccessException`，控制器映射 403，不创建会话）；`EnsureActiveOperatorAsync` 校验操作人账户存在且状态正常。删除 `HasAnyRoleAsync` 与 `IsPlatformBackendAsync`；保留 `IsPlatformAdminAsync` 用于文件删除双重条件。
     - 启动种子：`RbacSeeder.SeedAsync` 幂等补齐默认角色、权限与默认映射（映射仅在角色首次创建时写入，已撤销的映射重启不回填）；`Rbac:BootstrapAdminUserIds`（环境变量 `Rbac__BootstrapAdminUserIds`）指定首个管理员（用户须已存在，写 `ActorType = System` 审计）。`Program.cs` 在构建应用后以独立作用域执行，失败仅记录错误日志不阻断启动。
-    - 管理接口：`IRbacService` / `RbacService`（13 个方法）与 `RbacController`（`api/rbac`，14 个端点：角色查询/创建/修改/启停、权限查询/创建/修改/启停、角色权限查询/分配/撤销、用户角色查询/分配/撤销）。全部要求 `RBAC_MANAGE`，拒绝写 `RBAC` 模块失败审计（使用目标动作编码而非 `ACCESS_DENIED`）；角色修改与启停以 `RowVersion` 并发；成功写操作与审计同事务提交。
+    - 管理接口：`IRbacService` / `RbacService`（14 个方法）与 `RbacController`（`api/rbac`，15 个端点：角色查询/创建/修改/启停、权限查询/创建/修改/启停、角色权限查询/分配/撤销、用户角色查询/分配/撤销、当前用户有效权限码查询 `GET api/rbac/me/permissions`）。除 `me/permissions` 仅要求已登录且账户正常外，其余全部要求 `RBAC_MANAGE`，拒绝写 `RBAC` 模块失败审计（使用目标动作编码而非 `ACCESS_DENIED`）；角色修改与启停以 `RowVersion` 并发；成功写操作与审计同事务提交。
     - 业务接口收口：三类审核与司机证件审核（`VEHICLE_AUDIT` / `DRIVER_AUDIT` / `FREIGHT_AUDIT`）、成交处置（`DEAL_MANAGE`）、文件访问（`FILE_MANAGE`）、系统配置查询与写入（`SYSTEM_CONFIG_MANAGE`）、审计查询（`AUDIT_LOG_VIEW`）改为权限码判定，拒绝时写入各模块 `ACCESS_DENIED` 失败审计；文件删除他人文件要求「启用 `PLATFORM_ADMIN` 角色 且 `FILE_MANAGE`」双重条件；系统配置查询已收紧为仅 `SYSTEM_CONFIG_MANAGE`。
     - 司机平台侧状态：`IDriverManagementService.ChangeStatusByPlatformAsync` 与 `PUT api/drivers/{driverId}/platform-status`，仅支持禁用与恢复正常，要求 `DRIVER_AUDIT`、校验 `RowVersion`、写 `DRIVER_STATUS_CHANGE` 审计；用户侧自助入口继续拒绝这两类状态。
     - 遗留见 `changes/rbac-permission-enforcement/tasks.md` 第 8 节（前端菜单/按钮权限、权限判定无缓存、角色与权限不支持删除、报价资源权限）。
-13. **测试基线**：单元测试 **130/130 通过 0 失败 0 跳过**；集成测试 **287/287 通过 0 失败 0 跳过**（含认证链路、车辆、用户资料、JWT 管道、司机模块、货源模块、报价模块、成交模块、DB13 文件/系统配置/审计/成交审计、DB03 RBAC 种子/管理/权限判定 20 项）。
+13. **测试基线**：单元测试 **130/130 通过 0 失败 0 跳过**；集成测试 **304/304 通过 0 失败 0 跳过**（含认证链路、车辆、用户资料、JWT 管道、司机模块（含注销重建 7 项）、货源模块（含 1 项）、报价模块、成交模块、DB13 文件/系统配置/审计/成交审计、DB03 RBAC 种子/管理/权限判定/当前用户权限码 22 项、后台专用登录 5 项；2026-12-31 司机注销重建阶段全量复跑，耗时 22m26s）。
 14. **前端基线**：`src/cityrelay-web` 的 `npx vue-tsc --noEmit -p tsconfig.json` 0 错误；`npm run build` 成功（产物 `dist/`）；后端 http 5237 + Vite 5173 冒烟通过（首页 200、`/health` 经代理 200、`/api/vehicles` 与 `/api/rbac/roles` 未认证 401、空登录请求 400）。前端工程为独立 npm 工程，不纳入 `CityRelay.sln`。
 15. **本地 Docker 部署（2026-12-31）**：后端 `src/CityRelay.WebApi/Dockerfile`（基于 `mcr.microsoft.com/dotnet/aspnet:10.0`，复制宿主机 `publish/`，`cityrelay` 非 root 用户，8080 端口）、根目录 `docker-compose.yml`（`cityrelay-api`，`5237:8080`，`env_file: .env`，命名卷 `cityrelay-files`，健康检查，`host.docker.internal:host-gateway`）、`.env.example`、`.dockerignore`（白名单仅 `publish/`）；`Program.cs` 增加 `Database:ApplyMigrationsOnStartup`（默认关闭，开启时在 RBAC 种子之前 `MigrateAsync`，失败终止启动）。容器实测：迁移 `20261230091620_InitialCreate` 应用、RBAC 种子写入（2 角色 / 8 权限 / 14 映射）、`/health` 200、未认证 401、普通用户访问 `/api/rbac/roles` 403、配置 `RBAC_BOOTSTRAP_ADMIN_USER_IDS` 后管理员访问 `/api/rbac/roles` 200（返回 `PLATFORM_ADMIN` 与 `PLATFORM_AUDITOR`）。
 16. **前端容器化与 Nginx 反向代理（2026-12-31）**：`src/cityrelay-web/Dockerfile`（`nginx:1.27-alpine`，复制 `dist/` 与 `nginx/default.conf`，暴露 80）、`src/cityrelay-web/nginx/default.conf`（静态托管、SPA 路由回落、`/api/` 与 `/health` 反向代理到 `cityrelay-api:8080`、Docker DNS `127.0.0.11` 动态解析、`client_max_body_size 12m`、`/assets/` `expires 7d`、`index.html` `expires -1`、gzip、基础安全头）、`src/cityrelay-web/.dockerignore`（白名单 `dist/` 与 `nginx/`）；`docker-compose.yml` 新增 `cityrelay-web`（`8080:80`，`depends_on` 后端健康，`wget` 健康检查），后端 `5237:8080` 保留。统一入口实测：`/` 200、`/login` 与 `/vehicles/1` 回落 200、`/assets/*` 缓存头与 gzip 与安全头、`/health` 200、未认证 401、经代理注册登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403、经代理 multipart 上传 PNG 200 且下载一致（保留 `Content-Disposition`）、13 MB 上传 413。
+17. **后台管理前端页面与权限码入口（2026-12-31）**：后端新增 `MyPermissionsDto`、`IRbacService.GetMyPermissionsAsync` 与 `GET api/rbac/me/permissions`（启用角色 + 启用权限，仅要求账户正常，不写审计）；前端 `stores/auth.ts` 增加权限码加载（并发去重）与 `hasPermission`/`hasAnyPermission`，登录态切换时重置；后台路由替换占位页为 `AdminIndexView`（按权限跳转）、`AdminAuditView` + 车辆/司机/货源审核面板（待审核分页、通过/拒绝、拒绝必填意见、司机禁用/恢复正常）、`AdminRbacView`（角色/权限/用户角色）、`AdminConfigView`、`AdminAuditLogView`（多条件筛选与详情）；容器重建后经统一入口验证：管理员 `/api/rbac/me/permissions` 返回 8 个权限码、各后台接口 200，普通用户权限码为空且后台接口 403，未认证 401，`/admin/*` 路由回落 200。
+18. **后台管理独立登录与页面隔离（2026-12-31）**：后端 `PlatformRoleAuthorization.HasAnyPermissionAsync`（启用角色 + 启用权限任一）、`IAuthService.AdminLoginAsync` / `AuthService` 与 `POST api/auth/admin/login`（成功 200、无后台权限 403 且不创建会话/不更新登录时间、身份不存在或账户不可用 400；普通登录不受影响），集成测试 `AdminLoginIntegrationTests` 5 项。前端新增 `views/admin/AdminLoginView.vue`（独立登录页 `/admin/login`，调用 `adminLoginApi`，无注册入口，支持 `forbidden` 提示与 `redirect`）、`layouts/AdminLayout.vue`（仅后台菜单，按权限码显示；退出登录回 `/admin/login`）；`stores/auth.ts` 新增 `adminLogin` 与 `hasAdminAccess`；路由 `/admin/login` 与独立 `/admin` 布局路由组，`/admin/**` 守卫要求登录且具备后台权限（未登录跳 `/admin/login?redirect=`，已登录无权限跳 `/admin/login?redirect=&forbidden=1`，管理员访问 `/admin/login` 进 `/admin`）；普通端 `AppLayout` 移除后台菜单与 `loadPermissions` 调用，普通端路由不含任何 `/admin/**`；`http.ts` 后台登录端点不参与刷新重试，`/admin` 路径登录失效跳转 `/admin/login`。容器重建后经 `http://localhost:8080` 验证：后台登录管理员 200、普通用户 403、未知身份 400；管理员权限码 200（8 项）、`/api/rbac/roles` 200；普通登录入口对普通用户与管理员均 200；`/admin`、`/admin/login` 及四个后台子路由回落 200。**后台统一入口：`http://localhost:8080/admin`（独立登录页 `/admin/login`）。**
+19. **司机注销后重新建立档案（2026-12-31）**：`Drivers.UserId` 唯一约束 `UQ_Drivers_UserId` 调整为过滤唯一索引 `UX_Drivers_UserId_Active WHERE DriverStatus<>3`（迁移 `20261231113100_DriverReregistration`，经项目负责人批准）；`CreateAsync` 仅在存在未注销档案时拒绝，注销后创建新档案（新 `DriverNo`、`Normal`、`NotSubmitted`，旧档案保留为历史且不可修改）；`GetByUserIdAsync` 与 `DriverQualificationService` 取最新档案；`FreightBrowseService` 指定司机可见仅按当前未注销档案判定；`QuotationManagementService.GetByFreightAsync` / `FreightDealService.GetByFreightAsync` 按该用户全部司机档案过滤本人报价/成交历史；`DriverAuditService` 待审核列表排除已注销档案并拒绝审核；前端 `DriverProfileView` 注销态新增「重新建立司机档案」弹窗（调用 `POST /api/drivers`，成功后刷新档案与审核历史）并隐藏修改按钮，`DriverCertificatesView` 注销态提示并禁用新增/修改/提交/换发；新增集成测试 10 项（司机管理 4、资格 2、审核 1、浏览 1、报价 1、成交 1）。
 
 **已确认的业务语义（不得再反复询问）：**
 
 - 司机一期必备证件 = 身份证 + 驾驶证；从业资格证非必备（`DriverQualificationRules.RequiredCertificateTypes`）。
 - 司机资料修改后强制重置审核状态为未提交（与车辆侧一致）。
 - 司机状态变更权限归属：用户侧自助入口**只允许本人注销**；禁用与恢复正常属平台侧动作，由 `ChangeStatusByPlatformAsync`（`PUT api/drivers/{driverId}/platform-status`）提供，要求 `DRIVER_AUDIT` 权限并写 `DRIVER_STATUS_CHANGE` 审计。
+- 司机注销后可**重新建立独立新档案**（2026-12-31 确认）：同一用户最多保留一份未注销档案（正常/禁用），已注销历史档案可多条；新档案重新编号、重新提交证件与审核，旧档案保持不变且不继承到新档案；已注销档案不进入待审核列表、不可审核；数据库以过滤唯一索引 `UX_Drivers_UserId_Active (UserId) WHERE DriverStatus<>3` 兜底。
 - 司机证件正反面附件为**选填**。
 - 货源修改采用**全量替换语义**：请求携带的非敏感字段整体覆盖原值；未携带的可空字段按清空处理并计为字段变化；起点地址、终点地址、装货电话、卸货电话等敏感字段未携带时保留原值。客户端需先读详情再整体提交。
 - 报价与成交历史的操作人类型以代码定义为准：**1 司机、2 货主、3 系统、4 平台后台管理员**（2026-12-31 裁定；原基线表设计文档写作「1 货主、2 司机、3 管理员、4 系统」，已修订）。**不要与审核记录表使用的 `AuditOperatorType` 混用**——后者取值为 1 普通用户、2 平台后台管理员、3 系统。
@@ -173,7 +181,7 @@
 - `FileRecords.FileCategory` 6—9、`FileRecords.FileStatus = 3` 的业务语义已于 2026-12-31 确认（见上）。
 - 成交解除或取消后货源是否允许货主重新上架（当前一律保持已成交，`REQ-DEAL-011` 禁止自动重新开放）；成交后是否递增 `FreightVersion`（当前保持不变）。
 
-**尚未实现：** 后台管理前端页面（审核管理、角色权限、系统配置、审计日志，当前为占位页）；前端按钮级权限控制（当前按业务身份展示入口，后端仍执行真实授权）；前端单元测试/E2E 测试；compose 内置 SQL Server、镜像仓库与 CI 流水线、HTTPS/TLS 终止（前后端本地 Docker 容器化与 Nginx 反向代理已完成）。后端业务服务与 Web API（含后台 RBAC 权限判定与管理接口）已全部落地。
+**尚未实现：** 前端单元测试/E2E 测试与 ESLint、Prettier 工具链；后台管理中的司机证件审核、成交解除审核与文件管理独立页面（接口与权限码已具备）；compose 内置 SQL Server、镜像仓库与 CI 流水线、HTTPS/TLS 终止（前后端本地 Docker 容器化与 Nginx 反向代理已完成）。后端业务服务与 Web API（含后台 RBAC 权限判定与管理接口、当前用户权限码查询、后台专用登录接口）及前端首期、后台管理页面与后台独立登录入口均已全部落地。
 
 > 说明：`PlatformRoleCodes`（`PLATFORM_ADMIN` / `PLATFORM_AUDITOR`）、`PlatformPermissionCodes`（8 个权限码）与 `DomainValidationLimits`（最小议价轮次、车辆类型编码上下限）常量类已存在并接入业务代码（`PlatformRoleAuthorization`、`RbacRules`、`RbacSeeder`、`QuotationManagementService`、`VehicleManagementService`）；`RbacRules` 定义默认角色与权限映射；同目录另有 `AuditLogCodes`（审计模块/动作/资源类型编码）、`FileRules`、`SystemConfigurationRules`、`AuditLogRules`。
 
@@ -191,7 +199,15 @@
 
 **已完成：后端本地 Docker 部署（2026-12-31）。** 详见 `changes/local-docker-deployment/`（proposal / design / tasks / spec delta，4 条新增需求）。已落地：`src/CityRelay.WebApi/Dockerfile`（ASP.NET Core 10 运行时、`cityrelay` 非 root、8080）、根目录 `docker-compose.yml`（`cityrelay-api`、`5237:8080`、`env_file: .env`、命名卷 `cityrelay-files`、健康检查）、`.env.example`、`.dockerignore`（白名单 `publish/`）、`Program.cs` 的 `Database:ApplyMigrationsOnStartup`（默认关闭，开启时在 RBAC 种子前执行迁移，失败终止启动）。实测：镜像构建成功、容器健康、迁移与 RBAC 种子应用、`/health` 200、未认证 401、普通用户 403、bootstrap 管理员访问 `/api/rbac/roles` 200。遗留见 `tasks.md` 第 5 节（前端容器化与反向代理、compose 内置 SQL Server、镜像仓库与 CI）。
 
-**下一项工作：后台管理前端页面与前后端联调收尾。** 实现审核管理（车辆/司机/货源审核与司机证件审核）、角色权限管理、系统配置、审计日志页面；补充当前用户权限码查询接口以支持按钮级可见性；补齐前端测试与部署方案。
+**已完成：前端容器化与 Nginx 反向代理（2026-12-31）。** 详见 `changes/local-docker-deployment/`（`tasks.md` 第 5 节）。已落地：`src/cityrelay-web/Dockerfile` 与 `nginx/default.conf`、`docker-compose.yml` 新增 `cityrelay-web`（`8080:80`），统一入口 `http://localhost:8080` 托管 `dist/` 并反向代理 `/api/` 与 `/health`。
+
+**已完成：后台管理前端页面与当前用户权限码查询（2026-12-31）。** 详见 `changes/admin-management-frontend/`（proposal / design / tasks / spec delta，6 条新增需求）。已落地：后端 `GET /api/rbac/me/permissions`（仅需已登录且账户正常，返回启用角色关联的启用权限码，不写审计）与 2 项集成测试；前端权限码状态与菜单过滤；后台审核管理（车辆/司机/货源待审核列表、通过/拒绝、拒绝必填意见、司机平台侧禁用与恢复正常）、角色权限（角色、权限、用户角色）、系统配置、审计日志页面；`/admin` 索引按权限跳转；无权限时页面明确提示且不发起请求。已通过容器端到端联调验证。
+
+**已完成：后台独立登录与页面隔离（2026-12-31）。** 详见 `changes/admin-portal-separation/`（proposal / design / tasks / spec delta，3 条新增需求）。已落地：后端 `POST /api/auth/admin/login`（账户正常 + 至少一个经启用角色获得的启用权限，否则 403 且不建会话；身份不存在/账户不可用 400）与 `AdminLoginIntegrationTests` 5 项；前端独立登录页 `/admin/login`（`AdminLoginView`）与独立布局 `AdminLayout`（仅后台菜单，退出回 `/admin/login`）；`/admin/**` 独立路由组与守卫；普通端 `AppLayout` 与 `/login` 不再含后台菜单与路由；`http.ts` 后台路径失效跳 `/admin/login`。已通过容器端到端联调验证（后台登录 200/403/400、后台路由回落 200、普通登录不变）。
+
+**已完成：司机注销后重新建立档案（2026-12-31）。** 详见 `changes/driver-reregistration/`（proposal / design / tasks / spec delta，MODIFIED `REQ-DV-001` + ADDED `REQ-DV-027`）。已落地：`Drivers.UserId` 唯一约束改为过滤唯一索引 `UX_Drivers_UserId_Active WHERE DriverStatus<>3`（迁移 `20261231113100_DriverReregistration`）；注销后可创建独立新档案（新 `DriverNo`、正常/未提交），旧注销档案保留为历史；当前档案与资格判定取最新档案；指定司机货源仅按当前未注销档案判定；本人报价与成交按全部司机档案查询；已注销档案不进入待审核列表且不可审核；前端司机档案页注销态提供「重新建立司机档案」入口，司机证件页注销态提示并禁用维护。已通过容器端到端联调验证。
+
+**下一项工作：前端测试与工具链补齐（单元测试/E2E、ESLint、Prettier），以及按需补齐后台独立页面（司机证件审核、成交解除审核、文件管理）与 OpenSpec 变更归档。**
 
 ## 九、必须重点保证的业务规则
 
@@ -238,6 +254,8 @@
 
 13. **前端镜像同样采用「宿主机构建 + 运行时镜像」，Nginx 代理有三个易错点。** 前端镜像基于 `nginx:1.27-alpine`，只复制 `dist/` 与 `nginx/default.conf`（`src/cityrelay-web/.dockerignore` 白名单 `*` + `!dist/` + `!nginx/`），不在镜像内运行 Node 构建。`client_max_body_size` 必须不小于后端单文件上限（`FileStorage:MaxFileSizeBytes` 默认 10 MiB），当前设 `12m` 预留 multipart 开销；偏小会在 Nginx 层返回 413 而到不了后端。反向代理使用 Docker 内置 DNS（`resolver 127.0.0.11 valid=10s ipv6=off`）加变量 `$cityrelay_api`，否则后端容器重建更换 IP 后会持续 502 或 Nginx 启动失败。基础安全响应头写在 `server` 块，子 location 用 `expires` 而不是 `add_header` 设置缓存，避免 `add_header` 阻断继承。
 
+14. **司机档案自 2026-12-31 起不再「按用户唯一」。** `Drivers.UserId` 只对未注销档案（`DriverStatus <> 3`）建立过滤唯一索引 `UX_Drivers_UserId_Active`，同一用户可同时存在多条已注销历史档案 + 最多一条未注销档案。**任何按用户查询司机档案的代码不得再使用 `SingleOrDefaultAsync(x => x.UserId == userId)`**（会因多条抛 `InvalidOperationException`）：当前档案用 `OrderByDescending(x => x.Id).FirstOrDefaultAsync`（`DriverManagementService.GetByUserIdAsync`、`DriverQualificationService`）；「当前有效司机身份」用 `DriverStatus != Cancelled` 的最新档案（`FreightBrowseService` 指定司机可见判定）；需要保留历史归属时用该用户全部司机档案 ID 集合（`QuotationManagementService.GetByFreightAsync`、`FreightDealService.GetByFreightAsync`）。`User.Driver` 一对一导航已移除（改为一对多 `WithMany()`）。已注销档案不可修改、不可再次变更状态、不可提交或接受审核。
+
 ## 十一、验证环境备注
 
 - .NET SDK 10.0.400；OpenSpec CLI 2.2.0（校验命令在 `docs/openspec` 目录执行）。
@@ -247,22 +265,25 @@
 - 验证库：`CityRelay_R31_Verify`（R3.1 基线，保留）、`CityRelay_EfModel`（模型比对用）、`CityRelay_Migration_Verify`（迁移验证用）；后两者可随时按需重建。
 - 基线比对流程：重建 `CityRelay_EfModel` 与 `CityRelay_Migration_Verify` → 两者各跑 `02_建库后结构核验.sql` → 跑 `03_EF模型与基线结构比对.sql` 归零差异。
 
-## 十二、当前实测基线（2026-12-31 前端容器化与反向代理后复验）
+## 十二、当前实测基线（2026-12-31 司机注销后重新建立档案完成后复验）
 
 | 项目 | 结果 |
 | --- | --- |
-| `dotnet build CityRelay.sln --no-incremental` | 0 错误 0 警告（2026-12-31 前端容器化阶段复跑） |
-| `CityRelay.UnitTests` | 130 / 130 通过，0 失败 0 跳过（须传 `--settings src/CityRelay.IntegrationTests/.runsettings`；含新增 `RbacRulesTests` 6 项；2026-12-31 前端容器化阶段复跑通过） |
-| `CityRelay.IntegrationTests` | 287 / 287 通过，0 失败 0 跳过（含新增 RBAC 20 项：`RbacSeedingTests` 4、`RbacServiceTests` 9、`RbacPermissionEnforcementTests` 7；2026-12-31 前端容器化阶段复跑通过） |
-| 前端 `npx vue-tsc --noEmit -p tsconfig.json`（`src/cityrelay-web`） | 0 错误（2026-12-31 前端容器化阶段复验） |
-| 前端 `npm run build`（`src/cityrelay-web`） | 成功（类型检查 + Vite 构建，产物 `dist/`；2026-12-31 前端容器化阶段复跑） |
+| `dotnet build CityRelay.sln --no-incremental` | 0 错误 0 警告（2026-12-31 司机注销重建阶段复跑） |
+| `CityRelay.UnitTests` | 130 / 130 通过，0 失败 0 跳过（须传 `--settings src/CityRelay.IntegrationTests/.runsettings`；含 `RbacRulesTests` 6 项；2026-12-31 司机注销重建阶段复跑通过） |
+| `CityRelay.IntegrationTests` | 304 / 304 通过，0 失败 0 跳过（较上轮 +10：`DriverManagementServiceTests` 4、`DriverQualificationServiceTests` 2、`DriverAuditServiceTests` 1、`FreightBrowseServiceTests` 1、`QuotationManagementServiceTests` 1、`FreightDealServiceTests` 1；含 RBAC 22 项、后台专用登录 5 项；2026-12-31 司机注销重建阶段全量复跑通过，22m26s） |
+| 前端 `npx vue-tsc --noEmit -p tsconfig.json`（`src/cityrelay-web`） | 0 错误（2026-12-31 司机注销重建阶段复验） |
+| 前端 `npm run build`（`src/cityrelay-web`） | 成功（类型检查 + Vite 构建，产物 `dist/`；2026-12-31 司机注销重建阶段复跑，13.27s） |
 | 前端开发代理冒烟（后端 http 5237 + Vite 5173） | 首页 200；`/health` 经代理返回 `Healthy`；未认证接口 401；空登录请求 400 |
-| 后端 Docker 镜像与容器（`cityrelay-api`，5237→8080，Production） | 镜像构建成功；容器 `healthy`；迁移 `20261230091620_InitialCreate` 应用、RBAC 种子写入（2 角色 / 8 权限 / 14 映射）；`/health` 200；未认证 401；普通用户 `/api/rbac/roles` 403；bootstrap 管理员 200（`PLATFORM_ADMIN`、`PLATFORM_AUDITOR`） |
-| 前端 Docker 镜像与容器（`cityrelay-web`，8080→80，统一入口 `http://localhost:8080`） | 镜像 `cityrelay-web:local` 构建成功（`nginx:1.27-alpine`，仅 `dist/` 与 `nginx/default.conf`）；容器 `healthy`；`/` 200；`/login`、`/vehicles/1` 回落 200；`/assets/*` 200（`Cache-Control: max-age=604800`、gzip、安全头）；`/health` 经代理 200；未认证 401；经代理注册登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403；经代理 multipart 上传 PNG 200 且下载一致；13 MB 上传 413 |
-| `openspec validate --all --strict`（在 `docs/openspec` 下执行） | 19 / 19 通过，0 失败（8 个基线 spec + 11 个变更；`local-docker-deployment` 含 8 条新增需求） |
-| `dotnet ef migrations has-pending-model-changes` | 无待变更（部署阶段仅新增启动迁移开关与部署文件，无模型/结构变化；2026-12-31 前端容器化阶段复测） |
-| EF Core 模型 vs R3.1 基线比对（重建 `CityRelay_EfModel`，DB08 后复测） | 0 处差异；对象计数两侧一致 25/354/56/95/72/66；`02_建库后结构核验.sql` 25 张表全部 OK |
+| 后端 Docker 镜像与容器（`cityrelay-api`，5237→8080，Production） | 镜像重建成功；容器 `healthy`；迁移 `20261231113100_DriverReregistration` 已应用（`__EFMigrationsHistory` 2 条：`InitialCreate`、`DriverReregistration`）；RBAC 种子无错误；`/health` 200；未认证 401；普通用户 `/api/rbac/roles` 403；bootstrap 管理员 200（`PLATFORM_ADMIN`、`PLATFORM_AUDITOR`） |
+| 前端 Docker 镜像与容器（`cityrelay-web`，8080→80，统一入口 `http://localhost:8080`） | 镜像 `cityrelay-web:local` 重建成功（`nginx:1.27-alpine`，仅 `dist/` 与 `nginx/default.conf`）；容器 `healthy`；`/` 200；`/login`、`/vehicles/1` 回落 200；`/assets/*` 200（`Cache-Control: max-age=604800`、gzip、安全头）；`/health` 经代理 200；未认证 401；经代理注册登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403；经代理 multipart 上传 PNG 200 且下载一致；13 MB 上传 413 |
+| 后台管理联调（统一入口，2026-12-31） | 管理员（`13800138000`）`/api/rbac/me/permissions` 返回 8 个权限码；`/api/rbac/roles`、`/api/rbac/permissions`、三类 `/pending`、`/api/system-configs`、`/api/audit-logs`、`/api/rbac/roles/1/permissions`、`/api/rbac/users/5/roles` 均 200；普通用户（`13800138001`，userId=6）权限码为空且 `/api/rbac/roles`、`/api/audit-logs`、`/api/vehicle-audits/pending` 403；未认证 `/api/rbac/me/permissions` 401；`/admin`、`/admin/audits`、`/admin/rbac`、`/admin/configs`、`/admin/audit-logs` 回落 200 |
+| 后台独立登录联调（统一入口，2026-12-31） | `POST /api/auth/admin/login`：管理员（`13800138000`，userId=5）200、普通用户（`13800138001`）403（「当前账号不具备后台管理权限，无法登录后台。」）、未知身份 400；管理员令牌 `GET /api/rbac/me/permissions` 200（8 个权限码）、`GET /api/rbac/roles` 200；`POST /api/auth/login` 对普通用户与管理员均 200；`/admin`、`/admin/login`、`/admin/audits`、`/admin/rbac`、`/admin/configs`、`/admin/audit-logs` 回落 200；入口 JS 含 `/api/auth/admin/login` 与后台登录路由 |
+| 司机注销后重新建立档案端到端（统一入口，2026-12-31） | 新用户 `13987543233`（userId=7）：`POST /api/drivers` 200（driverId=2，`D20261231115306F8354DB686`）→ 注销 204 → `current` 状态 3 → 资格不通过（失败项含「司机状态正常」）→ 再次 `POST /api/drivers` 200（driverId=3，新 DriverNo，状态 1、审核 1）→ 资格失败项不含「司机状态正常」→ 未注销时重复建立 400「该用户已存在司机主资料，不能重复建立。」→ 旧档案 `GET /api/drivers/2` 200 且仍为已注销状态；`current` 返回新档案 |
+| `openspec validate --all --strict`（在 `docs/openspec` 下执行） | 22 / 22 通过，0 失败（8 个基线 spec + 14 个变更；新增 `driver-reregistration`：MODIFIED `REQ-DV-001` + ADDED `REQ-DV-027`） |
+| `dotnet ef migrations has-pending-model-changes` | 无待变更（司机档案多记录调整已生成迁移 `20261231113100_DriverReregistration`，模型快照同步；2026-12-31 复测） |
+| EF Core 模型 vs R3.1 基线比对（重建 `CityRelay_EfModel`，DB08 后复测） | 复测时点 0 处差异；对象计数两侧一致 25/354/56/95/72/66；`02_建库后结构核验.sql` 25 张表全部 OK。**此后新增 1 处经批准差异**：`Drivers.UserId` 唯一约束 → 过滤唯一索引 `UX_Drivers_UserId_Active`（见差异报告第 13 节）；该变更后尚未重建模型库重跑比对脚本，下次比对预期 1 处已登记差异 |
 
 最终目标：
 
-在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成后台管理前端页面与前后端联调收尾（后端业务服务与 Web API 及前端核心主流程已落地并通过验证），完成一期信息撮合平台的开发与验证。
+在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成一期信息撮合平台的开发与验证（后端业务服务与 Web API、前端核心主流程与后台管理页面、本地容器化部署均已落地，剩余前端测试与工具链及按需页面补齐）。

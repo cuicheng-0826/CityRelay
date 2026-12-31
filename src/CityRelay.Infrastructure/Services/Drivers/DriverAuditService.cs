@@ -169,7 +169,9 @@ public sealed class DriverAuditService : IDriverAuditService
 
         var query = _dbContext.Drivers
             .AsNoTracking()
-            .Where(x => x.AuditStatus == DriverAuditStatus.Pending);
+            .Where(x =>
+                x.AuditStatus == DriverAuditStatus.Pending
+                && x.DriverStatus != DriverStatus.Cancelled);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
@@ -295,6 +297,11 @@ public sealed class DriverAuditService : IDriverAuditService
         if (driver is null)
         {
             throw new KeyNotFoundException("司机档案不存在。");
+        }
+
+        if (driver.DriverStatus == DriverStatus.Cancelled)
+        {
+            throw new InvalidOperationException("已注销司机档案不能审核。");
         }
 
         if (driver.AuditStatus != DriverAuditStatus.Pending)

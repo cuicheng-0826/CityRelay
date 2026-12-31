@@ -54,16 +54,18 @@ public sealed class DriverQualificationService : IDriverQualificationService
                     : "用户账户已被禁用或注销。"
         });
 
+        // 当前档案取最新一份：注销后未重建时为已注销档案，重建后取新档案。
         var driver = await _dbContext.Drivers
             .AsNoTracking()
             .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.Id)
             .Select(x => new
             {
                 x.Id,
                 x.DriverStatus,
                 x.AuditStatus
             })
-            .SingleOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
 
         checks.Add(new DriverQualificationCheckDto
         {

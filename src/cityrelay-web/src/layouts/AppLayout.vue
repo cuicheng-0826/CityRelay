@@ -35,16 +35,6 @@
           <el-icon><Folder /></el-icon>
           <span>我的文件</span>
         </el-menu-item>
-        <el-sub-menu index="/admin">
-          <template #title>
-            <el-icon><Setting /></el-icon>
-            <span>后台管理</span>
-          </template>
-          <el-menu-item index="/admin/audits">审核管理</el-menu-item>
-          <el-menu-item index="/admin/rbac">角色权限</el-menu-item>
-          <el-menu-item index="/admin/configs">系统配置</el-menu-item>
-          <el-menu-item index="/admin/audit-logs">审计日志</el-menu-item>
-        </el-sub-menu>
       </el-menu>
     </el-aside>
 

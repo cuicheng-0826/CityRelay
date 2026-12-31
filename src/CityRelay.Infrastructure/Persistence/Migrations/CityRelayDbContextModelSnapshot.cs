@@ -383,8 +383,10 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                     b.HasAlternateKey("DriverNo")
                         .HasName("UQ_Drivers_DriverNo");
 
-                    b.HasAlternateKey("UserId")
-                        .HasName("UQ_Drivers_UserId");
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Drivers_UserId_Active")
+                        .HasFilter("[DriverStatus] <> 3");
 
                     b.HasIndex("DriverStatus", "AuditStatus")
                         .HasDatabaseName("IX_Drivers_Status_Audit");
@@ -2168,8 +2170,8 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .HasConstraintName("FK_Drivers_Auditor");
 
                     b.HasOne("CityRelay.Domain.Entities.Users.User", "User")
-                        .WithOne("Driver")
-                        .HasForeignKey("CityRelay.Domain.Entities.Drivers.Driver", "UserId")
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Drivers_Users");
@@ -2641,8 +2643,6 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("CityRelay.Domain.Entities.Users.User", b =>
                 {
-                    b.Navigation("Driver");
-
                     b.Navigation("Identities");
 
                     b.Navigation("Sessions");

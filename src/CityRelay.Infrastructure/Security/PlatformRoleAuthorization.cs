@@ -77,6 +77,32 @@ internal static class PlatformRoleAuthorization
     }
 
     /// <summary>
+    /// 判断用户是否通过任一启用后台角色获得至少一个启用权限。
+    /// 用于后台专用登录入口的前置校验：无任何启用权限的账号不得进入后台。
+    /// 账户状态不在此方法内校验，调用方应先执行
+    /// <see cref="EnsureActiveOperatorAsync"/> 或等价校验。
+    /// </summary>
+    public static async Task<bool> HasAnyPermissionAsync(
+        CityRelayDbContext dbContext,
+        long userId,
+        CancellationToken cancellationToken)
+    {
+        return await (
+                from userRole in dbContext.UserRoles.AsNoTracking()
+                join role in dbContext.Roles.AsNoTracking()
+                    on userRole.RoleId equals role.Id
+                join rolePermission in dbContext.RolePermissions.AsNoTracking()
+                    on role.Id equals rolePermission.RoleId
+                join permission in dbContext.Permissions.AsNoTracking()
+                    on rolePermission.PermissionId equals permission.Id
+                where userRole.UserId == userId
+                      && role.IsEnabled == BackendRoleStatus.Enabled
+                      && permission.IsEnabled
+                select permission.Id)
+            .AnyAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// 判断用户是否持有启用的平台管理员角色。
     /// 仅用于「平台管理员角色 + 权限码」双重约束的少数后台动作（如删除他人文件）。
     /// </summary>

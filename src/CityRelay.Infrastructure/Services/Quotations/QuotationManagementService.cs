@@ -942,20 +942,20 @@ public sealed class QuotationManagementService : IQuotationManagementService
             return quotations.Select(MapToDto).ToList();
         }
 
-        // 非发布人只能查看本人的报价。
-        var driver = await _dbContext.Drivers
+        // 非发布人只能查看本人的报价（包含历史已注销司机档案下的报价记录）。
+        var driverIds = await _dbContext.Drivers
             .AsNoTracking()
             .Where(x => x.UserId == requesterUserId)
-            .Select(x => (long?)x.Id)
-            .SingleOrDefaultAsync(cancellationToken);
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
 
-        if (driver is null)
+        if (driverIds.Count == 0)
         {
             return [];
         }
 
         return quotations
-            .Where(x => x.DriverId == driver.Value)
+            .Where(x => driverIds.Contains(x.DriverId))
             .Select(MapToDto)
             .ToList();
     }

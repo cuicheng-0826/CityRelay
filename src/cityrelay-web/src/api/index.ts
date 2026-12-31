@@ -1,5 +1,6 @@
 import { get, post, put, del } from './http'
 import type {
+  AuditLogPageDto,
   AuthTokenResponse,
   BindIdentityRequest,
   DriverAuditHistoryDto,
@@ -10,6 +11,7 @@ import type {
   FileMetadataDto,
   FilePageDto,
   FreightAttachmentDto,
+  FreightAuditPageDto,
   FreightAuditRecordDto,
   FreightDealDto,
   FreightDealRecordDto,
@@ -17,13 +19,22 @@ import type {
   FreightPageDto,
   FreightTargetDto,
   LoginRequest,
+  MyPermissionsDto,
+  PendingDriverAuditPageDto,
+  PendingVehicleAuditPageDto,
+  PermissionDto,
   QuotationDto,
   QuotationRecordDto,
   RegisterRequest,
+  RoleDto,
+  RolePermissionDto,
+  SystemConfigurationDto,
+  SystemConfigurationPageDto,
   UpdateDriverCertificateRequest,
   UpdateProfileRequest,
   UserIdentityDto,
   UserProfileDto,
+  UserRoleDto,
   VehicleAuditHistoryDto,
   VehicleDto,
   VehiclePageDto
@@ -32,13 +43,21 @@ import type {
   AddFreightAttachmentRequest,
   CreateDriverCertificateRequest,
   CreateDriverRequest,
+  CreatePermissionRequest,
+  CreateRoleRequest,
+  CreateSystemConfigurationRequest,
   CreateVehicleRequest,
   DealReasonRequest,
   ModifyQuotationAmountRequest,
   ProposeNegotiationRequest,
   RejectQuotationRequest,
+  ReviewRequest,
   SubmitQuotationRequest,
   UpdateDriverRequest,
+  UpdatePermissionRequest,
+  UpdateRoleRequest,
+  UpdateRoleStatusRequest,
+  UpdateSystemConfigurationRequest,
   UpdateVehicleRequest
 } from '@/types/models'
 
@@ -50,6 +69,11 @@ export function registerApi(payload: RegisterRequest): Promise<AuthTokenResponse
 
 export function loginApi(payload: LoginRequest): Promise<AuthTokenResponse> {
   return post<AuthTokenResponse>('/api/auth/login', payload)
+}
+
+// 后台管理专用登录：后端校验账号具备后台权限，否则返回 403。
+export function adminLoginApi(payload: LoginRequest): Promise<AuthTokenResponse> {
+  return post<AuthTokenResponse>('/api/auth/admin/login', payload)
 }
 
 export function logoutApi(refreshToken?: string | null): Promise<void> {
@@ -413,4 +437,208 @@ export function getFilePageApi(params: {
 
 export function deleteFileApi(fileId: number): Promise<void> {
   return del<void>(`/api/files/${fileId}`)
+}
+
+// ===== 平台侧司机状态处置 =====
+
+export function changeDriverPlatformStatusApi(
+  driverId: number,
+  targetStatus: number,
+  rowVersion: string
+): Promise<void> {
+  return put<void>(`/api/drivers/${driverId}/platform-status`, undefined, {
+    targetStatus,
+    rowVersion
+  })
+}
+
+// ===== 后台审核（车辆/司机/货源待审核列表与处理） =====
+
+export function getPendingVehicleAuditsApi(
+  pageNumber: number,
+  pageSize: number
+): Promise<PendingVehicleAuditPageDto> {
+  return get<PendingVehicleAuditPageDto>('/api/vehicle-audits/pending', {
+    pageNumber,
+    pageSize
+  })
+}
+
+export function approveVehicleAuditApi(vehicleId: number, payload: ReviewRequest): Promise<void> {
+  return post<void>(`/api/vehicle-audits/${vehicleId}/approve`, payload)
+}
+
+export function rejectVehicleAuditApi(vehicleId: number, payload: ReviewRequest): Promise<void> {
+  return post<void>(`/api/vehicle-audits/${vehicleId}/reject`, payload)
+}
+
+export function getPendingDriverAuditsApi(
+  pageNumber: number,
+  pageSize: number
+): Promise<PendingDriverAuditPageDto> {
+  return get<PendingDriverAuditPageDto>('/api/driver-audits/pending', {
+    pageNumber,
+    pageSize
+  })
+}
+
+export function approveDriverAuditApi(driverId: number, payload: ReviewRequest): Promise<void> {
+  return post<void>(`/api/driver-audits/${driverId}/approve`, payload)
+}
+
+export function rejectDriverAuditApi(driverId: number, payload: ReviewRequest): Promise<void> {
+  return post<void>(`/api/driver-audits/${driverId}/reject`, payload)
+}
+
+export function getPendingFreightAuditsApi(
+  pageIndex: number,
+  pageSize: number
+): Promise<FreightAuditPageDto> {
+  return get<FreightAuditPageDto>('/api/freight-audits/pending', { pageIndex, pageSize })
+}
+
+export function approveFreightAuditApi(freightId: number, payload: ReviewRequest): Promise<void> {
+  return post<void>(`/api/freight-audits/${freightId}/approve`, payload)
+}
+
+export function rejectFreightAuditApi(freightId: number, payload: ReviewRequest): Promise<void> {
+  return post<void>(`/api/freight-audits/${freightId}/reject`, payload)
+}
+
+// ===== 后台角色权限（RBAC） =====
+
+export function getMyPermissionsApi(): Promise<MyPermissionsDto> {
+  // 权限码仅用于前端入口可见性，失败不弹全局提示；真实授权由后端接口判定。
+  return get<MyPermissionsDto>('/api/rbac/me/permissions', undefined, { silent: true })
+}
+
+export function getRolesApi(): Promise<RoleDto[]> {
+  return get<RoleDto[]>('/api/rbac/roles')
+}
+
+export function createRoleApi(payload: CreateRoleRequest): Promise<RoleDto> {
+  return post<RoleDto>('/api/rbac/roles', payload)
+}
+
+export function updateRoleApi(roleId: number, payload: UpdateRoleRequest): Promise<RoleDto> {
+  return put<RoleDto>(`/api/rbac/roles/${roleId}`, payload)
+}
+
+export function updateRoleStatusApi(
+  roleId: number,
+  payload: UpdateRoleStatusRequest
+): Promise<RoleDto> {
+  return put<RoleDto>(`/api/rbac/roles/${roleId}/status`, payload)
+}
+
+export function getRolePermissionsApi(roleId: number): Promise<RolePermissionDto[]> {
+  return get<RolePermissionDto[]>(`/api/rbac/roles/${roleId}/permissions`)
+}
+
+export function assignRolePermissionApi(
+  roleId: number,
+  permissionId: number
+): Promise<RolePermissionDto> {
+  return post<RolePermissionDto>(`/api/rbac/roles/${roleId}/permissions`, { permissionId })
+}
+
+export function revokeRolePermissionApi(roleId: number, permissionId: number): Promise<void> {
+  return del<void>(`/api/rbac/roles/${roleId}/permissions/${permissionId}`)
+}
+
+export function getPermissionsApi(moduleCode?: string): Promise<PermissionDto[]> {
+  return get<PermissionDto[]>('/api/rbac/permissions', { moduleCode })
+}
+
+export function createPermissionApi(payload: CreatePermissionRequest): Promise<PermissionDto> {
+  return post<PermissionDto>('/api/rbac/permissions', payload)
+}
+
+export function updatePermissionApi(
+  permissionId: number,
+  payload: UpdatePermissionRequest
+): Promise<PermissionDto> {
+  return put<PermissionDto>(`/api/rbac/permissions/${permissionId}`, payload)
+}
+
+export function updatePermissionStatusApi(
+  permissionId: number,
+  isEnabled: boolean
+): Promise<PermissionDto> {
+  return put<PermissionDto>(`/api/rbac/permissions/${permissionId}/status`, { isEnabled })
+}
+
+export function getUserRolesApi(userId: number): Promise<UserRoleDto[]> {
+  return get<UserRoleDto[]>(`/api/rbac/users/${userId}/roles`)
+}
+
+export function assignUserRoleApi(userId: number, roleId: number): Promise<UserRoleDto> {
+  return post<UserRoleDto>(`/api/rbac/users/${userId}/roles`, { roleId })
+}
+
+export function revokeUserRoleApi(userId: number, roleId: number): Promise<void> {
+  return del<void>(`/api/rbac/users/${userId}/roles/${roleId}`)
+}
+
+// ===== 系统配置 =====
+
+export function getSystemConfigsApi(params: {
+  configGroup?: string
+  isEnabled?: boolean | null
+  keyword?: string
+  pageNumber: number
+  pageSize: number
+}): Promise<SystemConfigurationPageDto> {
+  return get<SystemConfigurationPageDto>('/api/system-configs', {
+    configGroup: params.configGroup || undefined,
+    isEnabled: params.isEnabled ?? undefined,
+    keyword: params.keyword || undefined,
+    pageNumber: params.pageNumber,
+    pageSize: params.pageSize
+  })
+}
+
+export function createSystemConfigApi(
+  payload: CreateSystemConfigurationRequest
+): Promise<SystemConfigurationDto> {
+  return post<SystemConfigurationDto>('/api/system-configs', payload)
+}
+
+export function updateSystemConfigApi(
+  configurationId: number,
+  payload: UpdateSystemConfigurationRequest
+): Promise<SystemConfigurationDto> {
+  return put<SystemConfigurationDto>(`/api/system-configs/${configurationId}`, payload)
+}
+
+// ===== 审计日志 =====
+
+export function getAuditLogsApi(params: {
+  traceId?: string
+  actorUserId?: number | null
+  actorType?: number | null
+  moduleCode?: string
+  actionCode?: string
+  resourceType?: string
+  resourceId?: string
+  actionResult?: number | null
+  createdFrom?: string | null
+  createdTo?: string | null
+  pageNumber: number
+  pageSize: number
+}): Promise<AuditLogPageDto> {
+  return get<AuditLogPageDto>('/api/audit-logs', {
+    traceId: params.traceId || undefined,
+    actorUserId: params.actorUserId ?? undefined,
+    actorType: params.actorType ?? undefined,
+    moduleCode: params.moduleCode || undefined,
+    actionCode: params.actionCode || undefined,
+    resourceType: params.resourceType || undefined,
+    resourceId: params.resourceId || undefined,
+    actionResult: params.actionResult ?? undefined,
+    createdFrom: params.createdFrom ?? undefined,
+    createdTo: params.createdTo ?? undefined,
+    pageNumber: params.pageNumber,
+    pageSize: params.pageSize
+  })
 }

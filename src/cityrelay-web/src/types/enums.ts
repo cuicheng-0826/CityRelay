@@ -262,6 +262,35 @@ export const OperatorTypeLabels: Record<number, string> = {
   4: '平台后台管理员'
 }
 
+/** 后台角色状态（对应后端 BackendRoleStatus）。 */
+export const BackendRoleStatus = { Disabled: 0, Enabled: 1 } as const
+export const BackendRoleStatusLabels: Record<number, string> = {
+  0: '禁用',
+  1: '启用'
+}
+
+/** 审计日志操作结果（对应后端 AuditActionResult）。 */
+export const AuditActionResult = { Success: 1, Failure: 2 } as const
+export const AuditActionResultLabels: Record<number, string> = {
+  1: '成功',
+  2: '失败'
+}
+
+/**
+ * 平台后台权限码（对应后端 PlatformPermissionCodes）。
+ * 前端仅用于控制菜单与操作入口的可见性，真实授权始终由后端接口判定。
+ */
+export const PermissionCodes = {
+  VehicleAudit: 'VEHICLE_AUDIT',
+  DriverAudit: 'DRIVER_AUDIT',
+  FreightAudit: 'FREIGHT_AUDIT',
+  DealManage: 'DEAL_MANAGE',
+  FileManage: 'FILE_MANAGE',
+  SystemConfigManage: 'SYSTEM_CONFIG_MANAGE',
+  AuditLogView: 'AUDIT_LOG_VIEW',
+  RbacManage: 'RBAC_MANAGE'
+} as const
+
 // 单位编码字典（后端尚未裁定字典取值，前端暂按常见约定展示；确认后在此统一调整）。
 export const WeightUnitOptions = [
   { value: 1, label: '吨' },

@@ -46,12 +46,19 @@ public sealed class FreightBrowseService : IFreightBrowseService
 
         var now = DateTime.UtcNow;
 
-        // 当前浏览者对应的司机档案主键。
-        var driverIds = await _dbContext.Drivers
+        // 当前浏览者对应的有效司机档案主键（已注销档案不作为当前身份）。
+        var currentDriverId = await _dbContext.Drivers
             .AsNoTracking()
-            .Where(x => x.UserId == driverUserId)
-            .Select(x => x.Id)
-            .ToListAsync(cancellationToken);
+            .Where(x =>
+                x.UserId == driverUserId
+                && x.DriverStatus != DriverStatus.Cancelled)
+            .OrderByDescending(x => x.Id)
+            .Select(x => (long?)x.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var driverIds = currentDriverId.HasValue
+            ? new List<long> { currentDriverId.Value }
+            : new List<long>();
 
         var baseQuery = _dbContext.Freights
             .AsNoTracking()
@@ -224,13 +231,16 @@ public sealed class FreightBrowseService : IFreightBrowseService
             return true;
         }
 
-        var driverIds = await _dbContext.Drivers
+        var driverId = await _dbContext.Drivers
             .AsNoTracking()
-            .Where(x => x.UserId == requesterUserId)
-            .Select(x => x.Id)
-            .ToListAsync(cancellationToken);
+            .Where(x =>
+                x.UserId == requesterUserId
+                && x.DriverStatus != DriverStatus.Cancelled)
+            .OrderByDescending(x => x.Id)
+            .Select(x => (long?)x.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (driverIds.Count == 0)
+        if (driverId is null)
         {
             return false;
         }
@@ -240,7 +250,7 @@ public sealed class FreightBrowseService : IFreightBrowseService
             .AnyAsync(
                 x =>
                     x.FreightId == freight.Id
-                    && driverIds.Contains(x.TargetDriverId),
+                    && x.TargetDriverId == driverId.Value,
                 cancellationToken);
     }
 }

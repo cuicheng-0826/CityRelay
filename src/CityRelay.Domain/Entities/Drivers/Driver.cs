@@ -19,7 +19,7 @@ public class Driver
 
     /// <summary>
     /// 关联的个人用户 ID。
-    /// 一个用户最多对应一个司机档案。
+    /// 同一用户最多保留一份未注销的司机档案；已注销档案可保留多条作为历史。
     /// </summary>
     public long UserId { get; set; }
 

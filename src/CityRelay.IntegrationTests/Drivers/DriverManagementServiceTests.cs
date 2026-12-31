@@ -1,4 +1,5 @@
 using CityRelay.Application.Drivers.Models;
+using CityRelay.Domain.Entities.Drivers;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
@@ -449,6 +450,222 @@ public sealed class DriverManagementServiceTests
                 driverId,
                 DriverStatus.Cancelled,
                 staleRowVersion));
+    }
+
+    [TestMethod]
+    public async Task Create_WhenDriverCancelled_ShouldCreateNewProfileAndKeepHistory()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+
+        var oldDriverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "张三" });
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.ChangeStatusAsync(
+            userId,
+            oldDriverId,
+            DriverStatus.Cancelled,
+            await GetRowVersionAsync(dbContext, oldDriverId));
+
+        dbContext.ChangeTracker.Clear();
+
+        // 注销后未重建时，当前档案为已注销档案。
+        var cancelled = await service.GetByUserIdAsync(userId);
+
+        Assert.IsNotNull(cancelled);
+        Assert.AreEqual(oldDriverId, cancelled.Id);
+        Assert.AreEqual(DriverStatus.Cancelled, cancelled.DriverStatus);
+
+        var newDriverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "李四" });
+
+        dbContext.ChangeTracker.Clear();
+
+        Assert.AreNotEqual(oldDriverId, newDriverId);
+
+        var drivers = await dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        Assert.AreEqual(2, drivers.Count);
+        Assert.AreEqual(oldDriverId, drivers[0].Id);
+        Assert.AreEqual("张三", drivers[0].DriverName);
+        Assert.AreEqual(DriverStatus.Cancelled, drivers[0].DriverStatus);
+        Assert.AreEqual(newDriverId, drivers[1].Id);
+        Assert.AreEqual("李四", drivers[1].DriverName);
+        Assert.AreEqual(DriverStatus.Normal, drivers[1].DriverStatus);
+        Assert.AreEqual(DriverAuditStatus.NotSubmitted, drivers[1].AuditStatus);
+        Assert.AreNotEqual(drivers[0].DriverNo, drivers[1].DriverNo);
+
+        // 重建后当前档案返回新档案。
+        var current = await service.GetByUserIdAsync(userId);
+
+        Assert.IsNotNull(current);
+        Assert.AreEqual(newDriverId, current.Id);
+        Assert.AreEqual(DriverStatus.Normal, current.DriverStatus);
+    }
+
+    [TestMethod]
+    public async Task Create_WhenDriverDisabled_ShouldThrowInvalidOperationException()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+
+        var driverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "张三" });
+
+        dbContext.ChangeTracker.Clear();
+
+        await dbContext.Drivers
+            .Where(x => x.Id == driverId)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                d => d.DriverStatus,
+                DriverStatus.Disabled));
+
+        dbContext.ChangeTracker.Clear();
+
+        // 禁用档案仍属未注销，不能重新建立。
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
+            service.CreateAsync(
+                userId,
+                new CreateDriverRequest { DriverName = "李四" }));
+
+        dbContext.ChangeTracker.Clear();
+
+        Assert.AreEqual(
+            1,
+            await dbContext.Drivers.CountAsync(x => x.UserId == userId));
+    }
+
+    [TestMethod]
+    public async Task Create_AfterMultipleCancellations_ShouldKeepAllHistoricalProfiles()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+
+        var firstDriverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "张三" });
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.ChangeStatusAsync(
+            userId,
+            firstDriverId,
+            DriverStatus.Cancelled,
+            await GetRowVersionAsync(dbContext, firstDriverId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var secondDriverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "李四" });
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.ChangeStatusAsync(
+            userId,
+            secondDriverId,
+            DriverStatus.Cancelled,
+            await GetRowVersionAsync(dbContext, secondDriverId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var thirdDriverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "王五" });
+
+        dbContext.ChangeTracker.Clear();
+
+        var drivers = await dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        Assert.AreEqual(3, drivers.Count);
+        Assert.AreEqual(3, drivers.Select(x => x.Id).Distinct().Count());
+        Assert.AreEqual(3, drivers.Select(x => x.DriverNo).Distinct().Count());
+        Assert.AreEqual(DriverStatus.Cancelled, drivers[0].DriverStatus);
+        Assert.AreEqual(DriverStatus.Cancelled, drivers[1].DriverStatus);
+        Assert.AreEqual(thirdDriverId, drivers[2].Id);
+        Assert.AreEqual(DriverStatus.Normal, drivers[2].DriverStatus);
+    }
+
+    [TestMethod]
+    public async Task Create_WhenAnotherActiveDriverExists_ShouldBeBlockedByFilteredUniqueIndex()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+
+        var userId = await CreateUserAsync(dbContext);
+        var now = DateTime.UtcNow;
+
+        // 绕过服务层直接写入两条未注销档案，验证过滤唯一索引兜底。
+        dbContext.Drivers.Add(new Driver
+        {
+            DriverNo = Guid.NewGuid().ToString("N"),
+            UserId = userId,
+            DriverName = "张三",
+            DriverStatus = DriverStatus.Normal,
+            AuditStatus = DriverAuditStatus.NotSubmitted,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
+        dbContext.Drivers.Add(new Driver
+        {
+            DriverNo = Guid.NewGuid().ToString("N"),
+            UserId = userId,
+            DriverName = "李四",
+            DriverStatus = DriverStatus.Normal,
+            AuditStatus = DriverAuditStatus.NotSubmitted,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
+        await Assert.ThrowsExceptionAsync<DbUpdateException>(() =>
+            dbContext.SaveChangesAsync());
     }
 
     [TestMethod]

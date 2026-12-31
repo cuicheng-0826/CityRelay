@@ -800,6 +800,47 @@ public sealed class QuotationManagementServiceTests
     }
 
     [TestMethod]
+    public async Task GetByFreight_WhenDriverHasReregisteredProfile_ShouldReturnHistoricalQuotation()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var (quotationId, driverUserId) =
+            await CreateSubmittedQuotationAsync(dbContext, service);
+
+        var freightId = await GetFreightIdAsync(dbContext, quotationId);
+
+        var oldDriverId = await dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == driverUserId)
+            .Select(x => x.Id)
+            .SingleAsync();
+
+        await dbContext.Drivers
+            .Where(x => x.Id == oldDriverId)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                d => d.DriverStatus,
+                DriverStatus.Cancelled));
+
+        await FreightTestHelper.CreateDriverAsync(
+            dbContext,
+            driverUserId,
+            DriverStatus.Normal,
+            DriverAuditStatus.NotSubmitted);
+
+        dbContext.ChangeTracker.Clear();
+
+        var view = await service.GetByFreightAsync(driverUserId, freightId);
+
+        Assert.AreEqual(1, view.Count);
+        Assert.AreEqual(quotationId, view[0].Id);
+    }
+
+    [TestMethod]
     public async Task GetHistory_ByUnrelatedUser_ShouldBeRejected()
     {
         EnsureConfigured();

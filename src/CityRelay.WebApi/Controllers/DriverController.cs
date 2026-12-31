@@ -28,7 +28,8 @@ public sealed class DriverController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 建立司机档案。同一用户只能有一份司机主资料。
+    /// 建立司机档案。同一用户同时只能有一份未注销的司机主资料；
+    /// 已注销档案可作为历史保留，注销后可重新建立新档案。
     /// </summary>
     [HttpPost]
     public async Task<ActionResult<long>> Create(

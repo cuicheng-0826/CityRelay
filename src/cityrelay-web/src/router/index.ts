@@ -107,18 +107,50 @@ const routes: RouteRecordRaw[] = [
         name: 'files',
         component: () => import('@/views/file/FileListView.vue'),
         meta: { title: '我的文件' }
-      },
+      }
+    ]
+  },
+  // 后台管理独立登录页与独立布局：不进入普通端 AppLayout，不展示司机/货主菜单。
+  {
+    path: '/admin/login',
+    name: 'admin-login',
+    component: () => import('@/views/admin/AdminLoginView.vue'),
+    meta: { public: true, title: '后台登录' }
+  },
+  {
+    path: '/admin',
+    component: () => import('@/layouts/AdminLayout.vue'),
+    meta: { requiresAdmin: true },
+    children: [
       {
-        path: 'admin',
+        path: '',
         name: 'admin',
-        component: () => import('@/views/admin/AdminPlaceholderView.vue'),
+        component: () => import('@/views/admin/AdminIndexView.vue'),
         meta: { title: '后台管理' }
       },
       {
-        path: 'admin/:module',
-        name: 'admin-module',
-        component: () => import('@/views/admin/AdminPlaceholderView.vue'),
-        meta: { title: '后台管理' }
+        path: 'audits',
+        name: 'admin-audits',
+        component: () => import('@/views/admin/AdminAuditView.vue'),
+        meta: { title: '审核管理' }
+      },
+      {
+        path: 'rbac',
+        name: 'admin-rbac',
+        component: () => import('@/views/admin/AdminRbacView.vue'),
+        meta: { title: '角色权限' }
+      },
+      {
+        path: 'configs',
+        name: 'admin-configs',
+        component: () => import('@/views/admin/AdminConfigView.vue'),
+        meta: { title: '系统配置' }
+      },
+      {
+        path: 'audit-logs',
+        name: 'admin-audit-logs',
+        component: () => import('@/views/admin/AdminAuditLogView.vue'),
+        meta: { title: '审计日志' }
       }
     ]
   },
@@ -136,13 +168,37 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 })
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
   const isPublic = to.meta.public === true
+
+  // 后台独立登录页：已登录且具备后台权限的管理员直接进入后台。
+  if (to.name === 'admin-login') {
+    if (auth.isAuthenticated) {
+      await auth.loadPermissions()
+      if (auth.hasAdminAccess) {
+        return { path: '/admin' }
+      }
+    }
+    return true
+  }
 
   if (isPublic && auth.isAuthenticated && (to.name === 'login' || to.name === 'register')) {
     return { path: '/' }
   }
+
+  // 后台管理页面：未登录或无后台权限一律回到后台独立登录页。
+  if (to.matched.some((record) => record.meta.requiresAdmin === true)) {
+    if (!auth.isAuthenticated) {
+      return { path: '/admin/login', query: { redirect: to.fullPath } }
+    }
+    await auth.loadPermissions()
+    if (!auth.hasAdminAccess) {
+      return { path: '/admin/login', query: { redirect: to.fullPath, forbidden: '1' } }
+    }
+    return true
+  }
+
   if (!isPublic && !auth.isAuthenticated) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }

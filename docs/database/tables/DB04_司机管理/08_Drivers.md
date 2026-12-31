@@ -5,10 +5,11 @@
 - 文档性质：单表详细设计
 - 数据库：Microsoft SQL Server
 - ORM：EF Core
+- 现行结构变更（2026-12-31 经项目负责人批准，`driver-reregistration`）：删除 `UQ_Drivers_UserId UNIQUE (UserId)`，改为过滤唯一索引 `UX_Drivers_UserId_Active ON dbo.Drivers(UserId) WHERE DriverStatus <> 3`；同一用户最多保留一份未注销司机档案，已注销历史档案可多条；`R3.1` 建库脚本未修改，EF 迁移见 `20261231113100_DriverReregistration`。
 
 ## 1. 表用途与边界
 
-保存用户申请成为司机后的业务档案。司机与 Users 一对一；一个个人用户可同时发布货源和作为司机报价。
+保存用户申请成为司机后的业务档案。司机与 Users 原为一对一，2026-12-31 起为「同一用户最多一份未注销档案 + 多条已注销历史档案」；一个个人用户可同时发布货源和作为司机报价。
 
 ## 2. 字段设计
 
@@ -29,13 +30,13 @@ RowVersion | ROWVERSION | NO | 自动生成 | 并发令牌
 
 ## 3. 主键、外键与约束
 
-- PK：Id；UNIQUE：DriverNo、UserId。
+- PK：Id；UNIQUE：DriverNo；`UserId` 唯一约束 `UQ_Drivers_UserId` 已于 2026-12-31 删除（改为第 4 节的过滤唯一索引）。
 - FK：UserId → Users；LastAuditedByUserId → Users，NO ACTION。
 - CHECK：DriverStatus IN (1,2,3)；AuditStatus IN (1,2,3,4)。
 
 ## 4. 索引设计
 
-- UX：DriverNo、UserId。
+- UX：DriverNo（唯一）；`UX_Drivers_UserId_Active ON (UserId) WHERE DriverStatus <> 3`（过滤唯一，2026-12-31 起，取代原 `UQ_Drivers_UserId`）。
 - IX：`(DriverStatus,AuditStatus)`。
 
 ## 5. 业务规则与状态说明
@@ -43,6 +44,7 @@ RowVersion | ROWVERSION | NO | 自动生成 | 并发令牌
 - 报价资格要求用户正常、司机正常、审核通过，并且所需证件有效。
 - 最近审核意见只存当前快照，审核历史写 DriverAuditRecords。
 - 审核主表更新与审核记录新增同事务。
+- 同一用户最多一份未注销（DriverStatus ≠ 3）档案；注销后可重新建立新档案（新 `DriverNo`、状态正常、审核未提交），旧注销档案保留为历史且不可修改，已注销档案不参与待审核列表也不可审核。
 
 ## 6. SQL Server DDL 参考
 

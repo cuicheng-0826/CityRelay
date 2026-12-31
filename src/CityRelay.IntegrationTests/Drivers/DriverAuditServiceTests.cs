@@ -495,6 +495,59 @@ public sealed class DriverAuditServiceTests
     }
 
     [TestMethod]
+    public async Task GetPendingPage_WhenDriverCancelled_ShouldExcludeAndRejectReview()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, ownerUserId);
+
+        await service.SubmitAsync(
+            ownerUserId,
+            driverId,
+            new SubmitDriverAuditRequest
+            {
+                RowVersion = await GetRowVersionAsync(dbContext, driverId)
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        await dbContext.Drivers
+            .Where(x => x.Id == driverId)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                d => d.DriverStatus,
+                DriverStatus.Cancelled));
+
+        dbContext.ChangeTracker.Clear();
+
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        var page = await service.GetPendingPageAsync(auditorUserId, 1, 10);
+
+        Assert.AreEqual(0, page.TotalCount);
+
+        var rowVersion = await GetRowVersionAsync(dbContext, driverId);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
+            service.ApproveAsync(
+                auditorUserId,
+                driverId,
+                new ReviewDriverRequest
+                {
+                    RowVersion = rowVersion,
+                    AuditRemark = "通过"
+                }));
+    }
+
+    [TestMethod]
     public async Task GetHistory_ByNonOwner_ShouldReturnNull()
     {
         if (!SqlServerTestDatabase.IsConfigured)

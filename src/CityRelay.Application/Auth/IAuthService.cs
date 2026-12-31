@@ -13,6 +13,14 @@ public interface IAuthService
         LoginRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// 后台管理专用登录：在账户正常的前提下，要求账号至少持有
+    /// 一个经启用角色获得的启用权限，否则拒绝登录（<see cref="UnauthorizedAccessException"/>）。
+    /// </summary>
+    Task<AuthTokenResponse> AdminLoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<AuthTokenResponse> RefreshAsync(
         RefreshTokenRequest request,
         CancellationToken cancellationToken = default);

@@ -105,20 +105,20 @@ public sealed class FreightDealService : IFreightDealService
             return deals.Select(MapToDto).ToList();
         }
 
-        // 非发布人仅可查看本人作为成交司机的记录。
-        var driverId = await _dbContext.Drivers
+        // 非发布人仅可查看本人作为成交司机的记录（包含历史已注销司机档案）。
+        var driverIds = await _dbContext.Drivers
             .AsNoTracking()
             .Where(x => x.UserId == requesterUserId)
-            .Select(x => (long?)x.Id)
-            .SingleOrDefaultAsync(cancellationToken);
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
 
-        if (driverId is null)
+        if (driverIds.Count == 0)
         {
             return [];
         }
 
         return deals
-            .Where(x => x.DriverId == driverId.Value)
+            .Where(x => driverIds.Contains(x.DriverId))
             .Select(MapToDto)
             .ToList();
     }

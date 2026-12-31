@@ -49,6 +49,7 @@ function isAuthEndpoint(url: string | undefined): boolean {
   }
   return (
     url.includes('/api/auth/login') ||
+    url.includes('/api/auth/admin/login') ||
     url.includes('/api/auth/register') ||
     url.includes('/api/auth/refresh')
   )
@@ -72,8 +73,19 @@ async function refreshAccessToken(): Promise<string> {
 function redirectToLogin(): void {
   clearTokens()
   clearStoredUser()
-  const current = window.location.pathname + window.location.search
-  if (!window.location.pathname.startsWith('/login')) {
+  const pathname = window.location.pathname
+  const current = pathname + window.location.search
+
+  // 后台页面登录失效回到后台独立登录页，不跳转普通登录页。
+  if (pathname.startsWith('/admin')) {
+    if (!pathname.startsWith('/admin/login')) {
+      const redirect = encodeURIComponent(current)
+      window.location.href = `/admin/login?redirect=${redirect}`
+    }
+    return
+  }
+
+  if (!pathname.startsWith('/login')) {
     const redirect = encodeURIComponent(current)
     window.location.href = `/login?redirect=${redirect}`
   }

@@ -1,4 +1,3 @@
-using CityRelay.Domain.Entities.Drivers;
 using CityRelay.Domain.Entities.Permissions;
 using CityRelay.Domain.Enums;
 
@@ -76,10 +75,4 @@ public class User
     /// </summary>
     public ICollection<UserRole> UserRoles { get; set; }
         = new List<UserRole>();
-
-    /// <summary>
-    /// 用户对应的司机档案。
-    /// 一个个人用户最多对应一个司机档案。
-    /// </summary>
-    public Driver? Driver { get; set; }
 }

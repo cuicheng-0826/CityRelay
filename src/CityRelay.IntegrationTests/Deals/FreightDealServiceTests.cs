@@ -596,6 +596,39 @@ public sealed class FreightDealServiceTests
                 99999999L));
     }
 
+    [TestMethod]
+    public async Task GetByFreight_WhenDriverHasReregisteredProfile_ShouldReturnHistoricalDeal()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+
+        var dbContext = testDb.DbContext;
+        var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        var service = DealTestHelper.CreateDealService(dbContext);
+
+        await dbContext.Drivers
+            .Where(x => x.Id == scenario.DriverId)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                d => d.DriverStatus,
+                DriverStatus.Cancelled));
+
+        await FreightTestHelper.CreateDriverAsync(
+            dbContext,
+            scenario.DriverUserId,
+            DriverStatus.Normal,
+            DriverAuditStatus.NotSubmitted);
+
+        dbContext.ChangeTracker.Clear();
+
+        var deals = await service.GetByFreightAsync(
+            scenario.DriverUserId,
+            scenario.FreightId);
+
+        Assert.AreEqual(1, deals.Count);
+        Assert.AreEqual(scenario.DealId, deals[0].Id);
+    }
+
     private static void EnsureConfigured()
     {
         if (!SqlServerTestDatabase.IsConfigured)
