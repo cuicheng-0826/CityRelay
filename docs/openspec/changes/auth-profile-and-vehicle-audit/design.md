@@ -58,8 +58,8 @@ JWT 无状态，签发后在过期前一直有效。基线业务约束要求
 | 动作 | AuditAction | OperatorType |
 | --- | --- | --- |
 | 提交 | 1 Submitted | 1 普通用户 |
-| 通过 | 2 Approved | 2 后台管理员 |
-| 拒绝 | 3 Rejected | 2 后台管理员 |
+| 通过 | 2 Approved | 2 平台后台管理员 |
+| 拒绝 | 3 Rejected | 2 平台后台管理员 |
 | 重新提交 | 4 Resubmitted | 1 普通用户 |
 
 ### 2.2 事务与并发

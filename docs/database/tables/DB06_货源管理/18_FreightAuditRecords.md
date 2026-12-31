@@ -23,7 +23,7 @@ PreviousAuditStatus | TINYINT | YES | NULL | 原审核状态
 CurrentAuditStatus | TINYINT | NO | 无 | 新审核状态
 AuditRemark | NVARCHAR(500) | YES | NULL | 审核意见
 OperatorUserId | BIGINT | YES | NULL | 操作人
-OperatorType | TINYINT | NO | 无 | 1用户、2管理员、3系统
+OperatorType | TINYINT | NO | 无 | 1普通用户、2平台后台管理员、3系统
 CreatedAt | DATETIME2(3) | NO | SYSUTCDATETIME() | 操作时间
 
 ## 3. 主键、外键与约束

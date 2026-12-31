@@ -140,7 +140,7 @@ DTO 遵循既有约定：请求使用 `init` 只读属性，不直接暴露 EF �
 - `AuditAction`：首次提交记 `Submitted`，被拒后重新提交记 `Resubmitted`，
   通过记 `Approved`，拒绝记 `Rejected`。
 - `PreviousAuditStatus` / `CurrentAuditStatus` 记录前后状态。
-- `OperatorType`：司机本人提交记普通用户，平台审核记后台管理员。
+- `OperatorType`：司机本人提交记普通用户，平台审核记平台后台管理员。
 - `AuditRecordNo` 唯一，采用 `DAR` 前缀 + 时间戳 + 随机后缀。
 
 ### 5.4 审核人校验

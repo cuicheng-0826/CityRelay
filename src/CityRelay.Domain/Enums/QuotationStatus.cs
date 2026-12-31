@@ -3,7 +3,7 @@
 /// <summary>
 /// 司机报价状态。
 /// </summary>
-public enum QuotationStatus
+public enum QuotationStatus : byte
 {
     /// <summary>
     /// 待货主确认。

@@ -56,7 +56,7 @@ public sealed class VehicleAuditRecordDto
     public long? OperatorUserId { get; init; }
 
     /// <summary>
-    /// 1 普通用户、2 后台管理员、3 系统。
+    /// 1 普通用户、2 平台后台管理员、3 系统。
     /// </summary>
     public AuditOperatorType OperatorType { get; init; }
 

@@ -3,6 +3,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Freights;
+using CityRelay.Infrastructure.Services.Quotations;
 using CityRelay.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,8 @@ public sealed class FreightManagementServiceTests
         return new FreightManagementService(
             dbContext,
             new SecurityCryptoService(
-                Options.Create(new SecurityOptions())));
+                Options.Create(new SecurityOptions())),
+            new QuotationRecordWriter(dbContext));
     }
 
     [TestMethod]

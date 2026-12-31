@@ -144,7 +144,7 @@ AuditLogs MUST 保存 TraceId、ActorUserId、ActorType、ModuleCode、ActionCod
 
 ### Requirement: REQ-INFRA-010 操作类型
 
-系统 MUST 支持普通用户操作、后台管理员操作和系统自动操作三类操作类型。系统操作允许 ActorUserId 为空，ActorType MUST 明确标识操作者类型。
+系统 MUST 支持普通用户操作、平台后台管理员操作和系统自动操作三类操作类型。系统操作允许 ActorUserId 为空，ActorType MUST 明确标识操作者类型。
 
 #### Scenario: 系统自动操作审计
 
@@ -155,9 +155,9 @@ AuditLogs MUST 保存 TraceId、ActorUserId、ActorType、ModuleCode、ActionCod
 
 #### Scenario: 管理员操作审计
 
-- **WHEN** 后台管理员执行操作
+- **WHEN** 平台后台管理员执行操作
 - **THEN** 系统写入审计日志
-- **AND** ActorType 标识为后台管理员
+- **AND** ActorType 标识为平台后台管理员
 
 ### Requirement: REQ-INFRA-011 审计不可篡改
 

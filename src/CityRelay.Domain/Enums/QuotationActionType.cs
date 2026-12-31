@@ -3,7 +3,7 @@
 /// <summary>
 /// 报价历史操作类型。
 /// </summary>
-public enum QuotationActionType
+public enum QuotationActionType : byte
 {
     /// <summary>
     /// 司机提交报价。

@@ -22,7 +22,7 @@ ActionType | TINYINT | NO | 无 | 1成交创建、2申请解除、3确认解除�
 PreviousDealStatus | TINYINT | YES | NULL | 操作前状态
 CurrentDealStatus | TINYINT | NO | 无 | 操作后状态
 OperatorUserId | BIGINT | YES | NULL | 操作人
-OperatorType | TINYINT | NO | 无 | 1货主、2司机、3管理员、4系统
+OperatorType | TINYINT | NO | 无 | 1司机、2货主、3系统、4平台后台管理员
 Reason | NVARCHAR(500) | YES | NULL | 原因
 Remark | NVARCHAR(500) | YES | NULL | 备注
 CreatedAt | DATETIME2(3) | NO | SYSUTCDATETIME() | 操作时间

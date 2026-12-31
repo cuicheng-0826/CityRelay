@@ -47,7 +47,7 @@ public class DriverAuditRecord
     public long? OperatorUserId { get; set; }
 
     /// <summary>
-    /// 操作人类型：1 普通用户、2 后台管理员、3 系统。
+    /// 操作人类型：1 普通用户、2 平台后台管理员、3 系统。
     /// </summary>
     public AuditOperatorType OperatorType { get; set; }
 

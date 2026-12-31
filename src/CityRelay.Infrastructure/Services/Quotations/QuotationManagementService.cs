@@ -1,0 +1,1229 @@
+using CityRelay.Application.Drivers;
+using CityRelay.Application.Quotations;
+using CityRelay.Application.Quotations.Models;
+using CityRelay.Application.Vehicles;
+using CityRelay.Domain.Entities.Quotations;
+using CityRelay.Domain.Enums;
+using CityRelay.Domain.Rules;
+using CityRelay.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using System.Data;
+
+namespace CityRelay.Infrastructure.Services.Quotations;
+
+/// <summary>
+/// 报价与议价管理服务（DB07）。
+/// </summary>
+public sealed class QuotationManagementService : IQuotationManagementService
+{
+    private readonly CityRelayDbContext _dbContext;
+    private readonly IDriverQualificationService _qualificationService;
+    private readonly IDriverVehicleAuthorizationService _authorizationService;
+    private readonly QuotationRecordWriter _recordWriter;
+
+    public QuotationManagementService(
+        CityRelayDbContext dbContext,
+        IDriverQualificationService qualificationService,
+        IDriverVehicleAuthorizationService authorizationService,
+        QuotationRecordWriter recordWriter)
+    {
+        _dbContext = dbContext;
+        _qualificationService = qualificationService;
+        _authorizationService = authorizationService;
+        _recordWriter = recordWriter;
+    }
+
+    /// <summary>
+    /// 司机提交报价。
+    /// </summary>
+    public async Task<QuotationDto> SubmitAsync(
+        long driverUserId,
+        SubmitQuotationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.FreightId <= 0)
+        {
+            throw new ArgumentException("货源 ID 无效。", nameof(request));
+        }
+
+        if (request.VehicleId <= 0)
+        {
+            throw new ArgumentException("车辆 ID 无效。", nameof(request));
+        }
+
+        if (request.QuotationAmount <= 0)
+        {
+            throw new ArgumentException("报价金额必须大于零。");
+        }
+
+        var freight = await LoadQuotableFreightAsync(
+            request.FreightId,
+            cancellationToken);
+
+        var driver = await LoadQualifiedDriverAsync(
+            driverUserId,
+            cancellationToken);
+
+        var vehicle = await LoadQuotableVehicleAsync(
+            request.VehicleId,
+            cancellationToken);
+
+        // 货源可见性校验：指定司机模式下必须在名单内。
+        await EnsureFreightVisibleAsync(
+            freight,
+            driver.Id,
+            cancellationToken);
+
+        // 车辆归属与授权校验。
+        if (vehicle.OwnerUserId == driverUserId)
+        {
+            // 本人车辆：司机必须就是车辆所有人，此处已满足。
+        }
+        else
+        {
+            var hasAuthorization =
+                await _authorizationService.HasActiveAuthorizationAsync(
+                    driver.Id,
+                    vehicle.Id,
+                    null,
+                    cancellationToken);
+
+            if (!hasAuthorization)
+            {
+                throw new InvalidOperationException(
+                    "使用他人车辆报价时必须存在有效授权。");
+            }
+        }
+
+        // 金额与币种校验。
+        QuotationRules.ValidateAmount(
+            freight.PricingType,
+            freight.ExpectedPrice,
+            request.QuotationAmount);
+
+        QuotationRules.ValidateCurrency(
+            freight.CurrencyCode,
+            freight.CurrencyCode);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
+        var now = DateTime.UtcNow;
+
+        var quotation = new Quotation
+        {
+            QuotationNo = GenerateQuotationNo(),
+            FreightId = freight.Id,
+            DriverId = driver.Id,
+            VehicleId = vehicle.Id,
+            FreightVersion = freight.FreightVersion,
+            QuotationAmount = request.QuotationAmount,
+            CurrencyCode = freight.CurrencyCode,
+            QuotationRemark = request.QuotationRemark,
+            QuotationStatus = QuotationStatus.PendingShipperConfirmation,
+            NegotiationRound = 0,
+            SubmittedAt = now,
+            IsActive = true,
+            VehiclePlateNumberSnapshot = vehicle.PlateNumber,
+            VehicleTypeSnapshot = vehicle.VehicleType,
+            VehicleLengthSnapshot = vehicle.VehicleLength,
+            VehicleLoadWeightSnapshot = vehicle.LoadWeight,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _dbContext.Quotations.Add(quotation);
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        when (IsUniqueConstraintViolation(ex))
+        {
+            // 过滤唯一索引 UX_Quotations_Active_Freight_Driver 拦截重复报价。
+            throw new InvalidOperationException(
+                "该司机已对该货源存在有效报价。");
+        }
+
+        // 首条历史的序号为 1。
+        // 报价刚创建，不存在并发写入，直接分配序号 1。
+        _recordWriter.Write(
+            quotation.Id,
+            1,
+            freight.FreightVersion,
+            QuotationActionType.DriverSubmitted,
+            null,
+            request.QuotationAmount,
+            null,
+            (byte)QuotationStatus.PendingShipperConfirmation,
+            driverUserId,
+            OperatorType.Driver,
+            request.QuotationRemark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 司机修改报价金额。
+    /// </summary>
+    public async Task<QuotationDto> ModifyAmountAsync(
+        long driverUserId,
+        long quotationId,
+        ModifyQuotationAmountRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.QuotationAmount <= 0)
+        {
+            throw new ArgumentException("报价金额必须大于零。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var quotation = await LoadQuotationForUpdateAsync(
+            quotationId,
+            cancellationToken);
+
+        await EnsureOperationByDriver(quotation, driverUserId);
+
+        if (!QuotationRules.CanExecute(
+                quotation.QuotationStatus,
+                QuotationRules.QuotationAction.DriverModifyAmount))
+        {
+            throw new InvalidOperationException(
+                "只有待货主确认状态的报价可以修改金额。");
+        }
+
+        var freight = await LoadQuotableFreightAsync(
+            quotation.FreightId,
+            cancellationToken);
+
+        QuotationRules.ValidateAmount(
+            freight.PricingType,
+            freight.ExpectedPrice,
+            request.QuotationAmount);
+
+        var now = DateTime.UtcNow;
+        var previousAmount = quotation.QuotationAmount;
+        var previousStatus = quotation.QuotationStatus;
+
+        quotation.QuotationAmount = request.QuotationAmount;
+        quotation.UpdatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            sequenceNumber,
+            quotation.FreightVersion,
+            QuotationRules.GetActionType(
+                QuotationRules.QuotationAction.DriverModifyAmount),
+            previousAmount,
+            request.QuotationAmount,
+            (byte)previousStatus,
+            (byte)previousStatus,
+            driverUserId,
+            OperatorType.Driver,
+            request.Remark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 货主发起议价。
+    /// </summary>
+    public async Task<QuotationDto> ProposeNegotiationAsync(
+        long shipperUserId,
+        long quotationId,
+        ProposeNegotiationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.ProposedAmount <= 0)
+        {
+            throw new ArgumentException("议价金额必须大于零。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var quotation = await LoadQuotationForUpdateAsync(
+            quotationId,
+            cancellationToken);
+
+        await EnsureOperationByPublisherAsync(
+            quotation,
+            shipperUserId,
+            cancellationToken);
+
+        if (!QuotationRules.CanExecute(
+                quotation.QuotationStatus,
+                QuotationRules.QuotationAction.ShipperProposeNegotiation))
+        {
+            throw new InvalidOperationException(
+                "只有待货主确认状态的报价可以发起议价。");
+        }
+
+        var freight = await LoadQuotableFreightAsync(
+            quotation.FreightId,
+            cancellationToken);
+
+        QuotationRules.ValidateAmount(
+            freight.PricingType,
+            freight.ExpectedPrice,
+            request.ProposedAmount);
+
+        var now = DateTime.UtcNow;
+        var previousStatus = quotation.QuotationStatus;
+
+        // 货主提出议价金额不改写报价金额，
+        // 议价金额只存在于历史记录中，等待司机接受。
+        ApplyStatusChange(
+            quotation,
+            QuotationRules.QuotationAction.ShipperProposeNegotiation,
+            now);
+
+        quotation.NegotiationRound += 1;
+        quotation.LastNegotiatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            sequenceNumber,
+            quotation.FreightVersion,
+            QuotationRules.GetActionType(
+                QuotationRules.QuotationAction.ShipperProposeNegotiation),
+            quotation.QuotationAmount,
+            request.ProposedAmount,
+            (byte)previousStatus,
+            (byte)quotation.QuotationStatus,
+            shipperUserId,
+            OperatorType.Shipper,
+            request.Remark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 司机提出新的报价金额。
+    /// </summary>
+    public async Task<QuotationDto> CounterOfferAsync(
+        long driverUserId,
+        long quotationId,
+        CounterOfferRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.ProposedAmount <= 0)
+        {
+            throw new ArgumentException("还价金额必须大于零。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var quotation = await LoadQuotationForUpdateAsync(
+            quotationId,
+            cancellationToken);
+
+        await EnsureOperationByDriver(quotation, driverUserId);
+
+        if (!QuotationRules.CanExecute(
+                quotation.QuotationStatus,
+                QuotationRules.QuotationAction.DriverCounterOffer))
+        {
+            throw new InvalidOperationException(
+                "只有议价中状态的报价可以提出新金额。");
+        }
+
+        var freight = await LoadQuotableFreightAsync(
+            quotation.FreightId,
+            cancellationToken);
+
+        QuotationRules.ValidateAmount(
+            freight.PricingType,
+            freight.ExpectedPrice,
+            request.ProposedAmount);
+
+        var now = DateTime.UtcNow;
+        var previousAmount = quotation.QuotationAmount;
+        var previousStatus = quotation.QuotationStatus;
+
+        quotation.QuotationAmount = request.ProposedAmount;
+
+        ApplyStatusChange(
+            quotation,
+            QuotationRules.QuotationAction.DriverCounterOffer,
+            now);
+
+        quotation.NegotiationRound += 1;
+        quotation.LastNegotiatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            sequenceNumber,
+            quotation.FreightVersion,
+            QuotationRules.GetActionType(
+                QuotationRules.QuotationAction.DriverCounterOffer),
+            previousAmount,
+            request.ProposedAmount,
+            (byte)previousStatus,
+            (byte)quotation.QuotationStatus,
+            driverUserId,
+            OperatorType.Driver,
+            request.Remark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 司机接受货主当前提出的议价金额。
+    /// </summary>
+    public async Task<QuotationDto> AcceptShipperProposalAsync(
+        long driverUserId,
+        long quotationId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var quotation = await LoadQuotationForUpdateAsync(
+            quotationId,
+            cancellationToken);
+
+        await EnsureOperationByDriver(quotation, driverUserId);
+
+        if (!QuotationRules.CanExecute(
+                quotation.QuotationStatus,
+                QuotationRules.QuotationAction.DriverAcceptShipperProposal))
+        {
+            throw new InvalidOperationException(
+                "只有议价中状态的报价可以接受货主议价金额。");
+        }
+
+        // 读取货主最近一次提出的议价金额。
+        var proposal = await _dbContext.QuotationRecords
+            .AsNoTracking()
+            .Where(x =>
+                x.QuotationId == quotationId &&
+                x.ActionType ==
+                    QuotationActionType.ShipperNegotiationProposed)
+            .OrderByDescending(x => x.SequenceNumber)
+            .Select(x => (decimal?)x.CurrentAmount)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!proposal.HasValue)
+        {
+            throw new InvalidOperationException(
+                "货主尚未提出议价金额，无法接受。");
+        }
+
+        var freight = await LoadQuotableFreightAsync(
+            quotation.FreightId,
+            cancellationToken);
+
+        QuotationRules.ValidateAmount(
+            freight.PricingType,
+            freight.ExpectedPrice,
+            proposal.Value);
+
+        var now = DateTime.UtcNow;
+        var previousAmount = quotation.QuotationAmount;
+        var previousStatus = quotation.QuotationStatus;
+
+        quotation.QuotationAmount = proposal.Value;
+
+        ApplyStatusChange(
+            quotation,
+            QuotationRules.QuotationAction.DriverAcceptShipperProposal,
+            now);
+
+        quotation.LastNegotiatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            sequenceNumber,
+            quotation.FreightVersion,
+            QuotationRules.GetActionType(
+                QuotationRules.QuotationAction.DriverAcceptShipperProposal),
+            previousAmount,
+            proposal.Value,
+            (byte)previousStatus,
+            (byte)quotation.QuotationStatus,
+            driverUserId,
+            OperatorType.Driver,
+            "司机接受货主议价金额。",
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 货主接受报价。
+    /// </summary>
+    public async Task<QuotationDto> AcceptAsync(
+        long shipperUserId,
+        long quotationId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var quotation = await LoadQuotationForUpdateAsync(
+            quotationId,
+            cancellationToken);
+
+        await EnsureOperationByPublisherAsync(
+            quotation,
+            shipperUserId,
+            cancellationToken);
+
+        if (!QuotationRules.CanExecute(
+                quotation.QuotationStatus,
+                QuotationRules.QuotationAction.ShipperAccept))
+        {
+            throw new InvalidOperationException(
+                "当前报价状态不允许接受。");
+        }
+
+        var freight = await LoadQuotableFreightAsync(
+            quotation.FreightId,
+            cancellationToken);
+
+        // 版本一致性校验：
+        // 报价绑定的货源版本必须与货源当前版本一致。
+        if (quotation.FreightVersion != freight.FreightVersion)
+        {
+            throw new InvalidOperationException(
+                "货源内容已变更，该报价已失效，请等待司机重新报价。");
+        }
+
+        // 报价金额与币种有效性。
+        QuotationRules.ValidateAmount(
+            freight.PricingType,
+            freight.ExpectedPrice,
+            quotation.QuotationAmount);
+
+        QuotationRules.ValidateCurrency(
+            freight.CurrencyCode,
+            quotation.CurrencyCode);
+
+        // 司机与车辆资格仍然有效的校验。
+        var driver = await LoadQualifiedDriverAsync(
+            await ResolveDriverUserIdAsync(quotation.DriverId, cancellationToken),
+            cancellationToken);
+
+        var vehicle = await LoadQuotableVehicleAsync(
+            quotation.VehicleId,
+            cancellationToken);
+
+        if (vehicle.OwnerUserId != driver.UserId)
+        {
+            var hasAuthorization =
+                await _authorizationService.HasActiveAuthorizationAsync(
+                    driver.Id,
+                    vehicle.Id,
+                    null,
+                    cancellationToken);
+
+            if (!hasAuthorization)
+            {
+                throw new InvalidOperationException(
+                    "报价对应的车辆授权已失效。");
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        var previousStatus = quotation.QuotationStatus;
+
+        ApplyStatusChange(
+            quotation,
+            QuotationRules.QuotationAction.ShipperAccept,
+            now);
+
+        quotation.AcceptedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            sequenceNumber,
+            quotation.FreightVersion,
+            QuotationRules.GetActionType(
+                QuotationRules.QuotationAction.ShipperAccept),
+            quotation.QuotationAmount,
+            quotation.QuotationAmount,
+            (byte)previousStatus,
+            (byte)quotation.QuotationStatus,
+            shipperUserId,
+            OperatorType.Shipper,
+            "货主接受报价。",
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 货主拒绝报价。
+    /// </summary>
+    public async Task<QuotationDto> RejectAsync(
+        long shipperUserId,
+        long quotationId,
+        RejectQuotationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var quotation = await LoadQuotationForUpdateAsync(
+            quotationId,
+            cancellationToken);
+
+        await EnsureOperationByPublisherAsync(
+            quotation,
+            shipperUserId,
+            cancellationToken);
+
+        if (!QuotationRules.CanExecute(
+                quotation.QuotationStatus,
+                QuotationRules.QuotationAction.ShipperReject))
+        {
+            throw new InvalidOperationException(
+                "当前报价状态不允许拒绝。");
+        }
+
+        var now = DateTime.UtcNow;
+        var previousStatus = quotation.QuotationStatus;
+
+        ApplyStatusChange(
+            quotation,
+            QuotationRules.QuotationAction.ShipperReject,
+            now);
+
+        quotation.RejectedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            sequenceNumber,
+            quotation.FreightVersion,
+            QuotationRules.GetActionType(
+                QuotationRules.QuotationAction.ShipperReject),
+            quotation.QuotationAmount,
+            quotation.QuotationAmount,
+            (byte)previousStatus,
+            (byte)quotation.QuotationStatus,
+            shipperUserId,
+            OperatorType.Shipper,
+            request.Reason,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 司机撤回报价。
+    /// </summary>
+    public async Task<QuotationDto> WithdrawAsync(
+        long driverUserId,
+        long quotationId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var quotation = await LoadQuotationForUpdateAsync(
+            quotationId,
+            cancellationToken);
+
+        await EnsureOperationByDriver(quotation, driverUserId);
+
+        if (!QuotationRules.CanExecute(
+                quotation.QuotationStatus,
+                QuotationRules.QuotationAction.DriverWithdraw))
+        {
+            throw new InvalidOperationException(
+                "当前报价状态不允许撤回。");
+        }
+
+        var now = DateTime.UtcNow;
+        var previousStatus = quotation.QuotationStatus;
+
+        ApplyStatusChange(
+            quotation,
+            QuotationRules.QuotationAction.DriverWithdraw,
+            now);
+
+        quotation.WithdrawnAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            sequenceNumber,
+            quotation.FreightVersion,
+            QuotationRules.GetActionType(
+                QuotationRules.QuotationAction.DriverWithdraw),
+            quotation.QuotationAmount,
+            quotation.QuotationAmount,
+            (byte)previousStatus,
+            (byte)quotation.QuotationStatus,
+            driverUserId,
+            OperatorType.Driver,
+            "司机撤回报价。",
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 查询报价详情。
+    /// </summary>
+    public async Task<QuotationDto> GetAsync(
+        long requesterUserId,
+        long quotationId,
+        CancellationToken cancellationToken = default)
+    {
+        var quotation = await _dbContext.Quotations
+            .AsNoTracking()
+            .Where(x => x.Id == quotationId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (quotation is null)
+        {
+            throw new KeyNotFoundException("报价不存在。");
+        }
+
+        await EnsureVisibleAsync(quotation, requesterUserId, cancellationToken);
+
+        return MapToDto(quotation);
+    }
+
+    /// <summary>
+    /// 查询某货源收到的报价列表。
+    /// </summary>
+    public async Task<IReadOnlyList<QuotationDto>> GetByFreightAsync(
+        long requesterUserId,
+        long freightId,
+        CancellationToken cancellationToken = default)
+    {
+        var freight = await _dbContext.Freights
+            .AsNoTracking()
+            .Where(x => x.Id == freightId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (freight is null)
+        {
+            throw new KeyNotFoundException("货源不存在。");
+        }
+
+        var isPublisher = freight.PublisherUserId == requesterUserId;
+
+        var quotations = await _dbContext.Quotations
+            .AsNoTracking()
+            .Where(x => x.FreightId == freightId)
+            .OrderByDescending(x => x.SubmittedAt)
+            .ToListAsync(cancellationToken);
+
+        if (isPublisher)
+        {
+            return quotations.Select(MapToDto).ToList();
+        }
+
+        // 非发布人只能查看本人的报价。
+        var driver = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == requesterUserId)
+            .Select(x => (long?)x.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (driver is null)
+        {
+            return [];
+        }
+
+        return quotations
+            .Where(x => x.DriverId == driver.Value)
+            .Select(MapToDto)
+            .ToList();
+    }
+
+    /// <summary>
+    /// 加载可报价的货源。
+    /// 必须处于招募中、审核通过且未过期。
+    /// </summary>
+    private async Task<FreightSnapshot> LoadQuotableFreightAsync(
+        long freightId,
+        CancellationToken cancellationToken)
+    {
+        var freight = await _dbContext.Freights
+            .AsNoTracking()
+            .Where(x => x.Id == freightId)
+            .Select(x => new FreightSnapshot
+            {
+                Id = x.Id,
+                PublisherUserId = x.PublisherUserId,
+                FreightVersion = x.FreightVersion,
+                FreightStatus = x.FreightStatus,
+                AuditStatus = x.AuditStatus,
+                PricingType = x.PricingType,
+                ExpectedPrice = x.ExpectedPrice,
+                CurrencyCode = x.CurrencyCode,
+                VisibilityType = x.VisibilityType,
+                ExpiresAt = x.ExpiresAt
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (freight is null)
+        {
+            throw new InvalidOperationException("货源不存在。");
+        }
+
+        if (freight.FreightStatus != FreightStatus.Recruiting)
+        {
+            throw new InvalidOperationException(
+                "货源当前状态不允许报价。");
+        }
+
+        if (freight.AuditStatus != FreightAuditStatus.Approved)
+        {
+            throw new InvalidOperationException(
+                "货源尚未审核通过，不能报价。");
+        }
+
+        if (freight.ExpiresAt.HasValue
+            && freight.ExpiresAt.Value <= DateTime.UtcNow)
+        {
+            throw new InvalidOperationException("货源已过期，不能报价。");
+        }
+
+        return freight;
+    }
+
+    /// <summary>
+    /// 校验司机对货源的可见性。
+    /// 仅指定司机可见的货源，只有在指定名单中的司机才能报价。
+    /// </summary>
+    /// <param name="freight">货源快照。</param>
+    /// <param name="driverId">司机档案标识。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    private async Task EnsureFreightVisibleAsync(
+        FreightSnapshot freight,
+        long driverId,
+        CancellationToken cancellationToken)
+    {
+        if (freight.VisibilityType == FreightVisibilityType.Public)
+        {
+            return;
+        }
+
+        var isTarget = await _dbContext.FreightTargets
+            .AsNoTracking()
+            .AnyAsync(
+                x => x.FreightId == freight.Id
+                     && x.TargetDriverId == driverId,
+                cancellationToken);
+
+        if (!isTarget)
+        {
+            throw new InvalidOperationException(
+                "该货源未对当前司机开放，不能报价。");
+        }
+    }
+
+    /// <summary>
+    /// 加载具备报价资格的司机。
+    /// </summary>
+    private async Task<DriverSnapshot> LoadQualifiedDriverAsync(
+        long driverUserId,
+        CancellationToken cancellationToken)
+    {
+        var qualification = await _qualificationService.EvaluateAsync(
+            driverUserId,
+            cancellationToken);
+
+        if (!qualification.IsQualified)
+        {
+            throw new InvalidOperationException(
+                $"不满足报价资格：{string.Join("、", qualification.FailedItems)}。");
+        }
+
+        return new DriverSnapshot
+        {
+            Id = qualification.DriverId!.Value,
+            UserId = driverUserId
+        };
+    }
+
+    /// <summary>
+    /// 加载可报价的车辆。
+    /// </summary>
+    private async Task<VehicleSnapshot> LoadQuotableVehicleAsync(
+        long vehicleId,
+        CancellationToken cancellationToken)
+    {
+        var vehicle = await _dbContext.Vehicles
+            .AsNoTracking()
+            .Where(x => x.Id == vehicleId)
+            .Select(x => new VehicleSnapshot
+            {
+                Id = x.Id,
+                OwnerUserId = x.OwnerUserId,
+                PlateNumber = x.PlateNumber,
+                VehicleType = x.VehicleType,
+                VehicleLength = x.VehicleLength,
+                LoadWeight = x.LoadWeight,
+                VehicleStatus = x.VehicleStatus,
+                AuditStatus = x.AuditStatus
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (vehicle is null)
+        {
+            throw new InvalidOperationException("车辆不存在。");
+        }
+
+        if (vehicle.VehicleStatus != VehicleStatus.Normal)
+        {
+            throw new InvalidOperationException(
+                "车辆当前状态不可用于报价。");
+        }
+
+        if (vehicle.AuditStatus != VehicleAuditStatus.Approved)
+        {
+            throw new InvalidOperationException(
+                "车辆尚未审核通过，不能用于报价。");
+        }
+
+        return vehicle;
+    }
+
+    /// <summary>
+    /// 加载报价并锁定行。
+    /// </summary>
+    private async Task<Quotation> LoadQuotationForUpdateAsync(
+        long quotationId,
+        CancellationToken cancellationToken)
+    {
+        var quotation = await _dbContext.Quotations
+            .FromSql(
+                $"""
+                 SELECT * FROM dbo.Quotations WITH (UPDLOCK, ROWLOCK)
+                 WHERE Id = {quotationId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (quotation is null)
+        {
+            throw new KeyNotFoundException("报价不存在。");
+        }
+
+        return quotation;
+    }
+
+    /// <summary>
+    /// 校验操作人是报价对应的司机。
+    /// </summary>
+    private async Task EnsureOperationByDriver(
+        Quotation quotation,
+        long driverUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var ownerUserId = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.Id == quotation.DriverId)
+            .Select(x => (long?)x.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (ownerUserId != driverUserId)
+        {
+            throw new InvalidOperationException(
+                "只有报价对应的司机可以执行该操作。");
+        }
+    }
+
+    /// <summary>
+    /// 校验操作人是货源发布人。
+    /// </summary>
+    private async Task EnsureOperationByPublisherAsync(
+        Quotation quotation,
+        long shipperUserId,
+        CancellationToken cancellationToken)
+    {
+        var publisherUserId = await _dbContext.Freights
+            .AsNoTracking()
+            .Where(x => x.Id == quotation.FreightId)
+            .Select(x => (long?)x.PublisherUserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (publisherUserId != shipperUserId)
+        {
+            throw new InvalidOperationException(
+                "只有货源发布人可以执行该操作。");
+        }
+    }
+
+    /// <summary>
+    /// 校验请求人对报价的可见性。
+    /// 发布人、报价司机可见；其他人不可见。
+    /// </summary>
+    private async Task EnsureVisibleAsync(
+        Quotation quotation,
+        long requesterUserId,
+        CancellationToken cancellationToken)
+    {
+        var publisherUserId = await _dbContext.Freights
+            .AsNoTracking()
+            .Where(x => x.Id == quotation.FreightId)
+            .Select(x => (long?)x.PublisherUserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (publisherUserId == requesterUserId)
+        {
+            return;
+        }
+
+        await EnsureOperationByDriver(
+            quotation,
+            requesterUserId,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 解析司机档案对应的用户标识。
+    /// </summary>
+    private async Task<long> ResolveDriverUserIdAsync(
+        long driverId,
+        CancellationToken cancellationToken)
+    {
+        var userId = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.Id == driverId)
+            .Select(x => (long?)x.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (!userId.HasValue)
+        {
+            throw new InvalidOperationException("司机档案不存在。");
+        }
+
+        return userId.Value;
+    }
+
+    /// <summary>
+    /// 应用状态变更并同步待处理名额标识。
+    /// </summary>
+    private static void ApplyStatusChange(
+        Quotation quotation,
+        QuotationRules.QuotationAction action,
+        DateTime now)
+    {
+        quotation.QuotationStatus =
+            QuotationRules.GetTargetStatus(action);
+
+        quotation.IsActive =
+            QuotationRules.RequiresActiveFlag(quotation.QuotationStatus);
+
+        quotation.UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// 判断异常是否为唯一约束冲突。
+    /// </summary>
+    private static bool IsUniqueConstraintViolation(
+        DbUpdateException exception)
+    {
+        return exception.InnerException is SqlException sqlException
+               && sqlException.Number is 2601 or 2627;
+    }
+
+    /// <summary>
+    /// 生成报价编号。
+    /// </summary>
+    private static string GenerateQuotationNo()
+    {
+        return $"Q{DateTime.UtcNow:yyyyMMddHHmmss}"
+               + $"{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+    }
+
+    /// <summary>
+    /// 映射报价实体为 DTO。
+    /// </summary>
+    private static QuotationDto MapToDto(Quotation quotation)
+    {
+        return new QuotationDto
+        {
+            Id = quotation.Id,
+            QuotationNo = quotation.QuotationNo,
+            FreightId = quotation.FreightId,
+            DriverId = quotation.DriverId,
+            VehicleId = quotation.VehicleId,
+            FreightVersion = quotation.FreightVersion,
+            QuotationAmount = quotation.QuotationAmount,
+            CurrencyCode = quotation.CurrencyCode,
+            QuotationRemark = quotation.QuotationRemark,
+            QuotationStatus = quotation.QuotationStatus,
+            NegotiationRound = quotation.NegotiationRound,
+            IsActive = quotation.IsActive,
+            SubmittedAt = quotation.SubmittedAt,
+            LastNegotiatedAt = quotation.LastNegotiatedAt,
+            AcceptedAt = quotation.AcceptedAt,
+            RejectedAt = quotation.RejectedAt,
+            WithdrawnAt = quotation.WithdrawnAt,
+            InvalidatedAt = quotation.InvalidatedAt,
+            VehiclePlateNumberSnapshot = quotation.VehiclePlateNumberSnapshot,
+            VehicleTypeSnapshot = quotation.VehicleTypeSnapshot,
+            VehicleLengthSnapshot = quotation.VehicleLengthSnapshot,
+            VehicleLoadWeightSnapshot = quotation.VehicleLoadWeightSnapshot,
+            CreatedAt = quotation.CreatedAt,
+            UpdatedAt = quotation.UpdatedAt
+        };
+    }
+
+    /// <summary>
+    /// 货源快照。
+    /// </summary>
+    private sealed class FreightSnapshot
+    {
+        public long Id { get; init; }
+
+        public long PublisherUserId { get; init; }
+
+        public int FreightVersion { get; init; }
+
+        public FreightStatus FreightStatus { get; init; }
+
+        public FreightAuditStatus AuditStatus { get; init; }
+
+        public FreightPricingType PricingType { get; init; }
+
+        public decimal? ExpectedPrice { get; init; }
+
+        public string CurrencyCode { get; init; } = "CNY";
+
+        public FreightVisibilityType VisibilityType { get; init; }
+
+        public DateTime? ExpiresAt { get; init; }
+    }
+
+    /// <summary>
+    /// 司机快照。
+    /// </summary>
+    private sealed class DriverSnapshot
+    {
+        public long Id { get; init; }
+
+        public long UserId { get; init; }
+    }
+
+    /// <summary>
+    /// 车辆快照。
+    /// </summary>
+    private sealed class VehicleSnapshot
+    {
+        public long Id { get; init; }
+
+        public long OwnerUserId { get; init; }
+
+        public string PlateNumber { get; init; } = null!;
+
+        public VehicleType VehicleType { get; init; }
+
+        public decimal? VehicleLength { get; init; }
+
+        public decimal? LoadWeight { get; init; }
+
+        public VehicleStatus VehicleStatus { get; init; }
+
+        public VehicleAuditStatus AuditStatus { get; init; }
+    }
+}

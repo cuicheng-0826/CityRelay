@@ -51,7 +51,6 @@ public sealed class QuotationRecordConfiguration : IEntityTypeConfiguration<Quot
             .IsRequired();
 
         builder.Property(x => x.ActionType)
-            .HasConversion<byte>()
             .IsRequired();
 
         builder.Property(x => x.PreviousAmount)

@@ -7,6 +7,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Quotations;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Freights;
@@ -24,13 +25,16 @@ public sealed class FreightManagementService : IFreightManagementService
 
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _cryptoService;
+    private readonly QuotationRecordWriter _quotationRecordWriter;
 
     public FreightManagementService(
         CityRelayDbContext dbContext,
-        SecurityCryptoService cryptoService)
+        SecurityCryptoService cryptoService,
+        QuotationRecordWriter quotationRecordWriter)
     {
         _dbContext = dbContext;
         _cryptoService = cryptoService;
+        _quotationRecordWriter = quotationRecordWriter;
     }
 
     public async Task<long> CreateAsync(
@@ -622,10 +626,13 @@ public sealed class FreightManagementService : IFreightManagementService
 
         foreach (var quotation in quotations)
         {
-            var sequenceNumber = await _dbContext.QuotationRecords
-                .Where(x => x.QuotationId == quotation.Id)
-                .Select(x => (int?)x.SequenceNumber)
-                .MaxAsync(cancellationToken) ?? 0;
+            // 历史序号必须并发安全：
+            // 委托统一写入器锁定报价主记录后分配序号，
+            // 不使用无锁的 MAX(SequenceNumber)+1。
+            var sequenceNumber =
+                await _quotationRecordWriter.AllocateSequenceNumberAsync(
+                    quotation.Id,
+                    cancellationToken);
 
             var previousStatus = quotation.QuotationStatus;
 
@@ -634,24 +641,19 @@ public sealed class FreightManagementService : IFreightManagementService
             quotation.IsActive = false;
             quotation.UpdatedAt = now;
 
-            var record = new QuotationRecord
-            {
-                RecordNo = GenerateRecordNo(),
-                QuotationId = quotation.Id,
-                SequenceNumber = sequenceNumber + 1,
-                FreightVersion = oldVersion,
-                ActionType = QuotationActionType.SystemInvalidated,
-                PreviousAmount = quotation.QuotationAmount,
-                CurrentAmount = quotation.QuotationAmount,
-                PreviousStatus = (byte)previousStatus,
-                CurrentStatus = (byte)QuotationStatus.Invalidated,
-                OperatorUserId = null,
-                OperatorType = OperatorType.System,
-                Remark = "货源版本变更，报价自动失效。",
-                CreatedAt = now
-            };
-
-            _dbContext.QuotationRecords.Add(record);
+            _quotationRecordWriter.Write(
+                quotation.Id,
+                sequenceNumber,
+                oldVersion,
+                QuotationActionType.SystemInvalidated,
+                quotation.QuotationAmount,
+                quotation.QuotationAmount,
+                (byte)previousStatus,
+                (byte)QuotationStatus.Invalidated,
+                null,
+                OperatorType.System,
+                "货源版本变更，报价自动失效。",
+                now);
         }
     }
 

@@ -17,7 +17,7 @@
 Id | BIGINT IDENTITY(1,1) | NO | 自动生成 | 主键
 TraceId | VARCHAR(64) | NO | 服务端生成 | 请求/任务链路标识
 ActorUserId | BIGINT | YES | NULL | 操作主体用户；系统任务可空
-ActorType | TINYINT | NO | 无 | 1用户、2管理员、3系统
+ActorType | TINYINT | NO | 无 | 1普通用户、2平台后台管理员、3系统
 ModuleCode | VARCHAR(50) | NO | 无 | 模块编码
 ActionCode | VARCHAR(100) | NO | 无 | 操作编码
 ResourceType | VARCHAR(50) | YES | NULL | 资源类型

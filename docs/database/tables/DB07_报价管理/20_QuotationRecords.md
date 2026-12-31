@@ -25,7 +25,7 @@ CurrentAmount | DECIMAL(18,2) | YES | NULL | 操作后金额
 PreviousStatus | TINYINT | YES | NULL | 操作前状态
 CurrentStatus | TINYINT | YES | NULL | 操作后状态
 OperatorUserId | BIGINT | YES | NULL | 操作人
-OperatorType | TINYINT | NO | 无 | 1货主、2司机、3管理员、4系统
+OperatorType | TINYINT | NO | 无 | 1司机、2货主、3系统、4平台后台管理员
 Remark | NVARCHAR(500) | YES | NULL | 操作说明
 CreatedAt | DATETIME2(3) | NO | SYSUTCDATETIME() | 操作时间
 

@@ -316,6 +316,37 @@ public sealed class DriverVehicleAuthorizationService
     }
 
     /// <summary>
+    /// 判断指定司机与车辆之间是否存在有效授权。
+    /// </summary>
+    public async Task<bool> HasActiveAuthorizationAsync(
+        long driverId,
+        long vehicleId,
+        DateTime? at = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (driverId <= 0 || vehicleId <= 0)
+        {
+            return false;
+        }
+
+        var moment = at ?? DateTime.UtcNow;
+
+        // 半开区间 [StartAt, EndAt)：
+        // StartAt <= moment AND (EndAt 为空 OR EndAt > moment)。
+        return await _dbContext.DriverVehicles
+            .AsNoTracking()
+            .AnyAsync(
+                x =>
+                    x.DriverId == driverId &&
+                    x.VehicleId == vehicleId &&
+                    x.AuthorizationStatus ==
+                        DriverVehicleAuthorizationStatus.Active &&
+                    x.StartAt <= moment &&
+                    (!x.EndAt.HasValue || x.EndAt.Value > moment),
+                cancellationToken);
+    }
+
+    /// <summary>
     /// 获取指定司机与车辆组合的事务级应用锁。
     /// </summary>
     private async Task AcquireAuthorizationLockAsync(

@@ -71,7 +71,6 @@ public sealed class QuotationConfiguration : IEntityTypeConfiguration<Quotation>
             .HasMaxLength(500);
 
         builder.Property(x => x.QuotationStatus)
-            .HasConversion<byte>()
             .HasDefaultValue(QuotationStatus.PendingShipperConfirmation)
             .IsRequired();
 
