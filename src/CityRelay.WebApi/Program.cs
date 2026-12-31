@@ -1,11 +1,13 @@
 using CityRelay.Application.Auth;
 using CityRelay.Application.Drivers;
+using CityRelay.Application.Freights;
 using CityRelay.Application.Users;
 using CityRelay.Application.Vehicles;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Auth;
 using CityRelay.Infrastructure.Services.Drivers;
+using CityRelay.Infrastructure.Services.Freights;
 using CityRelay.Infrastructure.Services.Users;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.WebApi.Infrastructure;
@@ -78,6 +80,11 @@ builder.Services.AddScoped<IDriverVehicleAuthorizationService, DriverVehicleAuth
 builder.Services.AddScoped<IVehicleManagementService, VehicleManagementService>();
 builder.Services.AddScoped<IVehicleCertificateService, VehicleCertificateService>();
 builder.Services.AddScoped<IVehicleAuditService, VehicleAuditService>();
+builder.Services.AddScoped<IFreightManagementService, FreightManagementService>();
+builder.Services.AddScoped<IFreightAuditService, FreightAuditService>();
+builder.Services.AddScoped<IFreightTargetService, FreightTargetService>();
+builder.Services.AddScoped<IFreightAttachmentService, FreightAttachmentService>();
+builder.Services.AddScoped<IFreightBrowseService, FreightBrowseService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 

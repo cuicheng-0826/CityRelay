@@ -52,6 +52,33 @@ public sealed class SecurityCryptoService
     }
 
     /// <summary>
+    /// 解密由 <see cref="EncryptSensitive"/> 生成的密文。
+    /// 密文布局：nonce（12 字节）+ tag（16 字节）+ 正文。
+    /// </summary>
+    public string DecryptSensitive(byte[] ciphertext)
+    {
+        ArgumentNullException.ThrowIfNull(ciphertext);
+
+        const int nonceSize = 12;
+        const int tagSize = 16;
+
+        if (ciphertext.Length < nonceSize + tagSize)
+        {
+            throw new CryptographicException("密文长度不足，无法解密。");
+        }
+
+        var nonce = ciphertext.AsSpan(0, nonceSize);
+        var tag = ciphertext.AsSpan(nonceSize, tagSize);
+        var cipherBytes = ciphertext.AsSpan(nonceSize + tagSize);
+        var plainBytes = new byte[cipherBytes.Length];
+
+        using var aes = new AesGcm(_aesKeyBytes, AesGcm.TagByteSizes.MaxSize);
+        aes.Decrypt(nonce, cipherBytes, tag, plainBytes);
+
+        return Encoding.UTF8.GetString(plainBytes);
+    }
+
+    /// <summary>
     /// 生成高熵 Refresh Token 明文（仅返回客户端，不入库）。
     /// </summary>
     public string GenerateRefreshToken()

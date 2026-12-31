@@ -65,7 +65,8 @@ CityRelay/
   - [r3-1-initial-implementation](docs/openspec/changes/r3-1-initial-implementation/README.md)：R3.1 基线导入变更。
   - [db05-vehicle-authorization-service](docs/openspec/changes/db05-vehicle-authorization-service/proposal.md)：司机车辆授权服务与测试体系完善（含 `design.md`、`tasks.md` 及 spec delta）。
   - [auth-profile-and-vehicle-audit](docs/openspec/changes/auth-profile-and-vehicle-audit/proposal.md)：JWT 认证管道、用户资料与身份管理、车辆资料审核与枚举统一。
-  - [driver-profile-and-certificate](docs/openspec/changes/driver-profile-and-certificate/proposal.md)：**当前进行中**，司机档案、司机资料审核、司机证件与司机资格判定（含 `design.md`、`tasks.md` 及 spec delta）。
+  - [driver-profile-and-certificate](docs/openspec/changes/driver-profile-and-certificate/proposal.md)：司机档案、司机资料审核、司机证件与司机资格判定（含 `design.md`、`tasks.md` 及 spec delta），四项业务语义已确认并固化。
+  - [freight-publishing-and-audit](docs/openspec/changes/freight-publishing-and-audit/proposal.md)：**当前进行中**，货源档案管理、货源资料审核、指定司机名单、货源附件、货源浏览与可见性、货源版本递增与旧报价失效（含 `design.md`、`tasks.md` 及 spec delta）。
 
 **文档冲突处理**：当不同文档存在冲突时，按 [docs/openspec/docs/09-AI开发交接指南.md](docs/openspec/docs/09-AI开发交接指南.md) 第 3 节优先级处理，并显式列出差异，不得自行隐藏或补造业务规则。
 
@@ -96,7 +97,7 @@ CityRelay/
 | DB03 角色权限 | 4 | 4 | `Role`、`Permission`、`UserRole`、`RolePermission` |
 | DB04 司机管理 | 3 | 3 | `Driver`、`DriverCertificate`、`DriverAuditRecord` |
 | DB05 车辆管理 | 4 | 4 | `Vehicle`、`VehicleCertificate`、`DriverVehicle`、`VehicleAuditRecord` |
-| DB06 货源管理 | 4 | 4 | 实体与配置已落地，业务服务未实现 |
+| DB06 货源管理 | 4 | 4 | `Freight`、`FreightTarget`、`FreightAttachment`、`FreightAuditRecord`，业务服务已实现 |
 | DB07 报价管理 | 2 | 2 | 实体与配置已落地，业务服务未实现 |
 | DB08 撮合成交记录 | 2 | 2 | 实体与配置已落地，业务服务未实现 |
 | DB13 系统基础设施 | 3 | 3 | `FileRecord`、`SystemConfiguration`、`AuditLog` |
@@ -117,9 +118,15 @@ CityRelay/
 - **司机资料审核**：`IDriverAuditService` / `DriverAuditService` 实现提交审核、通过、拒绝、待审核分页与审核历史；司机状态更新与 `DriverAuditRecords` 新增同事务提交，重新提交使用独立的 `Resubmitted` 动作。**注意：后台 RBAC 权限判定尚未实现，审核接口当前只校验审核人账户有效性。**
 - **司机证件管理**：`IDriverCertificateService` / `DriverCertificateService` 实现证件新增、修改、换发新版本、提交审核、通过、拒绝与版本列表查询；证件号码以 AES-256-GCM 密文保存并附带密钥 HMAC-SHA256 摘要用于查重，明文不落库；换发保留旧版本且不改写其审核结果；证件正反面附件为选填，提交附件时校验文件存在、分类、状态与归属。
 - **司机资格判定**：`IDriverQualificationService` / `DriverQualificationService` 输出司机报价资格结论与逐项依据（账户状态、档案存在性、司机状态、审核状态、必要证件）；未审核、已拒绝与已过期的证件一律不参与判定（规则见 `DriverQualificationRules`）。**一期必备证件（已确认）为身份证 + 驾驶证**，从业资格证非必备项，系统仍支持其管理与审核。
-- **Web API**：`GET /health`、`GET /api/health`、认证接口、车辆与车辆审核接口、用户资料与身份接口、司机档案/司机审核/司机证件接口；`WeatherForecastController` 模板残留已清理。
+- **货源档案管理**：`IFreightManagementService` / `FreightManagementService` 实现发布货源（唯一 `FreightNo`、初始版本 1、状态草稿）、查询本人货源与分页、修改货源、货源业务状态变更（暂停、恢复、下架、置过期）；起点地址、终点地址、装货电话、卸货电话以 AES-256-GCM 密文存储；修改采用全量替换语义，敏感字段未携带时保留原值；修改后强制重置审核状态为未提交。装货时间类型、定价模式、货源可见范围为必填枚举，服务层在写库前校验取值合法性（基线 `CHECK` 约束只接受 1–3）。
+- **货源资料审核**：`IFreightAuditService` / `FreightAuditService` 实现提交审核、通过、拒绝、待审核分页与审核历史；拒绝强制校验审核意见非空；重新提交使用独立的 `Resubmitted` 动作；审核记录留存动作发生时的货源版本。**注意：后台 RBAC 权限判定尚未实现，审核接口当前只校验审核人账户有效性。**
+- **指定司机名单**：`IFreightTargetService` / `FreightTargetService` 实现添加、移除与查询指定司机；公开可见的货源拒绝维护名单；司机不存在或已注销时拒绝添加；同一司机不可重复添加；指定司机模式下名单为空时拒绝提交审核。
+- **货源附件**：`IFreightAttachmentService` / `FreightAttachmentService` 实现添加、移除与查询货源附件；校验文件存在、文件分类、文件状态、文件归属与货源归属；同一货源不可重复关联同一文件；移除附件只解关联，不删除文件本体。
+- **货源浏览与可见性**：`IFreightBrowseService` / `FreightBrowseService` 实现货源分页浏览（仅招募中、审核通过、未过期）与货源详情；公开、指定司机、公开并指定司机优先三种可见范围均已实现，指定司机名单内的货源优先排序；发布人可见全部敏感信息，司机仅可见起点地址与装货联系电话，终点地址与卸货联系电话对司机恒为 `null`。
+- **货源版本与旧报价失效**：修改影响报价条件的字段时递增 `FreightVersion`，并在同一事务内将旧版本未完成报价（待货主确认、议价中）置为失效并写入报价历史。`FreightVersion` 属于唯一键 `UQ_Freights_DealMatch` 且被成交复合外键引用，EF Core 变更跟踪禁止修改键属性，因此版本递增改用带 `RowVersion` 谓词的 `ExecuteUpdate` 实现；`RowVersion` 仅作乐观并发令牌，不替代业务版本。
+- **Web API**：`GET /health`、`GET /api/health`、认证接口、车辆与车辆审核接口、用户资料与身份接口、司机档案/司机审核/司机证件接口、货源档案/货源审核/指定司机/货源附件/货源浏览接口；`WeatherForecastController` 模板残留已清理。
 
-**尚未实现**：后台 RBAC 服务（角色/权限判定）、货源发布与审核、报价与议价、成交记录、文件管理与审计写入、`PlatformRoleCodes`、`DomainValidationLimits`、前端工程。
+**尚未实现**：后台 RBAC 服务（角色/权限判定）、报价与议价、成交记录、文件管理与审计写入、`PlatformRoleCodes`、`DomainValidationLimits`、前端工程。
 
 > 2026-12-30 复测：EF Core 模型与 R3.1 基线差异已从 262 处收敛至 **0 处**（表、列、外键、索引、CHECK 全部一致；默认约束命名差异经确认作为已知差异保留）。原 CON-001/002/003 三处语义冲突已全部按基线在代码侧解决。明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11 节。
 
@@ -177,13 +184,13 @@ dotnet run --project src/CityRelay.WebApi
 | 项目 | 结果 |
 | --- | --- |
 | `dotnet build CityRelay.sln --no-incremental` | 成功，0 错误、0 警告（此前 18 个 CS8602 警告已修复） |
-| `CityRelay.UnitTests` | 26 通过 / 0 失败 / 19 跳过（总计 45；跳过的 19 项为车辆管理用例，未配置测试库时按既有约定 Inconclusive） |
-| `CityRelay.IntegrationTests` | 131 通过 / 0 失败（本地 SQL Server 独立测试库，含认证链路、车辆证件、车辆审核、用户资料与身份管理、JWT 管道、司机档案/审核/证件/资格判定及四项确认语义回归） |
+| `CityRelay.UnitTests` | **72 通过 / 0 失败 / 0 跳过**（总计 72；配置测试库后原先跳过的 19 项车辆管理用例一并执行通过；货源规则单元测试 27 项） |
+| `CityRelay.IntegrationTests` | **185 通过 / 0 失败 / 0 跳过**（总计 185；本地 SQL Server 独立测试库，含认证链路、车辆证件、车辆审核、用户资料与身份管理、JWT 管道、司机档案/审核/证件/资格判定及四项确认语义回归，以及货源档案管理/审核/指定司机/附件/浏览/版本失效共 54 项） |
 | R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`，12-29） | 执行成功，25 张表全部创建；`02_建库后结构核验.sql` 全部通过 |
 | 初始 Migration `20261230091620_InitialCreate`（`CityRelay_Migration_Verify`，12-30） | 脚本实际执行成功；`02_建库后结构核验.sql` 全部通过；与基线逐项比对差异归零 |
-| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/` 下执行） | 12/12 通过（8 个基线 spec + 4 个 change），0 失败 0 警告 |
-| `dotnet ef migrations has-pending-model-changes` | 无待变更（司机状态枚举化未产生结构差异） |
-| EF Core 模型 vs R3.1 基线比对（2026-12-30 四次复测） | **0 处差异**（表/列/外键/索引/CHECK 全部一致），司机模块枚举化后回归复测仍为 0 |
+| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/openspec` 下执行） | **13/13 通过**（8 个基线 spec + 5 个 change），0 失败 0 警告 |
+| `dotnet ef migrations has-pending-model-changes` | 无待变更（货源模块枚举化未产生结构差异） |
+| EF Core 模型 vs R3.1 基线比对（2026-12-30 第五次复测，货源模块枚举化后重建模型库与迁移库） | **0 处差异**（表/列/外键/索引/CHECK 全部一致），对象计数三方一致：25 表 / 354 列 / 56 外键 / 95 索引 / 72 CHECK / 66 默认约束 |
 
 > 结构层面已验证通过：模型库与迁移库均与 R3.1 基线逐项比对差异归零。唯一保留的已知差异是 66 个默认值约束的命名（基线 `DF_Table_Column` vs EF 自动 `DF__Table__Column__hash`，取值语义等价），经确认接受，见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11.5 节。目标部署环境仍需按 `docs/database/sql/README.md` 复验。
 
@@ -205,10 +212,11 @@ dotnet run --project src/CityRelay.WebApi
 - [x] **P1** 实现登录身份绑定/解绑、用户资料管理与账户注销（撤销全部会话但保留身份绑定）。
 - [x] **P1** 实现司机管理：司机档案（建立/查询/修改/状态变更）、司机资料审核（提交/通过/拒绝/待审核分页/审核历史）、司机证件（新增/修改/换发/证件审核/版本查询）、司机资格判定；司机状态枚举化后 EF 模型与基线差异仍为 0。
 - [x] **P1** 确认司机模块四项业务语义（一期必备证件为身份证 + 驾驶证；资料修改强制重置审核状态；用户侧仅可自行注销、禁用为平台侧动作；证件正反面附件选填），规范与实现已按确认结论固化，见 [proposal.md](docs/openspec/changes/driver-profile-and-certificate/proposal.md) 第 5 节。
+- [x] **P1** 实现货源管理（DB06）：货源档案管理（发布/查询/修改/状态变更）、货源资料审核（提交/通过/拒绝/重新提交/待审核分页/审核历史）、指定司机名单、货源附件、货源浏览与可见性、货源版本递增与旧报价失效；货源模块枚举化后 EF 模型与基线差异仍为 0。
 - [x] 修复 `VehicleCertificateServiceTests.cs` 的 18 个 CS8602 可空警告（改用既有 `GetDatabase()` 辅助方法，未配置 SQL Server 时按 Inconclusive 处理）。
 - [x] 清理模板残留 `WeatherForecastController` 与 `WeatherForecast`。
 - [ ] **P1** 后台 RBAC 角色权限判定：审核接口当前只校验审核人账户有效性，角色权限服务落地后必须补齐；届时开放司机禁用与恢复正常的平台侧入口。
-- [ ] 实现货源发布与审核、报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
+- [ ] 实现报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
 - [ ] 确认 `FileRecords.FileCategory` 6—9、`FileRecords.FileStatus = 3`、
       `QuotationRecords/FreightDealRecords.OperatorType` 1—4 的业务语义（当前为占位或推定值，见 [08-已知限制](docs/openspec/docs/08-已知限制与待验证事项.md)）。
-- [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`、`driver-profile-and-certificate`）。
+- [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`、`driver-profile-and-certificate`、`freight-publishing-and-audit`）。

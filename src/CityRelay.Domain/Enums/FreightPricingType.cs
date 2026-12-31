@@ -3,7 +3,7 @@
 /// <summary>
 /// 货源价格模式。
 /// </summary>
-public enum FreightPricingType
+public enum FreightPricingType : byte
 {
     /// <summary>
     /// 固定价格。

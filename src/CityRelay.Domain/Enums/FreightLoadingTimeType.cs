@@ -3,7 +3,7 @@
 /// <summary>
 /// 货源装货时间类型。
 /// </summary>
-public enum FreightLoadingTimeType
+public enum FreightLoadingTimeType : byte
 {
     /// <summary>
     /// 指定时间段。

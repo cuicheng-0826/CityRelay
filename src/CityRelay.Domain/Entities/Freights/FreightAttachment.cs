@@ -1,4 +1,5 @@
 using CityRelay.Domain.Entities.Infrastructure;
+using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Freights;
 
@@ -14,7 +15,7 @@ public class FreightAttachment
 
     public long FileId { get; set; }
 
-    public byte AttachmentType { get; set; }
+    public FreightAttachmentType AttachmentType { get; set; }
 
     public int SortOrder { get; set; }
 

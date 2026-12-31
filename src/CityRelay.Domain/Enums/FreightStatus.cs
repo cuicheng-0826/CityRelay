@@ -3,7 +3,7 @@
 /// <summary>
 /// 货源业务状态。
 /// </summary>
-public enum FreightStatus
+public enum FreightStatus : byte
 {
     Draft = 1,
     PendingAudit = 2,

@@ -19,9 +19,9 @@ public class FreightAuditRecord
 
     public AuditActionType AuditAction { get; set; }
 
-    public byte? PreviousAuditStatus { get; set; }
+    public FreightAuditStatus? PreviousAuditStatus { get; set; }
 
-    public byte CurrentAuditStatus { get; set; }
+    public FreightAuditStatus CurrentAuditStatus { get; set; }
 
     public string? AuditRemark { get; set; }
 

@@ -136,7 +136,6 @@ public sealed class FreightConfiguration : IEntityTypeConfiguration<Freight>
             .HasColumnType("varbinary(512)");
 
         builder.Property(x => x.LoadingTimeType)
-            .HasConversion<byte>()
             .IsRequired();
 
         builder.Property(x => x.LoadingStartAt)
@@ -155,7 +154,6 @@ public sealed class FreightConfiguration : IEntityTypeConfiguration<Freight>
             .HasColumnType("decimal(10,3)");
 
         builder.Property(x => x.PricingType)
-            .HasConversion<byte>()
             .IsRequired();
 
         builder.Property(x => x.ExpectedPrice)
@@ -167,17 +165,14 @@ public sealed class FreightConfiguration : IEntityTypeConfiguration<Freight>
             .IsRequired();
 
         builder.Property(x => x.VisibilityType)
-            .HasConversion<byte>()
             .HasDefaultValue(FreightVisibilityType.Public)
             .IsRequired();
 
         builder.Property(x => x.FreightStatus)
-            .HasConversion<byte>()
             .HasDefaultValue(FreightStatus.Draft)
             .IsRequired();
 
         builder.Property(x => x.AuditStatus)
-            .HasConversion<byte>()
             .HasDefaultValue(FreightAuditStatus.NotSubmitted)
             .IsRequired();
 

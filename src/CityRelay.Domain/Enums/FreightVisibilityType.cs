@@ -3,7 +3,7 @@
 /// <summary>
 /// 货源可见范围。
 /// </summary>
-public enum FreightVisibilityType
+public enum FreightVisibilityType : byte
 {
     /// <summary>
     /// 公开。
