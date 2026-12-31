@@ -4,7 +4,7 @@
 /// 撮合成交记录状态。
 /// 成交记录不代表运输订单。
 /// </summary>
-public enum FreightDealStatus
+public enum FreightDealStatus : byte
 {
     /// <summary>
     /// 成交有效。

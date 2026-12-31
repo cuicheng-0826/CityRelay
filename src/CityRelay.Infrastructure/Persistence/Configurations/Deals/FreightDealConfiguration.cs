@@ -70,7 +70,6 @@ public sealed class FreightDealConfiguration : IEntityTypeConfiguration<FreightD
             .IsRequired();
 
         builder.Property(x => x.DealStatus)
-            .HasConversion<byte>()
             .HasDefaultValue(FreightDealStatus.Active)
             .IsRequired();
 

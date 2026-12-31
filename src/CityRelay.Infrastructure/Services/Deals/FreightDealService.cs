@@ -1,0 +1,620 @@
+using CityRelay.Application.Deals;
+using CityRelay.Application.Deals.Models;
+using CityRelay.Domain.Entities.Deals;
+using CityRelay.Domain.Enums;
+using CityRelay.Domain.Rules;
+using CityRelay.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using System.Data;
+
+namespace CityRelay.Infrastructure.Services.Deals;
+
+/// <summary>
+/// 撮合成交记录服务（DB08）。
+/// 提供解除申请、解除审核、管理员取消与查询能力。
+/// </summary>
+public sealed class FreightDealService : IFreightDealService
+{
+    private readonly CityRelayDbContext _dbContext;
+    private readonly FreightDealWriter _recordWriter;
+
+    public FreightDealService(
+        CityRelayDbContext dbContext,
+        FreightDealWriter recordWriter)
+    {
+        _dbContext = dbContext;
+        _recordWriter = recordWriter;
+    }
+
+    /// <summary>
+    /// 查询成交详情。
+    /// </summary>
+    public async Task<FreightDealDto> GetAsync(
+        long requesterUserId,
+        long dealId,
+        CancellationToken cancellationToken = default)
+    {
+        var deal = await _dbContext.FreightDeals
+            .AsNoTracking()
+            .Where(x => x.Id == dealId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (deal is null)
+        {
+            throw new KeyNotFoundException("成交记录不存在。");
+        }
+
+        var driverUserId =
+            await ResolveDriverUserIdAsync(deal.DriverId, cancellationToken);
+
+        if (!FreightDealRules.IsDealParty(
+                requesterUserId,
+                deal.PublisherUserId,
+                driverUserId))
+        {
+            throw new InvalidOperationException(
+                "只有成交当事人可以查看成交记录。");
+        }
+
+        return MapToDto(deal);
+    }
+
+    /// <summary>
+    /// 按货源查询成交记录。
+    /// 发布人可查看该货源成交记录，司机仅可查看本人的成交记录。
+    /// </summary>
+    public async Task<IReadOnlyList<FreightDealDto>> GetByFreightAsync(
+        long requesterUserId,
+        long freightId,
+        CancellationToken cancellationToken = default)
+    {
+        var freight = await _dbContext.Freights
+            .AsNoTracking()
+            .Where(x => x.Id == freightId)
+            .Select(x => new
+            {
+                x.Id,
+                x.PublisherUserId
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (freight is null)
+        {
+            throw new KeyNotFoundException("货源不存在。");
+        }
+
+        var deals = await _dbContext.FreightDeals
+            .AsNoTracking()
+            .Where(x => x.FreightId == freightId)
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        if (deals.Count == 0)
+        {
+            return [];
+        }
+
+        if (freight.PublisherUserId == requesterUserId)
+        {
+            return deals.Select(MapToDto).ToList();
+        }
+
+        // 非发布人仅可查看本人作为成交司机的记录。
+        var driverId = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == requesterUserId)
+            .Select(x => (long?)x.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (driverId is null)
+        {
+            return [];
+        }
+
+        return deals
+            .Where(x => x.DriverId == driverId.Value)
+            .Select(MapToDto)
+            .ToList();
+    }
+
+    /// <summary>
+    /// 查询成交历史记录，按序号升序返回。
+    /// </summary>
+    public async Task<IReadOnlyList<FreightDealRecordDto>> GetRecordsAsync(
+        long requesterUserId,
+        long dealId,
+        CancellationToken cancellationToken = default)
+    {
+        var deal = await _dbContext.FreightDeals
+            .AsNoTracking()
+            .Where(x => x.Id == dealId)
+            .Select(x => new
+            {
+                x.Id,
+                x.PublisherUserId,
+                x.DriverId
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (deal is null)
+        {
+            throw new KeyNotFoundException("成交记录不存在。");
+        }
+
+        var driverUserId =
+            await ResolveDriverUserIdAsync(deal.DriverId, cancellationToken);
+
+        if (!FreightDealRules.IsDealParty(
+                requesterUserId,
+                deal.PublisherUserId,
+                driverUserId))
+        {
+            throw new InvalidOperationException(
+                "只有成交当事人可以查看成交历史。");
+        }
+
+        var records = await _dbContext.FreightDealRecords
+            .AsNoTracking()
+            .Where(x => x.DealId == dealId)
+            .OrderBy(x => x.SequenceNumber)
+            .ToListAsync(cancellationToken);
+
+        return records.Select(MapRecordToDto).ToList();
+    }
+
+    /// <summary>
+    /// 货源发布人或成交司机申请解除成交。
+    /// </summary>
+    public async Task<FreightDealDto> RequestCloseAsync(
+        long requesterUserId,
+        long dealId,
+        RequestDealCloseRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var reason = FreightDealRules.ValidateReason(
+            request.Reason,
+            "申请解除");
+
+        var remark = FreightDealRules.ValidateRemark(request.Remark);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var deal = await LoadDealForUpdateAsync(dealId, cancellationToken);
+
+        var driverUserId =
+            await ResolveDriverUserIdAsync(deal.DriverId, cancellationToken);
+
+        if (!FreightDealRules.IsDealParty(
+                requesterUserId,
+                deal.PublisherUserId,
+                driverUserId))
+        {
+            throw new InvalidOperationException(
+                "只有成交当事人可以申请解除成交。");
+        }
+
+        if (!FreightDealRules.CanExecute(
+                deal.DealStatus,
+                FreightDealRules.FreightDealAction.RequestClose))
+        {
+            throw new InvalidOperationException(
+                "当前成交状态不允许申请解除。");
+        }
+
+        // 同一用户既为发布人又为司机时按发布人记录。
+        var operatorType = requesterUserId == deal.PublisherUserId
+            ? OperatorType.Shipper
+            : OperatorType.Driver;
+
+        var now = DateTime.UtcNow;
+        var previousStatus = deal.DealStatus;
+
+        deal.DealStatus = FreightDealRules.GetTargetStatus(
+            FreightDealRules.FreightDealAction.RequestClose);
+        deal.CloseRequestedByUserId = requesterUserId;
+        deal.CloseRequestedAt = now;
+        deal.CloseRequestReason = reason;
+        deal.UpdatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                dealId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            dealId,
+            sequenceNumber,
+            FreightDealRules.GetActionType(
+                FreightDealRules.FreightDealAction.RequestClose),
+            previousStatus,
+            deal.DealStatus,
+            requesterUserId,
+            operatorType,
+            reason,
+            remark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(deal);
+    }
+
+    /// <summary>
+    /// 平台后台管理员确认解除成交。
+    /// </summary>
+    public async Task<FreightDealDto> ConfirmCloseAsync(
+        long adminUserId,
+        long dealId,
+        ConfirmDealCloseRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var reason = FreightDealRules.ValidateReason(
+            request.Reason,
+            "确认解除");
+
+        var remark = FreightDealRules.ValidateRemark(request.Remark);
+
+        await EnsureAdministratorValidAsync(adminUserId, cancellationToken);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var deal = await LoadDealForUpdateAsync(dealId, cancellationToken);
+
+        if (!FreightDealRules.CanExecute(
+                deal.DealStatus,
+                FreightDealRules.FreightDealAction.ConfirmClose))
+        {
+            throw new InvalidOperationException(
+                "当前成交状态不允许确认解除。");
+        }
+
+        var now = DateTime.UtcNow;
+        var previousStatus = deal.DealStatus;
+
+        deal.DealStatus = FreightDealRules.GetTargetStatus(
+            FreightDealRules.FreightDealAction.ConfirmClose);
+        deal.ClosedAt = now;
+        deal.ClosedByUserId = adminUserId;
+        deal.CloseReason = reason;
+
+        // 状态 3 要求解除申请字段为空，与 CK_FreightDeals_CloseFields 一致。
+        deal.CloseRequestedByUserId = null;
+        deal.CloseRequestedAt = null;
+        deal.CloseRequestReason = null;
+        deal.UpdatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                dealId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            dealId,
+            sequenceNumber,
+            FreightDealRules.GetActionType(
+                FreightDealRules.FreightDealAction.ConfirmClose),
+            previousStatus,
+            deal.DealStatus,
+            adminUserId,
+            OperatorType.PlatformAdmin,
+            reason,
+            remark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(deal);
+    }
+
+    /// <summary>
+    /// 平台后台管理员拒绝解除成交。
+    /// </summary>
+    public async Task<FreightDealDto> RejectCloseAsync(
+        long adminUserId,
+        long dealId,
+        RejectDealCloseRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var reason = FreightDealRules.ValidateReason(
+            request.Reason,
+            "拒绝解除");
+
+        var remark = FreightDealRules.ValidateRemark(request.Remark);
+
+        await EnsureAdministratorValidAsync(adminUserId, cancellationToken);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var deal = await LoadDealForUpdateAsync(dealId, cancellationToken);
+
+        if (!FreightDealRules.CanExecute(
+                deal.DealStatus,
+                FreightDealRules.FreightDealAction.RejectClose))
+        {
+            throw new InvalidOperationException(
+                "当前成交状态不允许拒绝解除。");
+        }
+
+        var now = DateTime.UtcNow;
+        var previousStatus = deal.DealStatus;
+
+        deal.DealStatus = FreightDealRules.GetTargetStatus(
+            FreightDealRules.FreightDealAction.RejectClose);
+
+        // 回到成交有效状态，当前解除申请字段必须清空；
+        // 历史申请与拒绝原因保留在 FreightDealRecords 中。
+        deal.CloseRequestedByUserId = null;
+        deal.CloseRequestedAt = null;
+        deal.CloseRequestReason = null;
+        deal.UpdatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                dealId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            dealId,
+            sequenceNumber,
+            FreightDealRules.GetActionType(
+                FreightDealRules.FreightDealAction.RejectClose),
+            previousStatus,
+            deal.DealStatus,
+            adminUserId,
+            OperatorType.PlatformAdmin,
+            reason,
+            remark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(deal);
+    }
+
+    /// <summary>
+    /// 平台后台管理员取消成交。
+    /// </summary>
+    public async Task<FreightDealDto> CancelAsync(
+        long adminUserId,
+        long dealId,
+        CancelDealRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var reason = FreightDealRules.ValidateReason(
+            request.Reason,
+            "取消成交");
+
+        var remark = FreightDealRules.ValidateRemark(request.Remark);
+
+        await EnsureAdministratorValidAsync(adminUserId, cancellationToken);
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var deal = await LoadDealForUpdateAsync(dealId, cancellationToken);
+
+        if (!FreightDealRules.CanExecute(
+                deal.DealStatus,
+                FreightDealRules.FreightDealAction.AdminCancel))
+        {
+            throw new InvalidOperationException(
+                "当前成交状态不允许取消。");
+        }
+
+        var now = DateTime.UtcNow;
+        var previousStatus = deal.DealStatus;
+
+        deal.DealStatus = FreightDealRules.GetTargetStatus(
+            FreightDealRules.FreightDealAction.AdminCancel);
+        deal.ClosedAt = now;
+        deal.ClosedByUserId = adminUserId;
+        deal.CloseReason = reason;
+
+        // 状态 4 要求解除申请字段为空，与 CK_FreightDeals_CloseFields 一致。
+        deal.CloseRequestedByUserId = null;
+        deal.CloseRequestedAt = null;
+        deal.CloseRequestReason = null;
+        deal.UpdatedAt = now;
+
+        var sequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                dealId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            dealId,
+            sequenceNumber,
+            FreightDealRules.GetActionType(
+                FreightDealRules.FreightDealAction.AdminCancel),
+            previousStatus,
+            deal.DealStatus,
+            adminUserId,
+            OperatorType.PlatformAdmin,
+            reason,
+            remark,
+            now);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return MapToDto(deal);
+    }
+
+    /// <summary>
+    /// 加载成交记录并锁定行。
+    /// </summary>
+    private async Task<FreightDeal> LoadDealForUpdateAsync(
+        long dealId,
+        CancellationToken cancellationToken)
+    {
+        var deal = await _dbContext.FreightDeals
+            .FromSql(
+                $"""
+                 SELECT * FROM dbo.FreightDeals WITH (UPDLOCK, ROWLOCK)
+                 WHERE Id = {dealId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (deal is null)
+        {
+            throw new KeyNotFoundException("成交记录不存在。");
+        }
+
+        return deal;
+    }
+
+    /// <summary>
+    /// 解析司机档案对应的用户标识。
+    /// </summary>
+    private async Task<long> ResolveDriverUserIdAsync(
+        long driverId,
+        CancellationToken cancellationToken)
+    {
+        var userId = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.Id == driverId)
+            .Select(x => (long?)x.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (!userId.HasValue)
+        {
+            throw new InvalidOperationException("成交司机档案不存在。");
+        }
+
+        return userId.Value;
+    }
+
+    /// <summary>
+    /// 校验管理员账户存在且状态正常。
+    /// 后台 RBAC 角色权限落地后在此补角色与权限校验。
+    /// </summary>
+    private async Task EnsureAdministratorValidAsync(
+        long administratorUserId,
+        CancellationToken cancellationToken)
+    {
+        var administrator = await _dbContext.Users
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.Id == administratorUserId,
+                cancellationToken);
+
+        if (administrator is null)
+        {
+            throw new KeyNotFoundException("操作人不存在。");
+        }
+
+        if (administrator.UserStatus != UserStatus.Normal)
+        {
+            throw new InvalidOperationException("当前操作人账户不可用。");
+        }
+    }
+
+    /// <summary>
+    /// 映射成交实体为 DTO。
+    /// </summary>
+    private static FreightDealDto MapToDto(FreightDeal deal)
+    {
+        return new FreightDealDto
+        {
+            Id = deal.Id,
+            DealNo = deal.DealNo,
+            FreightId = deal.FreightId,
+            QuotationId = deal.QuotationId,
+            PublisherUserId = deal.PublisherUserId,
+            DriverId = deal.DriverId,
+            VehicleId = deal.VehicleId,
+            FreightVersion = deal.FreightVersion,
+            DealAmount = deal.DealAmount,
+            CurrencyCode = deal.CurrencyCode,
+            DealStatus = deal.DealStatus,
+            DealRemark = deal.DealRemark,
+            AcceptedAt = deal.AcceptedAt,
+            CloseRequestedByUserId = deal.CloseRequestedByUserId,
+            CloseRequestedAt = deal.CloseRequestedAt,
+            CloseRequestReason = deal.CloseRequestReason,
+            ClosedAt = deal.ClosedAt,
+            ClosedByUserId = deal.ClosedByUserId,
+            CloseReason = deal.CloseReason,
+            FreightTitleSnapshot = deal.FreightTitleSnapshot,
+            CargoNameSnapshot = deal.CargoNameSnapshot,
+            CargoDescriptionSnapshot = deal.CargoDescriptionSnapshot,
+            WeightSnapshot = deal.WeightSnapshot,
+            WeightUnitSnapshot = deal.WeightUnitSnapshot,
+            VolumeSnapshot = deal.VolumeSnapshot,
+            VolumeUnitSnapshot = deal.VolumeUnitSnapshot,
+            QuantitySnapshot = deal.QuantitySnapshot,
+            QuantityUnitSnapshot = deal.QuantityUnitSnapshot,
+            OriginProvinceCodeSnapshot = deal.OriginProvinceCodeSnapshot,
+            OriginCityCodeSnapshot = deal.OriginCityCodeSnapshot,
+            OriginDistrictCodeSnapshot = deal.OriginDistrictCodeSnapshot,
+            OriginAddressCiphertextSnapshot =
+                deal.OriginAddressCiphertextSnapshot?.ToArray(),
+            DestinationProvinceCodeSnapshot =
+                deal.DestinationProvinceCodeSnapshot,
+            DestinationCityCodeSnapshot = deal.DestinationCityCodeSnapshot,
+            DestinationDistrictCodeSnapshot =
+                deal.DestinationDistrictCodeSnapshot,
+            DestinationAddressCiphertextSnapshot =
+                deal.DestinationAddressCiphertextSnapshot?.ToArray(),
+            LoadingTimeTypeSnapshot = deal.LoadingTimeTypeSnapshot,
+            LoadingStartAtSnapshot = deal.LoadingStartAtSnapshot,
+            LoadingEndAtSnapshot = deal.LoadingEndAtSnapshot,
+            RequiredVehicleTypeSnapshot = deal.RequiredVehicleTypeSnapshot,
+            VehiclePlateNumberSnapshot = deal.VehiclePlateNumberSnapshot,
+            VehicleTypeSnapshot = deal.VehicleTypeSnapshot,
+            VehicleLengthSnapshot = deal.VehicleLengthSnapshot,
+            VehicleLoadWeightSnapshot = deal.VehicleLoadWeightSnapshot,
+            CreatedAt = deal.CreatedAt,
+            UpdatedAt = deal.UpdatedAt
+        };
+    }
+
+    /// <summary>
+    /// 映射成交历史实体为 DTO。
+    /// </summary>
+    private static FreightDealRecordDto MapRecordToDto(
+        FreightDealRecord record)
+    {
+        return new FreightDealRecordDto
+        {
+            Id = record.Id,
+            RecordNo = record.RecordNo,
+            DealId = record.DealId,
+            SequenceNumber = record.SequenceNumber,
+            ActionType = record.ActionType,
+            PreviousDealStatus = record.PreviousDealStatus,
+            CurrentDealStatus = record.CurrentDealStatus,
+            OperatorUserId = record.OperatorUserId,
+            OperatorType = record.OperatorType,
+            Reason = record.Reason,
+            Remark = record.Remark,
+            CreatedAt = record.CreatedAt
+        };
+    }
+}

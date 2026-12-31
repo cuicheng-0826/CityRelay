@@ -1,4 +1,4 @@
-using CityRelay.Domain.Entities.Users;
+﻿using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 
 namespace CityRelay.Domain.Entities.Deals;
@@ -17,11 +17,11 @@ public class FreightDealRecord
 
     public int SequenceNumber { get; set; }
 
-    public byte ActionType { get; set; }
+    public FreightDealActionType ActionType { get; set; }
 
-    public byte? PreviousDealStatus { get; set; }
+    public FreightDealStatus? PreviousDealStatus { get; set; }
 
-    public byte CurrentDealStatus { get; set; }
+    public FreightDealStatus CurrentDealStatus { get; set; }
 
     public long? OperatorUserId { get; set; }
 

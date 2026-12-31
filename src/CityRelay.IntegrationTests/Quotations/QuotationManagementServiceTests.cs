@@ -3,6 +3,7 @@ using CityRelay.Application.Quotations.Models;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Drivers;
+using CityRelay.Infrastructure.Services.Deals;
 using CityRelay.Infrastructure.Services.Quotations;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Freights;
@@ -576,7 +577,7 @@ public sealed class QuotationManagementServiceTests
     }
 
     [TestMethod]
-    public async Task Accept_ShouldMoveToAcceptedAndReleaseActiveFlag()
+    public async Task Accept_ShouldMoveToDealedAndCreateDeal()
     {
         EnsureConfigured();
 
@@ -593,17 +594,37 @@ public sealed class QuotationManagementServiceTests
 
         var result = await service.AcceptAsync(publisherId, quotationId);
 
-        Assert.AreEqual(QuotationStatus.Accepted, result.QuotationStatus);
+        Assert.AreEqual(QuotationStatus.Dealed, result.QuotationStatus);
         Assert.IsFalse(result.IsActive);
         Assert.IsNotNull(result.AcceptedAt);
 
         var history = await recordService.GetHistoryAsync(
             driverUserId, quotationId);
 
-        Assert.AreEqual(2, history.Count);
+        Assert.AreEqual(3, history.Count);
         Assert.AreEqual(
             QuotationActionType.ShipperAccepted, history[1].ActionType);
         Assert.AreEqual(OperatorType.Shipper, history[1].OperatorType);
+        Assert.AreEqual(
+            QuotationActionType.SystemDealCompleted,
+            history[2].ActionType);
+        Assert.AreEqual(OperatorType.System, history[2].OperatorType);
+        Assert.AreEqual(3, history[2].SequenceNumber);
+        Assert.AreEqual((byte)QuotationStatus.Accepted, history[2].PreviousStatus);
+        Assert.AreEqual((byte)QuotationStatus.Dealed, history[2].CurrentStatus);
+
+        var deal = await dbContext.FreightDeals
+            .AsNoTracking()
+            .SingleAsync(x => x.QuotationId == quotationId);
+
+        Assert.AreEqual(FreightDealStatus.Active, deal.DealStatus);
+        Assert.AreEqual(result.QuotationAmount, deal.DealAmount);
+
+        var freight = await dbContext.Freights
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == deal.FreightId);
+
+        Assert.AreEqual(FreightStatus.Dealed, freight.FreightStatus);
     }
 
     [TestMethod]
@@ -810,7 +831,8 @@ public sealed class QuotationManagementServiceTests
             dbContext,
             new DriverQualificationService(dbContext),
             new DriverVehicleAuthorizationService(dbContext),
-            new QuotationRecordWriter(dbContext));
+            new QuotationRecordWriter(dbContext),
+            new FreightDealWriter(dbContext));
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using CityRelay.Application.Quotations.Models;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Drivers;
+using CityRelay.Infrastructure.Services.Deals;
 using CityRelay.Infrastructure.Services.Quotations;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Freights;
@@ -196,7 +197,8 @@ public sealed class QuotationConcurrencyTests
             dbContext,
             new DriverQualificationService(dbContext),
             new DriverVehicleAuthorizationService(dbContext),
-            new QuotationRecordWriter(dbContext));
+            new QuotationRecordWriter(dbContext),
+            new FreightDealWriter(dbContext));
     }
 
     /// <summary>

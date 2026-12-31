@@ -2,10 +2,13 @@ using CityRelay.Application.Drivers;
 using CityRelay.Application.Quotations;
 using CityRelay.Application.Quotations.Models;
 using CityRelay.Application.Vehicles;
+using CityRelay.Domain.Entities.Deals;
+using CityRelay.Domain.Entities.Freights;
 using CityRelay.Domain.Entities.Quotations;
 using CityRelay.Domain.Enums;
 using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Services.Deals;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
@@ -14,6 +17,7 @@ namespace CityRelay.Infrastructure.Services.Quotations;
 
 /// <summary>
 /// 报价与议价管理服务（DB07）。
+/// 同时负责接受报价时的成交创建（DB08）。
 /// </summary>
 public sealed class QuotationManagementService : IQuotationManagementService
 {
@@ -21,17 +25,20 @@ public sealed class QuotationManagementService : IQuotationManagementService
     private readonly IDriverQualificationService _qualificationService;
     private readonly IDriverVehicleAuthorizationService _authorizationService;
     private readonly QuotationRecordWriter _recordWriter;
+    private readonly FreightDealWriter _dealWriter;
 
     public QuotationManagementService(
         CityRelayDbContext dbContext,
         IDriverQualificationService qualificationService,
         IDriverVehicleAuthorizationService authorizationService,
-        QuotationRecordWriter recordWriter)
+        QuotationRecordWriter recordWriter,
+        FreightDealWriter dealWriter)
     {
         _dbContext = dbContext;
         _qualificationService = qualificationService;
         _authorizationService = authorizationService;
         _recordWriter = recordWriter;
+        _dealWriter = dealWriter;
     }
 
     /// <summary>
@@ -112,6 +119,18 @@ public sealed class QuotationManagementService : IQuotationManagementService
             await _dbContext.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable,
                 cancellationToken);
+
+        // 先锁定货源行并做二次校验：
+        // 防止与接受报价（货源转已成交）并发时插入新的有效报价。
+        var lockedFreight = await LockFreightForSubmitAsync(
+            request.FreightId,
+            cancellationToken);
+
+        if (lockedFreight.FreightVersion != freight.FreightVersion)
+        {
+            throw new InvalidOperationException(
+                "货源内容已变更，请刷新后重新报价。");
+        }
 
         var now = DateTime.UtcNow;
 
@@ -518,17 +537,33 @@ public sealed class QuotationManagementService : IQuotationManagementService
     }
 
     /// <summary>
-    /// 货主接受报价。
+    /// 货主接受报价，并在同一事务内创建成交记录（DB08）。
     /// </summary>
     public async Task<QuotationDto> AcceptAsync(
         long shipperUserId,
         long quotationId,
         CancellationToken cancellationToken = default)
     {
+        // 先取报价归属货源，以便按「货源行 → 报价行」的固定顺序加锁。
+        var freightId = await _dbContext.Quotations
+            .AsNoTracking()
+            .Where(x => x.Id == quotationId)
+            .Select(x => (long?)x.FreightId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (freightId is null)
+        {
+            throw new KeyNotFoundException("报价不存在。");
+        }
+
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
                 IsolationLevel.ReadCommitted,
                 cancellationToken);
+
+        var freight = await LockFreightForAcceptAsync(
+            freightId.Value,
+            cancellationToken);
 
         var quotation = await LoadQuotationForUpdateAsync(
             quotationId,
@@ -546,10 +581,6 @@ public sealed class QuotationManagementService : IQuotationManagementService
             throw new InvalidOperationException(
                 "当前报价状态不允许接受。");
         }
-
-        var freight = await LoadQuotableFreightAsync(
-            quotation.FreightId,
-            cancellationToken);
 
         // 版本一致性校验：
         // 报价绑定的货源版本必须与货源当前版本一致。
@@ -570,8 +601,12 @@ public sealed class QuotationManagementService : IQuotationManagementService
             quotation.CurrencyCode);
 
         // 司机与车辆资格仍然有效的校验。
+        var driverUserId = await ResolveDriverUserIdAsync(
+            quotation.DriverId,
+            cancellationToken);
+
         var driver = await LoadQualifiedDriverAsync(
-            await ResolveDriverUserIdAsync(quotation.DriverId, cancellationToken),
+            driverUserId,
             cancellationToken);
 
         var vehicle = await LoadQuotableVehicleAsync(
@@ -595,7 +630,9 @@ public sealed class QuotationManagementService : IQuotationManagementService
         }
 
         var now = DateTime.UtcNow;
-        var previousStatus = quotation.QuotationStatus;
+
+        // 1) 报价：有效 → 已接受，写入报价历史。
+        var previousQuotationStatus = quotation.QuotationStatus;
 
         ApplyStatusChange(
             quotation,
@@ -604,25 +641,92 @@ public sealed class QuotationManagementService : IQuotationManagementService
 
         quotation.AcceptedAt = now;
 
-        var sequenceNumber =
+        var acceptSequenceNumber =
             await _recordWriter.AllocateSequenceNumberAsync(
                 quotationId,
                 cancellationToken);
 
         _recordWriter.Write(
             quotationId,
-            sequenceNumber,
+            acceptSequenceNumber,
             quotation.FreightVersion,
             QuotationRules.GetActionType(
                 QuotationRules.QuotationAction.ShipperAccept),
             quotation.QuotationAmount,
             quotation.QuotationAmount,
-            (byte)previousStatus,
+            (byte)previousQuotationStatus,
             (byte)quotation.QuotationStatus,
             shipperUserId,
             OperatorType.Shipper,
             "货主接受报价。",
             now);
+
+        // 2) 创建成交主记录（含快照）。
+        var deal = CreateDeal(freight, quotation, vehicle, now);
+
+        _dbContext.FreightDeals.Add(deal);
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        when (IsUniqueConstraintViolation(ex))
+        {
+            // UQ_FreightDeals_Freight / UQ_FreightDeals_Quotation 兜底。
+            throw new InvalidOperationException(
+                "该货源或报价已生成成交记录。");
+        }
+
+        // 3) 成交首条历史：刚创建的成交不存在并发写入，序号固定为 1。
+        _dealWriter.Write(
+            deal.Id,
+            1,
+            FreightDealActionType.DealCreated,
+            null,
+            FreightDealStatus.Active,
+            shipperUserId,
+            OperatorType.Shipper,
+            null,
+            "货主接受报价形成成交。",
+            now);
+
+        // 4) 报价：已接受 → 已成交，写入系统成交历史。
+        var previousStatusBeforeDeal = quotation.QuotationStatus;
+
+        quotation.QuotationStatus = QuotationStatus.Dealed;
+        quotation.IsActive = false;
+        quotation.UpdatedAt = now;
+
+        var dealSequenceNumber =
+            await _recordWriter.AllocateSequenceNumberAsync(
+                quotationId,
+                cancellationToken);
+
+        _recordWriter.Write(
+            quotationId,
+            dealSequenceNumber,
+            quotation.FreightVersion,
+            QuotationActionType.SystemDealCompleted,
+            quotation.QuotationAmount,
+            quotation.QuotationAmount,
+            (byte)previousStatusBeforeDeal,
+            (byte)QuotationStatus.Dealed,
+            null,
+            OperatorType.System,
+            "成交已创建，报价推进为已成交。",
+            now);
+
+        // 5) 失效同货源其他未完成报价，并逐条写入报价历史。
+        await InvalidateOtherQuotationsAsync(
+            freight.Id,
+            quotation.Id,
+            now,
+            cancellationToken);
+
+        // 6) 货源状态更新为已成交。
+        freight.FreightStatus = FreightStatus.Dealed;
+        freight.UpdatedAt = now;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -1097,6 +1201,207 @@ public sealed class QuotationManagementService : IQuotationManagementService
         }
 
         return userId.Value;
+    }
+
+    /// <summary>
+    /// 锁定货源行并做报价提交前的二次校验。
+    /// 与接受报价的加锁顺序保持一致（先货源后报价）。
+    /// </summary>
+    private async Task<Freight> LockFreightForSubmitAsync(
+        long freightId,
+        CancellationToken cancellationToken)
+    {
+        var freight = await _dbContext.Freights
+            .FromSql(
+                $"""
+                 SELECT * FROM dbo.Freights WITH (UPDLOCK, ROWLOCK)
+                 WHERE Id = {freightId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (freight is null)
+        {
+            throw new InvalidOperationException("货源不存在。");
+        }
+
+        if (freight.FreightStatus != FreightStatus.Recruiting)
+        {
+            throw new InvalidOperationException(
+                "货源当前状态不允许报价。");
+        }
+
+        if (freight.AuditStatus != FreightAuditStatus.Approved)
+        {
+            throw new InvalidOperationException(
+                "货源尚未审核通过，不能报价。");
+        }
+
+        if (freight.ExpiresAt.HasValue
+            && freight.ExpiresAt.Value <= DateTime.UtcNow)
+        {
+            throw new InvalidOperationException("货源已过期，不能报价。");
+        }
+
+        return freight;
+    }
+
+    /// <summary>
+    /// 锁定货源行并校验成交条件。
+    /// </summary>
+    private async Task<Freight> LockFreightForAcceptAsync(
+        long freightId,
+        CancellationToken cancellationToken)
+    {
+        var freight = await _dbContext.Freights
+            .FromSql(
+                $"""
+                 SELECT * FROM dbo.Freights WITH (UPDLOCK, ROWLOCK)
+                 WHERE Id = {freightId}
+                 """)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (freight is null)
+        {
+            throw new InvalidOperationException("货源不存在。");
+        }
+
+        if (freight.FreightStatus != FreightStatus.Recruiting)
+        {
+            throw new InvalidOperationException(
+                "货源当前状态不允许成交。");
+        }
+
+        if (freight.AuditStatus != FreightAuditStatus.Approved)
+        {
+            throw new InvalidOperationException(
+                "货源尚未审核通过，不能成交。");
+        }
+
+        if (freight.ExpiresAt.HasValue
+            && freight.ExpiresAt.Value <= DateTime.UtcNow)
+        {
+            throw new InvalidOperationException("货源已过期，不能成交。");
+        }
+
+        return freight;
+    }
+
+    /// <summary>
+    /// 失效同货源其他未完成报价，并逐条写入报价历史。
+    /// MUST 在成交事务内调用。
+    /// </summary>
+    private async Task InvalidateOtherQuotationsAsync(
+        long freightId,
+        long acceptedQuotationId,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var quotations = await _dbContext.Quotations
+            .Where(x =>
+                x.FreightId == freightId
+                && x.Id != acceptedQuotationId
+                && (x.QuotationStatus
+                        == QuotationStatus.PendingShipperConfirmation
+                    || x.QuotationStatus == QuotationStatus.Negotiating))
+            .ToListAsync(cancellationToken);
+
+        foreach (var quotation in quotations)
+        {
+            var previousStatus = quotation.QuotationStatus;
+
+            // 历史序号必须并发安全：
+            // 委托统一写入器锁定报价主记录后分配序号。
+            var sequenceNumber =
+                await _recordWriter.AllocateSequenceNumberAsync(
+                    quotation.Id,
+                    cancellationToken);
+
+            quotation.QuotationStatus = QuotationStatus.Invalidated;
+            quotation.IsActive = false;
+            quotation.InvalidatedAt = now;
+            quotation.UpdatedAt = now;
+
+            _recordWriter.Write(
+                quotation.Id,
+                sequenceNumber,
+                quotation.FreightVersion,
+                QuotationActionType.SystemInvalidated,
+                quotation.QuotationAmount,
+                quotation.QuotationAmount,
+                (byte)previousStatus,
+                (byte)QuotationStatus.Invalidated,
+                null,
+                OperatorType.System,
+                "货源已成交，报价自动失效。",
+                now);
+        }
+    }
+
+    /// <summary>
+    /// 按成交时刻的货源与车辆信息构造成交记录及快照。
+    /// 地址密文按值复制，避免后续资料修改影响已保存快照。
+    /// </summary>
+    private static FreightDeal CreateDeal(
+        Freight freight,
+        Quotation quotation,
+        VehicleSnapshot vehicle,
+        DateTime now)
+    {
+        return new FreightDeal
+        {
+            DealNo = GenerateDealNo(),
+            FreightId = freight.Id,
+            QuotationId = quotation.Id,
+            PublisherUserId = freight.PublisherUserId,
+            DriverId = quotation.DriverId,
+            VehicleId = quotation.VehicleId,
+            FreightVersion = quotation.FreightVersion,
+            DealAmount = quotation.QuotationAmount,
+            CurrencyCode = quotation.CurrencyCode,
+            DealStatus = FreightDealStatus.Active,
+            DealRemark = null,
+            AcceptedAt = now,
+            FreightTitleSnapshot = freight.FreightTitle,
+            CargoNameSnapshot = freight.CargoName,
+            CargoDescriptionSnapshot = freight.CargoDescription,
+            WeightSnapshot = freight.Weight,
+            WeightUnitSnapshot = freight.WeightUnit,
+            VolumeSnapshot = freight.Volume,
+            VolumeUnitSnapshot = freight.VolumeUnit,
+            QuantitySnapshot = freight.Quantity,
+            QuantityUnitSnapshot = freight.QuantityUnit,
+            OriginProvinceCodeSnapshot = freight.OriginProvinceCode,
+            OriginCityCodeSnapshot = freight.OriginCityCode,
+            OriginDistrictCodeSnapshot = freight.OriginDistrictCode,
+            OriginAddressCiphertextSnapshot =
+                freight.OriginAddressCiphertext?.ToArray(),
+            DestinationProvinceCodeSnapshot =
+                freight.DestinationProvinceCode,
+            DestinationCityCodeSnapshot = freight.DestinationCityCode,
+            DestinationDistrictCodeSnapshot =
+                freight.DestinationDistrictCode,
+            DestinationAddressCiphertextSnapshot =
+                freight.DestinationAddressCiphertext?.ToArray(),
+            LoadingTimeTypeSnapshot = freight.LoadingTimeType,
+            LoadingStartAtSnapshot = freight.LoadingStartAt,
+            LoadingEndAtSnapshot = freight.LoadingEndAt,
+            RequiredVehicleTypeSnapshot = freight.RequiredVehicleType,
+            VehiclePlateNumberSnapshot = vehicle.PlateNumber,
+            VehicleTypeSnapshot = vehicle.VehicleType,
+            VehicleLengthSnapshot = vehicle.VehicleLength,
+            VehicleLoadWeightSnapshot = vehicle.LoadWeight,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+    }
+
+    /// <summary>
+    /// 生成成交编号。
+    /// </summary>
+    private static string GenerateDealNo()
+    {
+        return $"D{DateTime.UtcNow:yyyyMMddHHmmss}"
+               + $"{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
     }
 
     /// <summary>

@@ -1,0 +1,69 @@
+using CityRelay.Application.Deals.Models;
+
+namespace CityRelay.Application.Deals;
+
+/// <summary>
+/// 撮合成交记录服务。
+/// </summary>
+public interface IFreightDealService
+{
+    /// <summary>
+    /// 查询成交详情。
+    /// </summary>
+    Task<FreightDealDto> GetAsync(
+        long requesterUserId,
+        long dealId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 按货源查询成交记录。
+    /// </summary>
+    Task<IReadOnlyList<FreightDealDto>> GetByFreightAsync(
+        long requesterUserId,
+        long freightId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询成交历史记录，按序号升序返回。
+    /// </summary>
+    Task<IReadOnlyList<FreightDealRecordDto>> GetRecordsAsync(
+        long requesterUserId,
+        long dealId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 货源发布人或成交司机申请解除成交。
+    /// </summary>
+    Task<FreightDealDto> RequestCloseAsync(
+        long requesterUserId,
+        long dealId,
+        RequestDealCloseRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 平台后台管理员确认解除成交。
+    /// </summary>
+    Task<FreightDealDto> ConfirmCloseAsync(
+        long adminUserId,
+        long dealId,
+        ConfirmDealCloseRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 平台后台管理员拒绝解除成交。
+    /// </summary>
+    Task<FreightDealDto> RejectCloseAsync(
+        long adminUserId,
+        long dealId,
+        RejectDealCloseRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 平台后台管理员取消成交。
+    /// </summary>
+    Task<FreightDealDto> CancelAsync(
+        long adminUserId,
+        long dealId,
+        CancelDealRequest request,
+        CancellationToken cancellationToken = default);
+}
