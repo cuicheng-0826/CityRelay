@@ -2,16 +2,19 @@ using System.Data;
 using System.Text;
 using CityRelay.Application.Drivers;
 using CityRelay.Application.Drivers.Models;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Drivers;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Audits;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Drivers;
 
 /// <summary>
 /// 司机证件管理服务实现（DB04）。
+/// 证件审核要求操作人持有 DRIVER_AUDIT 权限。
 /// </summary>
 public sealed class DriverCertificateService : IDriverCertificateService
 {
@@ -23,13 +26,16 @@ public sealed class DriverCertificateService : IDriverCertificateService
 
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _cryptoService;
+    private readonly AuditLogWriter _auditLogWriter;
 
     public DriverCertificateService(
         CityRelayDbContext dbContext,
-        SecurityCryptoService cryptoService)
+        SecurityCryptoService cryptoService,
+        AuditLogWriter auditLogWriter)
     {
         _dbContext = dbContext;
         _cryptoService = cryptoService;
+        _auditLogWriter = auditLogWriter;
     }
 
     public async Task<long> CreateAsync(
@@ -589,21 +595,13 @@ public sealed class DriverCertificateService : IDriverCertificateService
                 nameof(request.RowVersion));
         }
 
-        var auditor = await _dbContext.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                x => x.Id == auditorUserId,
-                cancellationToken);
-
-        if (auditor is null)
-        {
-            throw new KeyNotFoundException("审核人不存在。");
-        }
-
-        if (auditor.UserStatus != UserStatus.Normal)
-        {
-            throw new InvalidOperationException("审核人账户不可用。");
-        }
+        await EnsureDriverAuditPermissionAsync(
+            auditorUserId,
+            targetStatus == DriverCertificateStatus.Approved
+                ? "审核通过司机证件"
+                : "审核拒绝司机证件",
+            certificateId.ToString(),
+            cancellationToken);
 
         var certificate = await _dbContext.DriverCertificates
             .SingleOrDefaultAsync(
@@ -755,6 +753,48 @@ public sealed class DriverCertificateService : IDriverCertificateService
             throw new ArgumentException(
                 "证件到期日期不能早于签发日期。");
         }
+    }
+
+    /// <summary>
+    /// 校验审核人具备 DRIVER_AUDIT 权限；不通过时写入失败审计并拒绝。
+    /// </summary>
+    private async Task EnsureDriverAuditPermissionAsync(
+        long auditorUserId,
+        string operationName,
+        string? resourceId,
+        CancellationToken cancellationToken)
+    {
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
+            auditorUserId,
+            cancellationToken);
+
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            auditorUserId,
+            PlatformPermissionCodes.DriverAudit,
+            cancellationToken);
+
+        if (authorized)
+        {
+            return;
+        }
+
+        await _auditLogWriter.WriteAsync(
+            new AuditLogEntry
+            {
+                ActorUserId = auditorUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = AuditLogCodes.Modules.Driver,
+                ActionCode = AuditLogCodes.Actions.AccessDenied,
+                ResourceType = AuditLogCodes.ResourceTypes.Driver,
+                ResourceId = resourceId,
+                ActionResult = AuditActionResult.Failure,
+                ActionSummary = $"无权{operationName}（缺少 DRIVER_AUDIT 权限），已拒绝。"
+            },
+            cancellationToken);
+
+        throw new UnauthorizedAccessException("无权执行司机证件审核操作。");
     }
 
     /// <summary>

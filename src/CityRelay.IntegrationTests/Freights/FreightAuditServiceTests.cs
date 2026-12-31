@@ -3,6 +3,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Freights;
 using CityRelay.IntegrationTests.Infrastructure;
+using CityRelay.IntegrationTests.Rbac;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -18,7 +19,9 @@ public sealed class FreightAuditServiceTests
     private static FreightAuditService CreateService(
         CityRelayDbContext dbContext)
     {
-        return new FreightAuditService(dbContext);
+        return new FreightAuditService(
+            dbContext,
+            RbacTestHelper.CreateAuditWriter(dbContext));
     }
 
     [TestMethod]
@@ -86,9 +89,7 @@ public sealed class FreightAuditServiceTests
         var service = CreateService(dbContext);
 
         var publisherId = await FreightTestHelper.CreateUserAsync(dbContext);
-        var auditorId = await FreightTestHelper.CreateUserAsync(
-            dbContext,
-            "审核员");
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
 
         var freightId = await FreightTestHelper.CreateFreightAsync(
             dbContext,
@@ -137,9 +138,7 @@ public sealed class FreightAuditServiceTests
         var service = CreateService(dbContext);
 
         var publisherId = await FreightTestHelper.CreateUserAsync(dbContext);
-        var auditorId = await FreightTestHelper.CreateUserAsync(
-            dbContext,
-            "审核员");
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
 
         var freightId = await FreightTestHelper.CreateFreightAsync(
             dbContext,
@@ -174,9 +173,7 @@ public sealed class FreightAuditServiceTests
         var service = CreateService(dbContext);
 
         var publisherId = await FreightTestHelper.CreateUserAsync(dbContext);
-        var auditorId = await FreightTestHelper.CreateUserAsync(
-            dbContext,
-            "审核员");
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
 
         var freightId = await FreightTestHelper.CreateFreightAsync(
             dbContext,
@@ -271,9 +268,7 @@ public sealed class FreightAuditServiceTests
         var service = CreateService(dbContext);
 
         var publisherId = await FreightTestHelper.CreateUserAsync(dbContext);
-        var auditorId = await FreightTestHelper.CreateUserAsync(
-            dbContext,
-            "审核员");
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
 
         var freightId = await FreightTestHelper.CreateFreightAsync(
             dbContext,
@@ -308,7 +303,7 @@ public sealed class FreightAuditServiceTests
         var service = CreateService(dbContext);
 
         var publisherId = await FreightTestHelper.CreateUserAsync(dbContext);
-        var auditorId = await FreightTestHelper.CreateUserAsync(
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(
             dbContext,
             "禁用审核员",
             UserStatus.Disabled);
@@ -437,7 +432,9 @@ public sealed class FreightAuditServiceTests
 
         dbContext.ChangeTracker.Clear();
 
-        var page = await service.GetPendingAuditsAsync(1, 20);
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        var page = await service.GetPendingAuditsAsync(auditorId, 1, 20);
 
         Assert.AreEqual(1, page.TotalCount);
         Assert.AreEqual(1, page.Items.Count);

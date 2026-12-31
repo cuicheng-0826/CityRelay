@@ -6,12 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace CityRelay.Infrastructure.Security;
 
 /// <summary>
-/// 平台后台角色判定。
+/// 平台后台角色与权限判定（RBAC）。
 /// </summary>
 /// <remarks>
-/// 后台完整 RBAC 尚未落地；文件与系统配置等后台能力
-/// 以「用户状态正常 + 持有已启用的平台后台角色」作为最小权限口径。
-/// 角色编码统一引用 <see cref="PlatformRoleCodes"/> 常量。
+/// 后台操作授权口径：
+/// 1. 操作人账户存在且状态正常；
+/// 2. 持有启用状态的后台角色；
+/// 3. 该角色通过 RolePermissions 关联到启用状态且编码匹配的 Permission；
+/// 4. 目标资源符合业务访问条件（由各业务服务自行校验）。
+/// 角色编码统一引用 <see cref="PlatformRoleCodes"/>，权限编码统一引用
+/// <see cref="PlatformPermissionCodes"/>。
 /// </remarks>
 internal static class PlatformRoleAuthorization
 {
@@ -41,19 +45,46 @@ internal static class PlatformRoleAuthorization
     }
 
     /// <summary>
-    /// 判断用户是否持有任一指定且已启用的平台后台角色。
+    /// 判断用户是否通过任一启用后台角色获得指定权限。
+    /// 账户状态不在此方法内校验，调用方应先执行
+    /// <see cref="EnsureActiveOperatorAsync"/>。
     /// </summary>
-    public static async Task<bool> HasAnyRoleAsync(
+    public static async Task<bool> HasPermissionAsync(
         CityRelayDbContext dbContext,
         long userId,
-        CancellationToken cancellationToken,
-        params string[] roleCodes)
+        string permissionCode,
+        CancellationToken cancellationToken)
     {
-        if (roleCodes.Length == 0)
+        if (string.IsNullOrWhiteSpace(permissionCode))
         {
             return false;
         }
 
+        return await (
+                from userRole in dbContext.UserRoles.AsNoTracking()
+                join role in dbContext.Roles.AsNoTracking()
+                    on userRole.RoleId equals role.Id
+                join rolePermission in dbContext.RolePermissions.AsNoTracking()
+                    on role.Id equals rolePermission.RoleId
+                join permission in dbContext.Permissions.AsNoTracking()
+                    on rolePermission.PermissionId equals permission.Id
+                where userRole.UserId == userId
+                      && role.IsEnabled == BackendRoleStatus.Enabled
+                      && permission.IsEnabled
+                      && permission.PermissionCode == permissionCode
+                select permission.Id)
+            .AnyAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// 判断用户是否持有启用的平台管理员角色。
+    /// 仅用于「平台管理员角色 + 权限码」双重约束的少数后台动作（如删除他人文件）。
+    /// </summary>
+    public static async Task<bool> IsPlatformAdminAsync(
+        CityRelayDbContext dbContext,
+        long userId,
+        CancellationToken cancellationToken)
+    {
         var roleIds = await dbContext.UserRoles
             .AsNoTracking()
             .Where(x => x.UserId == userId)
@@ -70,38 +101,7 @@ internal static class PlatformRoleAuthorization
             .AnyAsync(
                 x => roleIds.Contains(x.Id)
                      && x.IsEnabled == BackendRoleStatus.Enabled
-                     && roleCodes.Contains(x.RoleCode),
+                     && x.RoleCode == PlatformRoleCodes.PlatformAdmin,
                 cancellationToken);
-    }
-
-    /// <summary>
-    /// 是否为已启用的平台管理员。
-    /// </summary>
-    public static Task<bool> IsPlatformAdminAsync(
-        CityRelayDbContext dbContext,
-        long userId,
-        CancellationToken cancellationToken)
-    {
-        return HasAnyRoleAsync(
-            dbContext,
-            userId,
-            cancellationToken,
-            PlatformRoleCodes.PlatformAdmin);
-    }
-
-    /// <summary>
-    /// 是否为已启用的平台管理员或平台审核员。
-    /// </summary>
-    public static Task<bool> IsPlatformBackendAsync(
-        CityRelayDbContext dbContext,
-        long userId,
-        CancellationToken cancellationToken)
-    {
-        return HasAnyRoleAsync(
-            dbContext,
-            userId,
-            cancellationToken,
-            PlatformRoleCodes.PlatformAdmin,
-            PlatformRoleCodes.PlatformAuditor);
     }
 }

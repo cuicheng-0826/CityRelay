@@ -16,8 +16,8 @@ namespace CityRelay.Infrastructure.Services.Configs;
 /// 系统配置管理服务实现（DB13）。
 /// </summary>
 /// <remarks>
-/// 创建与修改仅允许已启用的平台管理员（PLATFORM_ADMIN）；
-/// 查询允许平台管理员与平台审核员。
+/// 创建、修改与查询均要求操作人持有 SYSTEM_CONFIG_MANAGE 权限；
+/// 默认仅平台管理员拥有该权限。
 /// 秘密凭据一律拒绝写入，创建与修改结果写入 AuditLogs。
 /// </remarks>
 public sealed class SystemConfigurationService : ISystemConfigurationService
@@ -304,9 +304,10 @@ public sealed class SystemConfigurationService : ISystemConfigurationService
             operatorUserId,
             cancellationToken);
 
-        var isAdmin = await PlatformRoleAuthorization.IsPlatformAdminAsync(
+        var isAdmin = await PlatformRoleAuthorization.HasPermissionAsync(
             _dbContext,
             operatorUserId,
+            PlatformPermissionCodes.SystemConfigManage,
             cancellationToken);
 
         if (!isAdmin)
@@ -315,7 +316,7 @@ public sealed class SystemConfigurationService : ISystemConfigurationService
                 operatorUserId,
                 actionCode,
                 null,
-                "系统配置写操作被拒绝：无平台管理员权限。",
+                "系统配置写操作被拒绝：缺少 SYSTEM_CONFIG_MANAGE 权限。",
                 cancellationToken);
 
             throw new UnauthorizedAccessException("无权管理系统配置。");
@@ -331,9 +332,10 @@ public sealed class SystemConfigurationService : ISystemConfigurationService
             operatorUserId,
             cancellationToken);
 
-        var authorized = await PlatformRoleAuthorization.IsPlatformBackendAsync(
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
             _dbContext,
             operatorUserId,
+            PlatformPermissionCodes.SystemConfigManage,
             cancellationToken);
 
         if (!authorized)

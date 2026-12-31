@@ -4,6 +4,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.IntegrationTests.Infrastructure;
+using CityRelay.IntegrationTests.Rbac;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -19,7 +20,9 @@ public sealed class DriverManagementServiceTests
     private static DriverManagementService CreateService(
         CityRelayDbContext dbContext)
     {
-        return new DriverManagementService(dbContext);
+        return new DriverManagementService(
+            dbContext,
+            RbacTestHelper.CreateAuditWriter(dbContext));
     }
 
     private static async Task<long> CreateUserAsync(

@@ -108,8 +108,8 @@ public sealed class DriverController : CityRelayControllerBase
 
     /// <summary>
     /// 变更司机业务状态。
-    /// 本人自助入口当前只允许置为注销；禁用与恢复正常属于平台侧动作，
-    /// 待后台 RBAC 权限服务落地后开放。
+    /// 本人自助入口只允许置为注销；禁用与恢复正常属于平台侧动作，
+    /// 通过平台侧专用接口（platform-status）执行。
     /// </summary>
     [HttpPut("{driverId:long}/status")]
     public async Task<ActionResult> ChangeStatus(
@@ -123,6 +123,28 @@ public sealed class DriverController : CityRelayControllerBase
         return await ExecuteAsync(() =>
             _driverService.ChangeStatusAsync(
                 userId,
+                driverId,
+                targetStatus,
+                rowVersion,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 平台侧变更司机业务状态（仅支持禁用与恢复正常）。
+    /// 要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    [HttpPut("{driverId:long}/platform-status")]
+    public async Task<ActionResult> ChangeStatusByPlatform(
+        long driverId,
+        [FromQuery] DriverStatus targetStatus,
+        [FromQuery] byte[] rowVersion,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _driverService.ChangeStatusByPlatformAsync(
+                operatorUserId,
                 driverId,
                 targetStatus,
                 rowVersion,

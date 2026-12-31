@@ -47,12 +47,23 @@ public interface IDriverManagementService
     /// 变更司机业务状态（正常 / 禁用 / 注销）。
     /// </summary>
     /// <remarks>
-    /// 本接口为司机本人自助入口，当前只允许将本人档案置为注销。
-    /// 禁用与恢复正常属于平台侧动作，待后台 RBAC 权限服务落地后
-    /// 由平台侧专用入口提供，本人入口不开放。
+    /// 本接口为司机本人自助入口，只允许将本人档案置为注销。
+    /// 禁用与恢复正常属于平台侧动作，通过
+    /// <see cref="ChangeStatusByPlatformAsync"/> 由持有 DRIVER_AUDIT 权限的后台人员执行。
     /// </remarks>
     Task ChangeStatusAsync(
         long userId,
+        long driverId,
+        DriverStatus targetStatus,
+        byte[] rowVersion,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 平台侧变更司机业务状态（仅支持禁用与恢复正常）。
+    /// 要求操作人持有 DRIVER_AUDIT 权限，成功后写入审计日志。
+    /// </summary>
+    Task ChangeStatusByPlatformAsync(
+        long operatorUserId,
         long driverId,
         DriverStatus targetStatus,
         byte[] rowVersion,

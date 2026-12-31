@@ -17,4 +17,13 @@ public static class PlatformRoleCodes
     /// 平台审核员。
     /// </summary>
     public const string PlatformAuditor = "PLATFORM_AUDITOR";
+
+    /// <summary>
+    /// 全部平台后台角色编码。
+    /// </summary>
+    public static readonly IReadOnlyList<string> All =
+    [
+        PlatformAdmin,
+        PlatformAuditor
+    ];
 }

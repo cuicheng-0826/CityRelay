@@ -2,7 +2,7 @@
 
 你现在正式接手《城际物流平台 V1.0》项目。
 
-这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）八个模块的业务服务与 Web API 已落地并通过全部自动化验证；剩余待做的是后台 RBAC 权限判定与前端工程。
+这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）、后台角色权限（DB03 RBAC）九个模块的业务服务与 Web API 已落地并通过全部自动化验证；剩余待做的是前端工程。
 
 你的任务是在不改变既定业务范围和数据库设计原则的前提下，继续完成一期剩余业务模块的开发与验证。
 
@@ -17,7 +17,7 @@
 5. `docs/database/README.md` — 数据库文档包导航。
 6. `docs/database/06-R3.1建库核验与差异报告.md` — **第 11 节为最新结论**（差异已归零），接手必读。
 7. `docs/openspec/specs/` 下 8 个基线规范（account-and-access、role-and-permission、driver-and-vehicle、freight-publishing、quotation-and-negotiation、deal-record、file-config-audit、database-baseline）。
-8. `docs/openspec/changes/` 下 **8 个活跃变更**（均未归档；`archive/` 下有 1 个已归档变更 `2026-12-31-audit-actor-type-wording`，其 delta 已并入基线 `specs/file-config-audit/spec.md`）：
+8. `docs/openspec/changes/` 下 **9 个活跃变更**（均未归档；`archive/` 下有 1 个已归档变更 `2026-12-31-audit-actor-type-wording`，其 delta 已并入基线 `specs/file-config-audit/spec.md`）：
    - `r3-1-initial-implementation` — R3.1 基线导入。
    - `db05-vehicle-authorization-service` — 司机车辆授权服务与测试体系。
    - `auth-profile-and-vehicle-audit` — JWT 认证管道、用户资料与身份管理、车辆资料审核、枚举统一。
@@ -26,10 +26,11 @@
    - `quotation-and-negotiation` — 报价与议价（DB07，**已完成**，14 条新增需求；第 6 节 5 项业务待确认）。
    - `deal-record-lifecycle` — 撮合成交记录（DB08，**已完成**，12 条新增需求；接受事务补完、解除申请/审核/取消、成交历史）。
    - `file-config-audit-service` — 文件管理、审计日志与系统配置（DB13，**已完成**，9 条新增需求；文件分类与状态语义已确认，第 8 节 5 项遗留）。
+   - `rbac-permission-enforcement` — 后台 RBAC 权限判定、角色与权限管理接口、审核与处置接口权限码判定、司机平台侧状态入口（DB03，**已完成**，7 条新增需求）。
 9. `docs/openspec/docs/` 下全部配套文档，尤其 `08-已知限制与待验证事项.md`（逐项记录已完成/待完成边界）。
 10. `docs/openspec/docs/09-AI开发交接指南.md` — 文档优先级与冲突处理规则。
 11. `docs/database/sql/01_城际物流平台_V1.0_完整建库脚本_R3.1.sql`、`02_建库后结构核验.sql`、`03_EF模型与基线结构比对.sql` — 必须实际读取建库脚本全文。
-12. `docs/database/tables/DB13_系统基础设施/`（`23_FileRecords.md`、`24_SystemConfigurations.md`、`25_AuditLogs.md`）与 `DB03_角色权限/`（后台 RBAC 下一阶段直接依据）。
+12. `docs/database/tables/DB13_系统基础设施/`（`23_FileRecords.md`、`24_SystemConfigurations.md`、`25_AuditLogs.md`）与 `DB03_角色权限/`（RBAC 权限判定与管理已在此落地）。
 
 不得只依赖聊天记录或摘要。
 
@@ -96,7 +97,7 @@
 
 ## 六、OpenSpec 纪律（已通过校验）
 
-- OpenSpec 根目录为 `docs/openspec/`（含 `config.yaml`），CLI 2.2.0。校验命令在该目录执行：`openspec validate --all --strict`，当前 **16/16 通过（8 个基线 spec + 8 个变更），0 失败**。
+- OpenSpec 根目录为 `docs/openspec/`（含 `config.yaml`），CLI 2.2.0。校验命令在该目录执行：`openspec validate --all --strict`，当前 **17/17 通过（8 个基线 spec + 9 个变更），0 失败**。
 - 基线 spec 格式：`## Purpose` + `## Requirements`，需求为 `### Requirement: REQ-XX-NNN 名称`，每条需求至少一个 `#### Scenario:`（WHEN/THEN/AND）。修改时保持此格式与 REQ 编号。
 - 行为或架构变更必须走变更流程：在 `changes/<change-name>/` 建 `proposal.md`、`tasks.md`、`specs/<capability>/spec.md` delta（必要时补 `design.md`）；完成后再归档并入基线，**不得直接改写基线规范**。
 - 变更的 `tasks.md` 勾选状态必须与真实代码和测试证据一致。
@@ -126,25 +127,37 @@
     - 审计日志（`AuditLogWriter` / `AuditLogService`）：`Add()` 随业务变更同事务提交，`WriteAsync()` 仅用于无挂起变更的失败审计；`IRequestContext`（TraceId/ClientIp/UserAgent）；主体校验（系统操作 `ActorUserId` 必空，非系统必 >0）、摘要脱敏与 1000 字符截断；`CityRelayDbContext` 重写 `SaveChanges`/`SaveChangesAsync` 对 `AuditLog` 的 `Modified`/`Deleted` 抛异常（只增保护）；查询需管理员或审核员，支持模块/动作/资源/操作人/操作人类型/结果/时间区间筛选与分页（`CreatedAt DESC, Id DESC`）。
     - 成交审计接入：`QuotationManagementService.AcceptAsync` 写 `DEAL_CREATE`，`FreightDealService` 四类状态变更各写对应审计（`FREIGHT_DEAL` 资源，关闭 `REQ-DEAL-013` 遗留）。
     - 枚举与常量：`FileStatus.Archived` 更名 `StorageError`（值 3 不变）；新增 `AuditLogCodes`、`FileRules`、`SystemConfigurationRules`、`AuditLogRules`、`PlatformRoleAuthorization`；`PlatformRoleCodes` 与 `DomainValidationLimits` 已接入业务代码。
-    - 遗留 5 项见 `changes/file-config-audit-service/tasks.md` 第 8 节（RBAC 权限码、对象存储适配、短期签名地址、物理文件与数据库无分布式事务、前端界面）。
-12. **测试基线**：单元测试 **124/124 通过 0 失败 0 跳过**；集成测试 **267/267 通过 0 失败 0 跳过**（含认证链路、车辆、用户资料、JWT 管道、司机模块、货源模块、报价模块、成交模块、DB13 文件/系统配置/审计/成交审计）。
+    - 遗留 5 项见 `changes/file-config-audit-service/tasks.md` 第 8 节（RBAC 权限码、对象存储适配、短期签名地址、物理文件与数据库无分布式事务、前端界面；其中 RBAC 权限码已由第 12 条变更关闭）。
+12. **后台 RBAC 权限判定与管理（DB03）**：
+    - 权限码与默认映射：`PlatformPermissionCodes` 定义 8 个模块级权限码（`VEHICLE_AUDIT`、`DRIVER_AUDIT`、`FREIGHT_AUDIT`、`DEAL_MANAGE`、`FILE_MANAGE`、`SYSTEM_CONFIG_MANAGE`、`AUDIT_LOG_VIEW`、`RBAC_MANAGE`）；`RbacRules` 定义默认权限与默认角色（`PLATFORM_ADMIN` 全部 8 个，`PLATFORM_AUDITOR` 6 个，不含系统配置与 RBAC 管理），以及编码/名称/说明规范化。
+    - 判定链：`PlatformRoleAuthorization.HasPermissionAsync` 沿 `UserRoles → Roles(IsEnabled = Enabled) → RolePermissions → Permissions(IsEnabled = true 且 PermissionCode 匹配)` 判定；`EnsureActiveOperatorAsync` 校验操作人账户存在且状态正常。删除 `HasAnyRoleAsync` 与 `IsPlatformBackendAsync`；保留 `IsPlatformAdminAsync` 用于文件删除双重条件。
+    - 启动种子：`RbacSeeder.SeedAsync` 幂等补齐默认角色、权限与默认映射（映射仅在角色首次创建时写入，已撤销的映射重启不回填）；`Rbac:BootstrapAdminUserIds`（环境变量 `Rbac__BootstrapAdminUserIds`）指定首个管理员（用户须已存在，写 `ActorType = System` 审计）。`Program.cs` 在构建应用后以独立作用域执行，失败仅记录错误日志不阻断启动。
+    - 管理接口：`IRbacService` / `RbacService`（13 个方法）与 `RbacController`（`api/rbac`，14 个端点：角色查询/创建/修改/启停、权限查询/创建/修改/启停、角色权限查询/分配/撤销、用户角色查询/分配/撤销）。全部要求 `RBAC_MANAGE`，拒绝写 `RBAC` 模块失败审计（使用目标动作编码而非 `ACCESS_DENIED`）；角色修改与启停以 `RowVersion` 并发；成功写操作与审计同事务提交。
+    - 业务接口收口：三类审核与司机证件审核（`VEHICLE_AUDIT` / `DRIVER_AUDIT` / `FREIGHT_AUDIT`）、成交处置（`DEAL_MANAGE`）、文件访问（`FILE_MANAGE`）、系统配置查询与写入（`SYSTEM_CONFIG_MANAGE`）、审计查询（`AUDIT_LOG_VIEW`）改为权限码判定，拒绝时写入各模块 `ACCESS_DENIED` 失败审计；文件删除他人文件要求「启用 `PLATFORM_ADMIN` 角色 且 `FILE_MANAGE`」双重条件；系统配置查询已收紧为仅 `SYSTEM_CONFIG_MANAGE`。
+    - 司机平台侧状态：`IDriverManagementService.ChangeStatusByPlatformAsync` 与 `PUT api/drivers/{driverId}/platform-status`，仅支持禁用与恢复正常，要求 `DRIVER_AUDIT`、校验 `RowVersion`、写 `DRIVER_STATUS_CHANGE` 审计；用户侧自助入口继续拒绝这两类状态。
+    - 遗留见 `changes/rbac-permission-enforcement/tasks.md` 第 8 节（前端菜单/按钮权限、权限判定无缓存、角色与权限不支持删除、报价资源权限）。
+13. **测试基线**：单元测试 **130/130 通过 0 失败 0 跳过**；集成测试 **287/287 通过 0 失败 0 跳过**（含认证链路、车辆、用户资料、JWT 管道、司机模块、货源模块、报价模块、成交模块、DB13 文件/系统配置/审计/成交审计、DB03 RBAC 种子/管理/权限判定 20 项）。
 
 **已确认的业务语义（不得再反复询问）：**
 
 - 司机一期必备证件 = 身份证 + 驾驶证；从业资格证非必备（`DriverQualificationRules.RequiredCertificateTypes`）。
 - 司机资料修改后强制重置审核状态为未提交（与车辆侧一致）。
-- 司机状态变更权限归属：用户侧自助入口**只允许本人注销**；禁用与恢复正常属平台侧动作，RBAC 落地前自助接口直接拒绝。
+- 司机状态变更权限归属：用户侧自助入口**只允许本人注销**；禁用与恢复正常属平台侧动作，由 `ChangeStatusByPlatformAsync`（`PUT api/drivers/{driverId}/platform-status`）提供，要求 `DRIVER_AUDIT` 权限并写 `DRIVER_STATUS_CHANGE` 审计。
 - 司机证件正反面附件为**选填**。
 - 货源修改采用**全量替换语义**：请求携带的非敏感字段整体覆盖原值；未携带的可空字段按清空处理并计为字段变化；起点地址、终点地址、装货电话、卸货电话等敏感字段未携带时保留原值。客户端需先读详情再整体提交。
 - 报价与成交历史的操作人类型以代码定义为准：**1 司机、2 货主、3 系统、4 平台后台管理员**（2026-12-31 裁定；原基线表设计文档写作「1 货主、2 司机、3 管理员、4 系统」，已修订）。**不要与审核记录表使用的 `AuditOperatorType` 混用**——后者取值为 1 普通用户、2 平台后台管理员、3 系统。
 - 成交解除申请（2026-12-31 确认）：**货源发布人或成交司机任一方**均可发起，原因必填。
 - 成交解除审核（2026-12-31 确认）：**平台后台管理员**执行，确认解除记 `ActionType=3`、拒绝解除记 `ActionType=4`，原因必填。
 - 管理员取消（2026-12-31 确认）：状态 **1 成交有效与 2 解除处理中均可**由平台后台管理员取消，原因必填，记 `ActionType=5`。
-- 管理员操作鉴权（2026-12-31 确认）：RBAC 落地前**仅校验操作人账户存在且状态正常**，与既有车辆/司机/货源审核服务口径一致。
+- 管理员操作鉴权（2026-12-31 确认，RBAC 阶段已落地）：按权限码判定 —— 车辆审核 `VEHICLE_AUDIT`、司机审核与司机证件审核及司机平台侧状态 `DRIVER_AUDIT`、货源审核 `FREIGHT_AUDIT`、成交处置 `DEAL_MANAGE`；无权限写 `ACCESS_DENIED` 失败审计并拒绝。
 - `FileCategory` 6—9（2026-12-31 确认）：**维持 1—5 为开放分类，6—9 保留不开放**，上传接口直接拒绝；证件细分由 `CertificateType` 表达。
 - `FileStatus = 3`（2026-12-31 确认）：**存储异常**（枚举成员更名 `StorageError`），不提供归档状态。
-- 文件访问权限（2026-12-31 确认）：**上传者本人 + 已启用后台角色（`PLATFORM_ADMIN` / `PLATFORM_AUDITOR`）**；普通用户列表强制本人范围。
+- 文件访问权限（2026-12-31 确认，RBAC 阶段升级）：**上传者本人，或持有 `FILE_MANAGE` 权限的后台用户**；普通用户列表强制本人范围；删除他人文件需同时满足「启用 `PLATFORM_ADMIN` 角色 且 `FILE_MANAGE` 权限」。
 - DB13 交付范围（2026-12-31 确认）：文件管理 + 审计日志 + 系统配置三表整体收口。
+- RBAC 权限码粒度（2026-12-31 确认）：**按模块单一权限码，共 8 个**（`VEHICLE_AUDIT`、`DRIVER_AUDIT`、`FREIGHT_AUDIT`、`DEAL_MANAGE`、`FILE_MANAGE`、`SYSTEM_CONFIG_MANAGE`、`AUDIT_LOG_VIEW`、`RBAC_MANAGE`）。
+- RBAC 默认角色映射（2026-12-31 确认）：**`PLATFORM_ADMIN` 拥有全部 8 个；`PLATFORM_AUDITOR` 拥有三类审核 + `DEAL_MANAGE` + `AUDIT_LOG_VIEW` + `FILE_MANAGE`，不含 `SYSTEM_CONFIG_MANAGE` 与 `RBAC_MANAGE`**。
+- RBAC 初始化方式（2026-12-31 确认）：**应用启动幂等种子（角色/权限/默认映射，已撤销映射不回填）+ 配置项 `Rbac:BootstrapAdminUserIds` 指定首个管理员（写系统审计）**。
+- RBAC 交付范围（2026-12-31 确认）：RBAC 管理接口全量（角色/权限/角色权限/用户角色，全部写审计）+ 三类审核与成交处置改权限码判定 + 文件/配置/审计接口升级权限码判定 + 开放司机禁用与恢复正常的平台侧入口。
 
 **待项目负责人确认（不得自行拍板）：**
 
@@ -153,9 +166,9 @@
 - `FileRecords.FileCategory` 6—9、`FileRecords.FileStatus = 3` 的业务语义已于 2026-12-31 确认（见上）。
 - 成交解除或取消后货源是否允许货主重新上架（当前一律保持已成交，`REQ-DEAL-011` 禁止自动重新开放）；成交后是否递增 `FreightVersion`（当前保持不变）。
 
-**尚未实现：** 后台 RBAC 角色/权限判定（车辆/司机/货源审核与成交解除审核/管理员取消当前只校验操作人账户有效性；文件、系统配置与审计查询接口当前仅按已启用角色编码 `PLATFORM_ADMIN` / `PLATFORM_AUDITOR` 放行，不校验权限码）、前端工程。
+**尚未实现：** 前端工程（后端业务服务与 Web API 已全部落地，含后台 RBAC 权限判定与管理接口）。
 
-> 说明：`PlatformRoleCodes`（`PLATFORM_ADMIN` / `PLATFORM_AUDITOR`）与 `DomainValidationLimits`（最小议价轮次、车辆类型编码上下限）两个常量类已存在，并已在 DB13 阶段接入业务代码（`PlatformRoleAuthorization`、`QuotationManagementService`、`VehicleManagementService`）；RBAC 落地时直接复用，不要重复创建。同目录新增 `AuditLogCodes`（审计模块/动作/资源类型编码）。
+> 说明：`PlatformRoleCodes`（`PLATFORM_ADMIN` / `PLATFORM_AUDITOR`）、`PlatformPermissionCodes`（8 个权限码）与 `DomainValidationLimits`（最小议价轮次、车辆类型编码上下限）常量类已存在并接入业务代码（`PlatformRoleAuthorization`、`RbacRules`、`RbacSeeder`、`QuotationManagementService`、`VehicleManagementService`）；`RbacRules` 定义默认角色与权限映射；同目录另有 `AuditLogCodes`（审计模块/动作/资源类型编码）、`FileRules`、`SystemConfigurationRules`、`AuditLogRules`。
 
 ## 八、接手后的工作顺序
 
@@ -165,9 +178,9 @@
 
 **已完成：文件管理与审计（DB13，2026-12-31）。** 详见 `changes/file-config-audit-service/`（proposal / design / tasks / spec delta，9 条新增需求）。已落地：文件上传校验与存储隔离、文件访问授权、逻辑删除与引用检查、存储异常标记；系统配置校验、秘密凭据拦截与 RowVersion 并发；审计写入器、请求上下文、摘要脱敏、只增保护与查询权限；成交创建与四类成交状态变更接入审计。`FileCategory` 6—9 与 `FileStatus = 3` 语义已确认并固化。遗留 5 项见 `tasks.md` 第 8 节（RBAC 权限码、对象存储适配、短期签名地址、物理文件无分布式事务、前端界面）。
 
-**下一项工作：后台 RBAC 角色权限判定。** 补齐所有审核接口（车辆审核、司机审核、货源审核，以及成交的解除审核与管理员取消）的角色状态、权限码与资源归属校验；将文件、系统配置与审计查询接口从「已启用角色编码放行」升级为权限码校验；届时开放司机禁用与恢复正常的平台侧入口。
+**已完成：后台 RBAC 角色权限判定与管理（DB03，2026-12-31）。** 详见 `changes/rbac-permission-enforcement/`（proposal / design / tasks / spec delta，7 条新增需求）。已落地：8 个模块级权限码与默认角色映射、四表权限判定链、启动幂等种子与 `Rbac:BootstrapAdminUserIds` 首个管理员、RBAC 管理接口全量（14 个端点）、三类审核/司机证件审核/成交处置改权限码判定并写 `ACCESS_DENIED` 失败审计、文件/配置/审计接口权限收紧（含文件删除双重条件）、司机平台侧禁用与恢复正常入口。遗留 4 项见 `tasks.md` 第 8 节（前端菜单/按钮权限、无权限缓存、角色与权限不支持删除、报价资源权限）。
 
-**最后：** 并发与安全测试补强、前后端联调、前端工程。
+**下一项工作：前端工程。** 后端业务服务与 Web API 已全部落地；后续为并发与安全测试补强、前后端联调、Vue 3 前端工程（含后台菜单/按钮级权限可见性）。
 
 ## 九、必须重点保证的业务规则
 
@@ -204,6 +217,10 @@
 
 8. **集成测试共享同一测试库，唯一索引会导致用例互相污染。** 例如 `UX_Vehicles_Plate_Active` 过滤唯一索引使同一测试库内多次创建有效车辆不能复用同一车牌（`QuotationTestHelper.CreateVehicleAsync` 固定车牌 `沪A12345`），涉及重复建成交的用例应拆分为独立用例或使用不同车牌。同理，`DealTestHelper.CreateActiveDealAsync` 现在会写入一条 `DEAL_CREATE` 审计，统计审计条数时须显式排除。
 
+9. **RBAC 失败审计口径分两类，不要混为一谈。** 业务模块（车辆/司机/货源审核、司机证件、司机平台侧状态、成交处置等）权限不足时写 `ActionCode = ACCESS_DENIED`；`RbacService` 管理接口权限不足时写 `ActionCode = 本次目标动作编码`（如 `RBAC_QUERY`、`ROLE_CREATE`、`USER_ROLE_ASSIGN`），`ModuleCode` 均为 `RBAC`，且写入失败审计后抛 `UnauthorizedAccessException`。账户不存在/不可用由 `EnsureActiveOperatorAsync` 直接抛异常，不写审计。测试断言审计条数时须按 `ActionResult` / `ActionCode` 过滤，避免把种子（不写审计）与 `CreateActiveDealAsync` 写入的 `DEAL_CREATE` 计入。
+
+10. **RBAC 权限判定没有缓存且依赖数据库实时状态。** `PlatformRoleAuthorization` 为 `internal static`，测试通过各业务服务验证判定结果；测试中禁用角色/撤销权限/禁用权限建议用 `ExecuteDeleteAsync`/`ExecuteUpdateAsync` 直接改库后再 `ChangeTracker.Clear()`（避免旧跟踪实体干扰），并注意 `Role.IsEnabled` 的默认值语义（见第 7 条）。`RbacTestHelper.CreateAdminAsync` / `CreateAuditorAsync` 会先执行种子（默认 2 角色 + 8 权限 + 14 条映射），断言角色总数时不要漏算内置角色。
+
 ## 十一、验证环境备注
 
 - .NET SDK 10.0.400；OpenSpec CLI 2.2.0（校验命令在 `docs/openspec` 目录执行）。
@@ -213,17 +230,17 @@
 - 验证库：`CityRelay_R31_Verify`（R3.1 基线，保留）、`CityRelay_EfModel`（模型比对用）、`CityRelay_Migration_Verify`（迁移验证用）；后两者可随时按需重建。
 - 基线比对流程：重建 `CityRelay_EfModel` 与 `CityRelay_Migration_Verify` → 两者各跑 `02_建库后结构核验.sql` → 跑 `03_EF模型与基线结构比对.sql` 归零差异。
 
-## 十二、当前实测基线（2026-12-31 DB13 后复验）
+## 十二、当前实测基线（2026-12-31 RBAC 后复验）
 
 | 项目 | 结果 |
 | --- | --- |
 | `dotnet build CityRelay.sln --no-incremental` | 0 错误 0 警告 |
-| `CityRelay.UnitTests` | 124 / 124 通过，0 失败 0 跳过（须传 `--settings src/CityRelay.IntegrationTests/.runsettings`） |
-| `CityRelay.IntegrationTests` | 267 / 267 通过，0 失败 0 跳过 |
-| `openspec validate --all --strict`（在 `docs/openspec` 下执行） | 16 / 16 通过，0 失败 |
-| `dotnet ef migrations has-pending-model-changes` | 无待变更（DB13 阶段模型快照无变化） |
+| `CityRelay.UnitTests` | 130 / 130 通过，0 失败 0 跳过（须传 `--settings src/CityRelay.IntegrationTests/.runsettings`；含新增 `RbacRulesTests` 6 项） |
+| `CityRelay.IntegrationTests` | 287 / 287 通过，0 失败 0 跳过（含新增 RBAC 20 项：`RbacSeedingTests` 4、`RbacServiceTests` 9、`RbacPermissionEnforcementTests` 7） |
+| `openspec validate --all --strict`（在 `docs/openspec` 下执行） | 17 / 17 通过，0 失败（8 个基线 spec + 9 个变更） |
+| `dotnet ef migrations has-pending-model-changes` | 无待变更（RBAC 阶段无模型/结构变化，种子仅写数据行） |
 | EF Core 模型 vs R3.1 基线比对（重建 `CityRelay_EfModel`，DB08 后复测） | 0 处差异；对象计数两侧一致 25/354/56/95/72/66；`02_建库后结构核验.sql` 25 张表全部 OK |
 
 最终目标：
 
-在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成后台 RBAC 角色权限判定与前端联调（业务服务侧 DB01–DB08、DB13 已全部落地并通过自动化验证），完成一期信息撮合平台的开发与验证。
+在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成前端工程与前后端联调（后端业务服务与 Web API，含后台 RBAC 权限判定与管理，已全部落地并通过自动化验证），完成一期信息撮合平台的开发与验证。

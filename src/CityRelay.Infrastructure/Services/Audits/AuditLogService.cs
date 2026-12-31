@@ -60,9 +60,10 @@ public sealed class AuditLogService : IAuditLogService
             operatorUserId,
             cancellationToken);
 
-        var authorized = await PlatformRoleAuthorization.IsPlatformBackendAsync(
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
             _dbContext,
             operatorUserId,
+            PlatformPermissionCodes.AuditLogView,
             cancellationToken);
 
         if (!authorized)

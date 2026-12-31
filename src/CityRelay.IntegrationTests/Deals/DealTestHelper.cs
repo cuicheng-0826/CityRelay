@@ -71,13 +71,13 @@ internal static class DealTestHelper
     }
 
     /// <summary>
-    /// 创建平台管理员账户。
+    /// 创建平台管理员账户（持有启用状态的 PLATFORM_ADMIN 角色及其默认权限）。
     /// </summary>
     public static Task<long> CreateAdministratorAsync(
         CityRelayDbContext dbContext,
         UserStatus userStatus = UserStatus.Normal)
     {
-        return FreightTestHelper.CreateUserAsync(
+        return Rbac.RbacTestHelper.CreateAdminAsync(
             dbContext,
             "平台管理员",
             userStatus);

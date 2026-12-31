@@ -81,7 +81,7 @@ public sealed class FreightAuditController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 查询待审核货源分页列表。
+    /// 查询待审核货源分页列表。要求操作人持有 FREIGHT_AUDIT 权限。
     /// </summary>
     [HttpGet("pending")]
     public async Task<ActionResult<FreightAuditPageDto>> GetPending(
@@ -89,8 +89,11 @@ public sealed class FreightAuditController : CityRelayControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
+        var auditorUserId = RequireUserId();
+
         var result = await ExecuteAsync(() =>
             _auditService.GetPendingAuditsAsync(
+                auditorUserId,
                 pageIndex,
                 pageSize,
                 cancellationToken));

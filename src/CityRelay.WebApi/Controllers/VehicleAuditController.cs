@@ -24,7 +24,7 @@ public sealed class VehicleAuditController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 分页查询待审核车辆。
+    /// 分页查询待审核车辆。要求操作人持有 VEHICLE_AUDIT 权限。
     /// </summary>
     [HttpGet("pending")]
     public async Task<ActionResult<PendingVehicleAuditPageDto>> GetPending(
@@ -32,8 +32,11 @@ public sealed class VehicleAuditController : CityRelayControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
+        var auditorUserId = RequireUserId();
+
         return await ExecuteAsync(() =>
             _vehicleAuditService.GetPendingPageAsync(
+                auditorUserId,
                 pageNumber,
                 pageSize,
                 cancellationToken));

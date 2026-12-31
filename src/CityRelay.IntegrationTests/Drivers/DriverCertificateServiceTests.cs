@@ -6,6 +6,7 @@ using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.IntegrationTests.Infrastructure;
+using CityRelay.IntegrationTests.Rbac;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -26,7 +27,8 @@ public sealed class DriverCertificateServiceTests
         return new DriverCertificateService(
             dbContext,
             new SecurityCryptoService(
-                Options.Create(new SecurityOptions())));
+                Options.Create(new SecurityOptions())),
+            RbacTestHelper.CreateAuditWriter(dbContext));
     }
 
     private static async Task<long> CreateUserAsync(
@@ -471,7 +473,7 @@ public sealed class DriverCertificateServiceTests
         var service = CreateService(dbContext);
 
         var userId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var driverId = await CreateDriverAsync(dbContext, userId);
 
         var certificateId = await service.CreateAsync(
@@ -538,7 +540,7 @@ public sealed class DriverCertificateServiceTests
         var service = CreateService(dbContext);
 
         var userId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var driverId = await CreateDriverAsync(dbContext, userId);
 
         var certificateId = await service.CreateAsync(

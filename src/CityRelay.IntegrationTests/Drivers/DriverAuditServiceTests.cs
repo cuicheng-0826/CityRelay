@@ -4,6 +4,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.IntegrationTests.Infrastructure;
+using CityRelay.IntegrationTests.Rbac;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -19,7 +20,9 @@ public sealed class DriverAuditServiceTests
     private static DriverAuditService CreateService(
         CityRelayDbContext dbContext)
     {
-        return new DriverAuditService(dbContext);
+        return new DriverAuditService(
+            dbContext,
+            RbacTestHelper.CreateAuditWriter(dbContext));
     }
 
     private static async Task<long> CreateUserAsync(
@@ -93,7 +96,7 @@ public sealed class DriverAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var driverId = await CreateDriverAsync(dbContext, ownerUserId);
 
         // 提交审核。
@@ -181,7 +184,7 @@ public sealed class DriverAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var driverId = await CreateDriverAsync(dbContext, ownerUserId);
 
         await service.SubmitAsync(
@@ -249,7 +252,7 @@ public sealed class DriverAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var driverId = await CreateDriverAsync(dbContext, ownerUserId);
 
         await service.SubmitAsync(
@@ -326,7 +329,7 @@ public sealed class DriverAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var driverId = await CreateDriverAsync(dbContext, ownerUserId);
 
         var rowVersion = await GetRowVersionAsync(dbContext, driverId);
@@ -355,7 +358,7 @@ public sealed class DriverAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var disabledAuditorId = await CreateUserAsync(
+        var disabledAuditorId = await RbacTestHelper.CreateAuditorAsync(
             dbContext,
             "已禁用审核员",
             UserStatus.Disabled);
@@ -481,7 +484,9 @@ public sealed class DriverAuditServiceTests
 
         dbContext.ChangeTracker.Clear();
 
-        var page = await service.GetPendingPageAsync(1, 10);
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        var page = await service.GetPendingPageAsync(auditorUserId, 1, 10);
 
         Assert.AreEqual(1, page.TotalCount);
         Assert.AreEqual(1, page.Items.Count);

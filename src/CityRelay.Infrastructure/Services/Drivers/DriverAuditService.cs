@@ -1,9 +1,12 @@
 using System.Data;
 using CityRelay.Application.Drivers;
 using CityRelay.Application.Drivers.Models;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Drivers;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Audits;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Drivers;
@@ -14,14 +17,19 @@ namespace CityRelay.Infrastructure.Services.Drivers;
 /// <remarks>
 /// 司机主表状态更新与审核历史新增必须在同一事务内完成，
 /// 审核历史只新增，不允许覆盖既有记录。
+/// 审核通过与拒绝、待审核分页查询要求操作人持有 DRIVER_AUDIT 权限。
 /// </remarks>
 public sealed class DriverAuditService : IDriverAuditService
 {
     private readonly CityRelayDbContext _dbContext;
+    private readonly AuditLogWriter _auditLogWriter;
 
-    public DriverAuditService(CityRelayDbContext dbContext)
+    public DriverAuditService(
+        CityRelayDbContext dbContext,
+        AuditLogWriter auditLogWriter)
     {
         _dbContext = dbContext;
+        _auditLogWriter = auditLogWriter;
     }
 
     public async Task SubmitAsync(
@@ -136,6 +144,7 @@ public sealed class DriverAuditService : IDriverAuditService
     }
 
     public async Task<PendingDriverAuditPageDto> GetPendingPageAsync(
+        long auditorUserId,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken = default)
@@ -151,6 +160,12 @@ public sealed class DriverAuditService : IDriverAuditService
                 nameof(pageSize),
                 "每页数量必须在 1 到 100 之间。");
         }
+
+        await EnsureDriverAuditPermissionAsync(
+            auditorUserId,
+            "查询待审核司机",
+            null,
+            cancellationToken);
 
         var query = _dbContext.Drivers
             .AsNoTracking()
@@ -245,6 +260,12 @@ public sealed class DriverAuditService : IDriverAuditService
             throw new ArgumentException("RowVersion 不能为空。");
         }
 
+        await EnsureDriverAuditPermissionAsync(
+            auditorUserId,
+            action == AuditActionType.Approved ? "审核通过司机资料" : "审核拒绝司机资料",
+            driverId.ToString(),
+            cancellationToken);
+
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
                 IsolationLevel.ReadCommitted,
@@ -315,6 +336,45 @@ public sealed class DriverAuditService : IDriverAuditService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task EnsureDriverAuditPermissionAsync(
+        long auditorUserId,
+        string operationName,
+        string? resourceId,
+        CancellationToken cancellationToken)
+    {
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
+            auditorUserId,
+            cancellationToken);
+
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            auditorUserId,
+            PlatformPermissionCodes.DriverAudit,
+            cancellationToken);
+
+        if (authorized)
+        {
+            return;
+        }
+
+        await _auditLogWriter.WriteAsync(
+            new AuditLogEntry
+            {
+                ActorUserId = auditorUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = AuditLogCodes.Modules.Driver,
+                ActionCode = AuditLogCodes.Actions.AccessDenied,
+                ResourceType = AuditLogCodes.ResourceTypes.Driver,
+                ResourceId = resourceId,
+                ActionResult = AuditActionResult.Failure,
+                ActionSummary = $"无权{operationName}（缺少 DRIVER_AUDIT 权限），已拒绝。"
+            },
+            cancellationToken);
+
+        throw new UnauthorizedAccessException("无权执行司机审核操作。");
     }
 
     private static string GenerateNo(string prefix)

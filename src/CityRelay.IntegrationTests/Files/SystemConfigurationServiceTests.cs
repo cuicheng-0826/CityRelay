@@ -383,7 +383,7 @@ public sealed class SystemConfigurationServiceTests
     }
 
     [TestMethod]
-    public async Task GetAndList_ShouldAllowAdminAndAuditor_AndSupportFilters()
+    public async Task GetAndList_ShouldRequireSystemConfigManagePermission_AndSupportFilters()
     {
         EnsureConfigured();
 
@@ -423,11 +423,17 @@ public sealed class SystemConfigurationServiceTests
             IsEnabled = true
         });
 
-        var auditorDetail = await service.GetAsync(auditorId, first.Id);
-        Assert.AreEqual("FREIGHT_PAGE_SIZE", auditorDetail.ConfigKey);
+        var adminDetail = await service.GetAsync(adminId, first.Id);
+        Assert.AreEqual("FREIGHT_PAGE_SIZE", adminDetail.ConfigKey);
+
+        // 默认映射下平台审核员不含 SYSTEM_CONFIG_MANAGE，配置查询被拒绝。
+        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
+            () => service.GetAsync(auditorId, first.Id));
+        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
+            () => service.GetListAsync(auditorId, new SystemConfigurationQueryRequest()));
 
         var all = await service.GetListAsync(
-            auditorId,
+            adminId,
             new SystemConfigurationQueryRequest());
 
         Assert.AreEqual(3, all.TotalCount);

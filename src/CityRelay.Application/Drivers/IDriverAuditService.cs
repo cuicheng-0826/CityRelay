@@ -36,9 +36,10 @@ public interface IDriverAuditService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 分页查询待审核司机。
+    /// 分页查询待审核司机。要求操作人持有 DRIVER_AUDIT 权限。
     /// </summary>
     Task<PendingDriverAuditPageDto> GetPendingPageAsync(
+        long auditorUserId,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken = default);

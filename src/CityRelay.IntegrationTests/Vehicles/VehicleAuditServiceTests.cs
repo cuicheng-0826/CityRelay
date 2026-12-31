@@ -5,6 +5,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Infrastructure;
+using CityRelay.IntegrationTests.Rbac;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -20,7 +21,9 @@ public sealed class VehicleAuditServiceTests
     private static VehicleAuditService CreateService(
         CityRelayDbContext dbContext)
     {
-        return new VehicleAuditService(dbContext);
+        return new VehicleAuditService(
+            dbContext,
+            RbacTestHelper.CreateAuditWriter(dbContext));
     }
 
     private static async Task<long> CreateUserAsync(
@@ -95,7 +98,7 @@ public sealed class VehicleAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var vehicleId = await CreateVehicleAsync(dbContext, ownerUserId);
 
         // 提交审核。
@@ -181,7 +184,7 @@ public sealed class VehicleAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var vehicleId = await CreateVehicleAsync(dbContext, ownerUserId);
 
         await service.SubmitAsync(
@@ -249,7 +252,7 @@ public sealed class VehicleAuditServiceTests
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
-        var auditorUserId = await CreateUserAsync(dbContext, "平台审核员");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
         var vehicleId = await CreateVehicleAsync(dbContext, ownerUserId);
 
         await service.SubmitAsync(
@@ -405,7 +408,9 @@ public sealed class VehicleAuditServiceTests
 
         dbContext.ChangeTracker.Clear();
 
-        var page = await service.GetPendingPageAsync(1, 10);
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        var page = await service.GetPendingPageAsync(auditorUserId, 1, 10);
 
         Assert.AreEqual(1, page.TotalCount);
         Assert.AreEqual(1, page.Items.Count);

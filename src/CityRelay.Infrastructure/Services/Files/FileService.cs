@@ -18,9 +18,10 @@ namespace CityRelay.Infrastructure.Services.Files;
 /// 文件管理服务实现（DB13）。
 /// </summary>
 /// <remarks>
-/// 访问授权口径（已确认）：上传者本人，或持有已启用的
-/// PLATFORM_ADMIN / PLATFORM_AUDITOR 后台角色的账户可访问；
-/// 其他用户一律拒绝。删除仅允许上传者本人或平台管理员。
+/// 访问授权口径：上传者本人始终可访问；
+/// 非上传者访问（元数据、内容、列表）要求持有 FILE_MANAGE 权限；
+/// 非上传者删除要求同时具备平台管理员角色与 FILE_MANAGE 权限。
+/// 其他用户一律拒绝。
 /// </remarks>
 public sealed class FileService : IFileService
 {
@@ -217,9 +218,10 @@ public sealed class FileService : IFileService
 
         if (file.UploadedByUserId != userId)
         {
-            var isBackend = await PlatformRoleAuthorization.IsPlatformBackendAsync(
+            var isBackend = await PlatformRoleAuthorization.HasPermissionAsync(
                 _dbContext,
                 userId,
+                PlatformPermissionCodes.FileManage,
                 cancellationToken);
 
             if (!isBackend)
@@ -269,9 +271,10 @@ public sealed class FileService : IFileService
             userId,
             cancellationToken);
 
-        var isBackend = await PlatformRoleAuthorization.IsPlatformBackendAsync(
+        var isBackend = await PlatformRoleAuthorization.HasPermissionAsync(
             _dbContext,
             userId,
+            PlatformPermissionCodes.FileManage,
             cancellationToken);
 
         var query = _dbContext.FileRecords.AsNoTracking();
@@ -352,9 +355,10 @@ public sealed class FileService : IFileService
 
         if (!isOwner)
         {
-            var isBackend = await PlatformRoleAuthorization.IsPlatformBackendAsync(
+            var isBackend = await PlatformRoleAuthorization.HasPermissionAsync(
                 _dbContext,
                 userId,
+                PlatformPermissionCodes.FileManage,
                 cancellationToken);
 
             if (!isBackend)
@@ -474,12 +478,19 @@ public sealed class FileService : IFileService
 
         if (!isOwner)
         {
+            // 非上传者删除要求同时具备平台管理员角色与 FILE_MANAGE 权限。
             var isAdmin = await PlatformRoleAuthorization.IsPlatformAdminAsync(
                 _dbContext,
                 userId,
                 cancellationToken);
 
-            if (!isAdmin)
+            var canDelete = isAdmin && await PlatformRoleAuthorization.HasPermissionAsync(
+                _dbContext,
+                userId,
+                PlatformPermissionCodes.FileManage,
+                cancellationToken);
+
+            if (!canDelete)
             {
                 await RecordFileFailureAsync(
                     file,

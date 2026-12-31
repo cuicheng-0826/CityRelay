@@ -36,9 +36,10 @@ public interface IVehicleAuditService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 查询待审核车辆分页列表。
+    /// 查询待审核车辆分页列表。要求操作人持有 VEHICLE_AUDIT 权限。
     /// </summary>
     Task<PendingVehicleAuditPageDto> GetPendingPageAsync(
+        long auditorUserId,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken = default);

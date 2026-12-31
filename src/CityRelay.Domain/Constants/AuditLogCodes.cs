@@ -31,6 +31,26 @@ public static class AuditLogCodes
         /// 撮合成交。
         /// </summary>
         public const string Deal = "DEAL";
+
+        /// <summary>
+        /// 后台角色与权限管理。
+        /// </summary>
+        public const string Rbac = "RBAC";
+
+        /// <summary>
+        /// 司机管理。
+        /// </summary>
+        public const string Driver = "DRIVER";
+
+        /// <summary>
+        /// 车辆管理。
+        /// </summary>
+        public const string Vehicle = "VEHICLE";
+
+        /// <summary>
+        /// 货源管理。
+        /// </summary>
+        public const string Freight = "FREIGHT";
     }
 
     /// <summary>
@@ -97,6 +117,81 @@ public static class AuditLogCodes
         /// 平台后台取消成交。
         /// </summary>
         public const string DealAdminCancel = "DEAL_ADMIN_CANCEL";
+
+        /// <summary>
+        /// 创建后台角色。
+        /// </summary>
+        public const string RoleCreate = "ROLE_CREATE";
+
+        /// <summary>
+        /// 修改后台角色。
+        /// </summary>
+        public const string RoleUpdate = "ROLE_UPDATE";
+
+        /// <summary>
+        /// 启用后台角色。
+        /// </summary>
+        public const string RoleEnable = "ROLE_ENABLE";
+
+        /// <summary>
+        /// 禁用后台角色。
+        /// </summary>
+        public const string RoleDisable = "ROLE_DISABLE";
+
+        /// <summary>
+        /// 创建权限。
+        /// </summary>
+        public const string PermissionCreate = "PERMISSION_CREATE";
+
+        /// <summary>
+        /// 修改权限。
+        /// </summary>
+        public const string PermissionUpdate = "PERMISSION_UPDATE";
+
+        /// <summary>
+        /// 启用权限。
+        /// </summary>
+        public const string PermissionEnable = "PERMISSION_ENABLE";
+
+        /// <summary>
+        /// 禁用权限。
+        /// </summary>
+        public const string PermissionDisable = "PERMISSION_DISABLE";
+
+        /// <summary>
+        /// 为角色分配权限。
+        /// </summary>
+        public const string RolePermissionAssign = "ROLE_PERMISSION_ASSIGN";
+
+        /// <summary>
+        /// 撤销角色权限。
+        /// </summary>
+        public const string RolePermissionRevoke = "ROLE_PERMISSION_REVOKE";
+
+        /// <summary>
+        /// 为用户分配后台角色。
+        /// </summary>
+        public const string UserRoleAssign = "USER_ROLE_ASSIGN";
+
+        /// <summary>
+        /// 撤销用户后台角色。
+        /// </summary>
+        public const string UserRoleRevoke = "USER_ROLE_REVOKE";
+
+        /// <summary>
+        /// 平台侧变更司机业务状态。
+        /// </summary>
+        public const string DriverStatusChange = "DRIVER_STATUS_CHANGE";
+
+        /// <summary>
+        /// 查询后台角色与权限数据（用于记录被拒绝的查询）。
+        /// </summary>
+        public const string RbacQuery = "RBAC_QUERY";
+
+        /// <summary>
+        /// 后台操作因缺少角色权限被拒绝。
+        /// </summary>
+        public const string AccessDenied = "ACCESS_DENIED";
     }
 
     /// <summary>
@@ -123,5 +218,35 @@ public static class AuditLogCodes
         /// 成交记录。
         /// </summary>
         public const string Deal = "FREIGHT_DEAL";
+
+        /// <summary>
+        /// 后台角色。
+        /// </summary>
+        public const string Role = "ROLE";
+
+        /// <summary>
+        /// 权限。
+        /// </summary>
+        public const string Permission = "PERMISSION";
+
+        /// <summary>
+        /// 用户。
+        /// </summary>
+        public const string User = "USER";
+
+        /// <summary>
+        /// 司机档案。
+        /// </summary>
+        public const string Driver = "DRIVER";
+
+        /// <summary>
+        /// 车辆。
+        /// </summary>
+        public const string Vehicle = "VEHICLE";
+
+        /// <summary>
+        /// 货源。
+        /// </summary>
+        public const string Freight = "FREIGHT";
     }
 }

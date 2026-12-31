@@ -7,6 +7,7 @@ using CityRelay.Application.Drivers;
 using CityRelay.Application.Files;
 using CityRelay.Application.Freights;
 using CityRelay.Application.Quotations;
+using CityRelay.Application.Rbac;
 using CityRelay.Application.Users;
 using CityRelay.Application.Vehicles;
 using CityRelay.Infrastructure.Persistence;
@@ -19,6 +20,7 @@ using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.Infrastructure.Services.Files;
 using CityRelay.Infrastructure.Services.Freights;
 using CityRelay.Infrastructure.Services.Quotations;
+using CityRelay.Infrastructure.Services.Rbac;
 using CityRelay.Infrastructure.Services.Users;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.Infrastructure.Storage;
@@ -93,6 +95,7 @@ builder.Services.AddScoped<AuditLogWriter>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<ISystemConfigurationService, SystemConfigurationService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddScoped<IRbacService, RbacService>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
@@ -118,6 +121,32 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
+
+// 后台角色与权限种子数据（RBAC）：幂等写入默认角色、权限与默认映射；
+// 可选通过 Rbac__BootstrapAdminUserIds 指定首个平台管理员。
+// 种子失败不阻止应用启动（例如数据库尚未就绪时），但会记录错误日志。
+var bootstrapAdminUserIds = RbacSeeder.ParseUserIds(
+    builder.Configuration[RbacSeeder.BootstrapAdminUserIdsConfigKey]);
+
+using (var seedScope = app.Services.CreateScope())
+{
+    try
+    {
+        var seedDbContext = seedScope.ServiceProvider
+            .GetRequiredService<CityRelayDbContext>();
+        var seedRequestContext = seedScope.ServiceProvider
+            .GetRequiredService<IRequestContext>();
+
+        await RbacSeeder.SeedAsync(
+            seedDbContext,
+            seedRequestContext,
+            bootstrapAdminUserIds);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "初始化后台角色与权限种子数据失败。");
+    }
+}
 
 app.UseHttpsRedirection();
 app.UseAuthentication();

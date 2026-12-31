@@ -1,24 +1,32 @@
 using CityRelay.Application.Freights;
 using CityRelay.Application.Freights.Models;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Freights;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Audits;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Freights;
 
 /// <summary>
 /// 货源资料审核服务实现（DB06）。
+/// 审核通过与拒绝、待审核分页查询要求操作人持有 FREIGHT_AUDIT 权限。
 /// </summary>
 public sealed class FreightAuditService : IFreightAuditService
 {
     private const int MaxPageSize = 100;
 
     private readonly CityRelayDbContext _dbContext;
+    private readonly AuditLogWriter _auditLogWriter;
 
-    public FreightAuditService(CityRelayDbContext dbContext)
+    public FreightAuditService(
+        CityRelayDbContext dbContext,
+        AuditLogWriter auditLogWriter)
     {
         _dbContext = dbContext;
+        _auditLogWriter = auditLogWriter;
     }
 
     public async Task SubmitAsync(
@@ -114,7 +122,11 @@ public sealed class FreightAuditService : IFreightAuditService
             throw new ArgumentException("RowVersion 不能为空。");
         }
 
-        await EnsureAuditorValidAsync(auditorUserId, cancellationToken);
+        await EnsureFreightAuditPermissionAsync(
+            auditorUserId,
+            "审核通过货源",
+            freightId.ToString(),
+            cancellationToken);
 
         await using var transaction = await _dbContext.Database
             .BeginTransactionAsync(cancellationToken);
@@ -185,7 +197,11 @@ public sealed class FreightAuditService : IFreightAuditService
             throw new ArgumentException("审核拒绝必须填写审核意见。");
         }
 
-        await EnsureAuditorValidAsync(auditorUserId, cancellationToken);
+        await EnsureFreightAuditPermissionAsync(
+            auditorUserId,
+            "审核拒绝货源",
+            freightId.ToString(),
+            cancellationToken);
 
         await using var transaction = await _dbContext.Database
             .BeginTransactionAsync(cancellationToken);
@@ -234,6 +250,7 @@ public sealed class FreightAuditService : IFreightAuditService
     }
 
     public async Task<FreightAuditPageDto> GetPendingAuditsAsync(
+        long auditorUserId,
         int pageIndex,
         int pageSize,
         CancellationToken cancellationToken = default)
@@ -247,6 +264,12 @@ public sealed class FreightAuditService : IFreightAuditService
         {
             throw new ArgumentOutOfRangeException(nameof(pageSize));
         }
+
+        await EnsureFreightAuditPermissionAsync(
+            auditorUserId,
+            "查询待审核货源",
+            null,
+            cancellationToken);
 
         var query = _dbContext.Freights
             .AsNoTracking()
@@ -325,23 +348,43 @@ public sealed class FreightAuditService : IFreightAuditService
             .ToListAsync(cancellationToken);
     }
 
-    private async Task EnsureAuditorValidAsync(
+    private async Task EnsureFreightAuditPermissionAsync(
         long auditorUserId,
+        string operationName,
+        string? resourceId,
         CancellationToken cancellationToken)
     {
-        var auditor = await _dbContext.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Id == auditorUserId, cancellationToken);
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
+            auditorUserId,
+            cancellationToken);
 
-        if (auditor is null)
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            auditorUserId,
+            PlatformPermissionCodes.FreightAudit,
+            cancellationToken);
+
+        if (authorized)
         {
-            throw new KeyNotFoundException("审核人不存在。");
+            return;
         }
 
-        if (auditor.UserStatus != UserStatus.Normal)
-        {
-            throw new InvalidOperationException("当前审核人账户不可用。");
-        }
+        await _auditLogWriter.WriteAsync(
+            new AuditLogEntry
+            {
+                ActorUserId = auditorUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = AuditLogCodes.Modules.Freight,
+                ActionCode = AuditLogCodes.Actions.AccessDenied,
+                ResourceType = AuditLogCodes.ResourceTypes.Freight,
+                ResourceId = resourceId,
+                ActionResult = AuditActionResult.Failure,
+                ActionSummary = $"无权{operationName}（缺少 FREIGHT_AUDIT 权限），已拒绝。"
+            },
+            cancellationToken);
+
+        throw new UnauthorizedAccessException("无权执行货源审核操作。");
     }
 
     private static FreightAuditRecord CreateAuditRecord(

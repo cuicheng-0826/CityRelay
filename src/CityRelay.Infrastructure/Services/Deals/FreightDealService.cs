@@ -5,6 +5,7 @@ using CityRelay.Domain.Entities.Deals;
 using CityRelay.Domain.Enums;
 using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Audits;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
@@ -281,7 +282,10 @@ public sealed class FreightDealService : IFreightDealService
 
         var remark = FreightDealRules.ValidateRemark(request.Remark);
 
-        await EnsureAdministratorValidAsync(adminUserId, cancellationToken);
+        await EnsureAdministratorValidAsync(
+            adminUserId,
+            "确认解除成交",
+            cancellationToken);
 
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
@@ -368,7 +372,10 @@ public sealed class FreightDealService : IFreightDealService
 
         var remark = FreightDealRules.ValidateRemark(request.Remark);
 
-        await EnsureAdministratorValidAsync(adminUserId, cancellationToken);
+        await EnsureAdministratorValidAsync(
+            adminUserId,
+            "拒绝解除成交",
+            cancellationToken);
 
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
@@ -453,7 +460,10 @@ public sealed class FreightDealService : IFreightDealService
 
         var remark = FreightDealRules.ValidateRemark(request.Remark);
 
-        await EnsureAdministratorValidAsync(adminUserId, cancellationToken);
+        await EnsureAdministratorValidAsync(
+            adminUserId,
+            "取消成交",
+            cancellationToken);
 
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
@@ -568,28 +578,44 @@ public sealed class FreightDealService : IFreightDealService
     }
 
     /// <summary>
-    /// 校验管理员账户存在且状态正常。
-    /// 后台 RBAC 角色权限落地后在此补角色与权限校验。
+    /// 校验管理员账户状态与 DEAL_MANAGE 权限。
+    /// 权限不足时写入失败审计并拒绝。
     /// </summary>
     private async Task EnsureAdministratorValidAsync(
         long administratorUserId,
+        string operationName,
         CancellationToken cancellationToken)
     {
-        var administrator = await _dbContext.Users
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                x => x.Id == administratorUserId,
-                cancellationToken);
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
+            administratorUserId,
+            cancellationToken);
 
-        if (administrator is null)
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            administratorUserId,
+            PlatformPermissionCodes.DealManage,
+            cancellationToken);
+
+        if (authorized)
         {
-            throw new KeyNotFoundException("操作人不存在。");
+            return;
         }
 
-        if (administrator.UserStatus != UserStatus.Normal)
-        {
-            throw new InvalidOperationException("当前操作人账户不可用。");
-        }
+        await _auditLogWriter.WriteAsync(
+            new AuditLogEntry
+            {
+                ActorUserId = administratorUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = AuditLogCodes.Modules.Deal,
+                ActionCode = AuditLogCodes.Actions.AccessDenied,
+                ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                ActionResult = AuditActionResult.Failure,
+                ActionSummary = $"无权{operationName}（缺少 DEAL_MANAGE 权限），已拒绝。"
+            },
+            cancellationToken);
+
+        throw new UnauthorizedAccessException("无权执行成交管理操作。");
     }
 
     /// <summary>

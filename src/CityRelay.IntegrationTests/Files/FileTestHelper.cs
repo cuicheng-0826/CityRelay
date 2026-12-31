@@ -41,49 +41,18 @@ internal static class FileTestHelper
         return FreightTestHelper.CreateUserAsync(dbContext, nickname, userStatus);
     }
 
-    public static async Task AssignRoleAsync(
+    public static Task AssignRoleAsync(
         CityRelayDbContext dbContext,
         long userId,
         string roleCode,
         bool enabled = true)
     {
-        var role = await dbContext.Roles
-            .SingleOrDefaultAsync(x => x.RoleCode == roleCode);
-
-        if (role is null)
-        {
-            var now = DateTime.UtcNow;
-            role = new Role
-            {
-                RoleCode = roleCode,
-                RoleName = roleCode,
-                IsSystem = true,
-                IsEnabled = BackendRoleStatus.Enabled,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-
-            dbContext.Roles.Add(role);
-            await dbContext.SaveChangesAsync();
-
-            if (!enabled)
-            {
-                // Roles.IsEnabled 配置了 HasDefaultValue(Enabled=1)，
-                // 插入后单独更新为禁用，避免 EF 把 CLR 默认值 0 当作未设置而落库为启用。
-                role.IsEnabled = BackendRoleStatus.Disabled;
-                await dbContext.SaveChangesAsync();
-            }
-        }
-
-        dbContext.UserRoles.Add(
-            new UserRole
-            {
-                UserId = userId,
-                RoleId = role.Id,
-                AssignedAt = DateTime.UtcNow
-            });
-
-        await dbContext.SaveChangesAsync();
+        // 统一走 RBAC 种子 + 角色分配，保证默认权限映射同步写入。
+        return Rbac.RbacTestHelper.AssignRoleAsync(
+            dbContext,
+            userId,
+            roleCode,
+            enabled);
     }
 
     public static FileStorageOptions CreateOptions(
