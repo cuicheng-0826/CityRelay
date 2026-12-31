@@ -24,6 +24,48 @@ public sealed class DriverAuditController : CityRelayControllerBase
     }
 
     /// <summary>
+    /// 提交司机资料审核。仅未提交或已拒绝状态允许提交。
+    /// </summary>
+    [HttpPost("{driverId:long}/submit")]
+    public async Task<ActionResult> Submit(
+        long driverId,
+        [FromBody] SubmitDriverAuditRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _driverAuditService.SubmitAsync(
+                userId,
+                driverId,
+                request,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 查询本人司机档案的审核历史。
+    /// </summary>
+    [HttpGet("{driverId:long}/history")]
+    public async Task<ActionResult<DriverAuditHistoryDto>> GetHistory(
+        long driverId,
+        CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        var result = await _driverAuditService.GetHistoryAsync(
+            userId,
+            driverId,
+            cancellationToken);
+
+        if (result is null)
+        {
+            return NotFound(new { message = "司机档案不存在或无权操作。" });
+        }
+
+        return Ok(result);
+    }
+
+    /// <summary>
     /// 分页查询待审核司机。要求操作人持有 DRIVER_AUDIT 权限。
     /// </summary>
     [HttpGet("pending")]

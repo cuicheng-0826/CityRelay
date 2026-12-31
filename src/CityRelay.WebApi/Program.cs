@@ -122,6 +122,26 @@ builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
 
+// 启动时应用挂起的 EF Core 迁移（容器部署按需开启，默认关闭）。
+// 由 Database:ApplyMigrationsOnStartup 控制；必须在 RBAC 种子之前执行，
+// 否则种子写入的表可能尚不存在。迁移失败直接抛出，避免以不完整结构对外提供服务。
+if (builder.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    using var migrationScope = app.Services.CreateScope();
+    var migrationDbContext = migrationScope.ServiceProvider
+        .GetRequiredService<CityRelayDbContext>();
+
+    try
+    {
+        await migrationDbContext.Database.MigrateAsync();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "应用数据库迁移失败，应用终止启动。");
+        throw;
+    }
+}
+
 // 后台角色与权限种子数据（RBAC）：幂等写入默认角色、权限与默认映射；
 // 可选通过 Rbac__BootstrapAdminUserIds 指定首个平台管理员。
 // 种子失败不阻止应用启动（例如数据库尚未就绪时），但会记录错误日志。

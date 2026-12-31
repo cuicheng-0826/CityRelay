@@ -14,6 +14,8 @@
 CityRelay/
 ├── CityRelay.sln                    # .NET 10 解决方案（6 个项目）
 ├── README.md                        # 本文件：项目总览与导航
+├── docker-compose.yml               # 本地 Docker 编排（cityrelay-web Nginx 反向代理 + cityrelay-api）
+├── .env.example                     # 本地部署环境变量模板（.env 不入库）
 ├── docs/                            # 设计、数据库与 OpenSpec 规范文档
 │   ├── README.md                    # OpenSpec 基线说明
 │   ├── AGENTS.md                    # AI Agent 执行规则
@@ -21,13 +23,14 @@ CityRelay/
 │   ├── AI_HANDOFF_PROMPT.md         # AI 接手提示词
 │   ├── database/                    # R3.1 数据库设计与 SQL 脚本
 │   └── openspec/                    # OpenSpec 基线规范、变更与配套文档
-└── src/                             # 后端 .NET 代码
+└── src/                             # 后端 .NET 代码与前端工程
     ├── CityRelay.Domain/            # 实体、枚举、领域常量与业务规则
     ├── CityRelay.Application/       # 应用服务接口
     ├── CityRelay.Infrastructure/    # EF Core DbContext、实体配置与服务实现
     ├── CityRelay.WebApi/            # ASP.NET Core Web API 入口
     ├── CityRelay.UnitTests/         # MSTest 单元测试
-    └── CityRelay.IntegrationTests/  # MSTest + SQL Server 集成测试
+    ├── CityRelay.IntegrationTests/  # MSTest + SQL Server 集成测试
+    └── cityrelay-web/               # 前端工程（Vue 3 + TypeScript + Element Plus + Vite）
 ```
 
 ---
@@ -71,6 +74,8 @@ CityRelay/
   - [deal-record-lifecycle](docs/openspec/changes/deal-record-lifecycle/proposal.md)：**已完成（DB08，2026-12-31）**，接受报价事务补完（成交创建、快照固化、报价推进已成交、其他报价失效、货源改成交）、解除申请、确认解除、拒绝解除、管理员取消、成交历史与并发安全序号（含 `design.md`、`tasks.md` 及 spec delta，12 条新增需求）。
   - [file-config-audit-service](docs/openspec/changes/file-config-audit-service/proposal.md)：**已完成（DB13，2026-12-31）**，文件管理（上传校验与存储隔离、访问授权、删除与引用检查、存储异常标记）、审计日志（写入器、请求上下文、摘要脱敏、只增保护、查询权限与筛选）、系统配置（校验、秘密凭据拦截、RowVersion 并发、权限）及成交审计接入（含 `design.md`、`tasks.md` 及 spec delta，9 条新增需求）。
   - [rbac-permission-enforcement](docs/openspec/changes/rbac-permission-enforcement/proposal.md)：**已完成（DB03，2026-12-31）**，8 个模块级权限码与默认角色映射、四表权限判定链、启动幂等种子与 `Rbac:BootstrapAdminUserIds` 首个管理员、RBAC 管理接口全量（角色/权限/角色权限/用户角色）、三类审核与成交处置改权限码判定、文件/配置/审计接口权限收紧、司机平台侧禁用与恢复正常入口（含 `design.md`、`tasks.md` 及 spec delta，7 条新增需求）。
+  - [frontend-web-application](docs/openspec/changes/frontend-web-application/proposal.md)：**已完成（前端首期，2026-12-31）**，`src/cityrelay-web` 前端工程（Vue 3 + TypeScript + Element Plus + Pinia + Vue Router + Vite）、统一 HTTP 封装（令牌注入、401 单飞刷新、统一错误提示、Blob 下载）、认证与路由守卫、按业务身份展示的侧边菜单、核心业务主流程页面（个人资料、司机档案与证件、车辆、货源发布与浏览、报价与议价、成交、文件）、后台管理占位页，并补齐司机审核 `submit`/`history` 两个后端端点（含 `design.md`、`tasks.md` 及 spec delta，8 条新增需求）。
+  - [local-docker-deployment](docs/openspec/changes/local-docker-deployment/proposal.md)：**已完成（部署，2026-12-31）**，后端运行镜像 `Dockerfile`（基于 ASP.NET Core 10 运行时、非 root、8080）、前端运行镜像 `src/cityrelay-web/Dockerfile`（`nginx:1.27-alpine`，复制宿主机 `npm run build` 产物 `dist/`）与 `nginx/default.conf`（静态托管、SPA 路由回落、`/api/` 与 `/health` 反向代理到 `cityrelay-api:8080`、上传上限、缓存与 gzip）、根目录 `docker-compose.yml`（`cityrelay-web` 8080:80 + `cityrelay-api` 5237:8080、`.env` 注入连接串与安全密钥、文件存储命名卷、健康检查）、`.env.example`、可配置启动迁移 `Database:ApplyMigrationsOnStartup`（默认关闭，容器内开启并在 RBAC 种子前执行）；完成前后端镜像构建、容器启动与端到端验证（含 `design.md`、`tasks.md` 及 spec delta，8 条新增需求）。
 - 已归档变更 `changes/archive/`：
   - [2026-12-31-audit-actor-type-wording](docs/openspec/changes/archive/2026-12-31-audit-actor-type-wording/proposal.md)：审计操作人类型措辞对齐，REQ-INFRA-010 的操作人类型表述统一为全称「平台后台管理员」（2026-12-31 归档，delta 已并入基线 spec）。
 
@@ -85,7 +90,7 @@ CityRelay/
 | 后端 | C# / .NET 10 / ASP.NET Core Web API / Entity Framework Core 10.0.16 |
 | 数据库 | Microsoft SQL Server，单数据库、单一主 DbContext（`CityRelayDbContext`） |
 | 测试 | MSTest 3.6.4（UnitTests + IntegrationTests） |
-| 前端（规划） | Vue 3 / TypeScript / Element Plus / Pinia / Vue Router（本仓库暂未包含前端工程） |
+| 前端 | Vue 3 / TypeScript / Element Plus / Pinia / Vue Router / Vite（`src/cityrelay-web`，首期已落地） |
 
 架构为前后端分离、模块化单体、Clean Architecture 风格，一期不拆分微服务。项目依赖方向：`WebApi → Infrastructure → Application → Domain`（`Infrastructure` 同时直接引用 `Domain`）。
 
@@ -140,9 +145,10 @@ CityRelay/
 - **系统配置（DB13）**：`ISystemConfigurationService` / `SystemConfigurationService` 实现创建、修改、详情与分页查询；键名 `^[A-Z][A-Z0-9_]*$`；写入前按键名片段 + 值正则双检测拦截秘密凭据；创建、修改、详情与查询均要求 `SYSTEM_CONFIG_MANAGE` 权限（默认仅 `PLATFORM_ADMIN`，审核员不可查询）；重复键与唯一约束冲突（2601/2627）转为可读错误；修改以 `RowVersion` 乐观并发控制。
 - **审计日志（DB13）**：`AuditLogWriter` 提供 `Add()`（随业务变更同一次 `SaveChanges`/事务提交）与 `WriteAsync()`（仅用于无挂起变更的失败审计）；`IRequestContext` 注入 TraceId、ClientIp、UserAgent；`AuditLogRules` 校验操作主体（系统操作 `ActorUserId` 必须为空，非系统必须 >0）、编码与 TraceId 归一化，摘要脱敏并截断至 1000 字符。`CityRelayDbContext` 重写 `SaveChanges`/`SaveChangesAsync`，检测到 `AuditLog` 被修改或删除即抛出 `InvalidOperationException`（只增保护）。`AuditLogService` 查询要求 `AUDIT_LOG_VIEW` 权限，支持模块、动作、资源类型、资源 ID、操作人、操作人类型、操作结果、时间区间等筛选与分页（`CreatedAt DESC, Id DESC`）。成交创建、解除申请、确认解除、拒绝解除、管理员取消已接入审计（关闭 `REQ-DEAL-013` 遗留）。
 - **后台 RBAC 权限判定与管理（DB03）**：`PlatformPermissionCodes` 定义 8 个模块级权限码（`VEHICLE_AUDIT`、`DRIVER_AUDIT`、`FREIGHT_AUDIT`、`DEAL_MANAGE`、`FILE_MANAGE`、`SYSTEM_CONFIG_MANAGE`、`AUDIT_LOG_VIEW`、`RBAC_MANAGE`）；`PlatformRoleAuthorization.HasPermissionAsync` 沿 `UserRoles → Roles(启用) → RolePermissions → Permissions(启用且编码匹配)` 判定；`RbacRules` 定义默认角色映射（`PLATFORM_ADMIN` 全部 8 个，`PLATFORM_AUDITOR` 6 个不含系统配置与 RBAC 管理）。`RbacSeeder` 在启动时幂等补齐角色/权限/默认映射（已撤销的默认权限不回填），并可按 `Rbac:BootstrapAdminUserIds`（环境变量 `Rbac__BootstrapAdminUserIds`）授予首个管理员（写系统审计）。`IRbacService` / `RbacService` 实现角色与权限查询/创建/修改/启停、角色权限与用户角色分配/撤销，全部要求 `RBAC_MANAGE`，拒绝写失败审计，角色修改与启停使用 `RowVersion` 并发，成功写操作与审计同事务提交。
-- **Web API**：`GET /health`、`GET /api/health`、认证接口、车辆与车辆审核接口、用户资料与身份接口、司机档案/司机审核/司机证件接口、司机平台侧状态接口（`PUT api/drivers/{driverId}/platform-status`）、货源档案/货源审核/指定司机/货源附件/货源浏览接口、报价提交/改价/议价/还价/接受议价/接受/拒绝/撤回/详情/列表/历史接口、成交详情/按货源查询/成交历史/申请解除/确认解除/拒绝解除/管理员取消接口、文件上传/详情/列表/内容下载/删除接口（`api/files`）、系统配置创建/修改/详情/分页接口（`api/system-configs`）、审计日志查询接口（`api/audit-logs`）、后台角色与权限管理接口（`api/rbac`，14 个端点：角色查询/创建/修改/启停、权限查询/创建/修改/启停、角色权限查询/分配/撤销、用户角色查询/分配/撤销）；`WeatherForecastController` 模板残留已清理。
+- **Web API**：`GET /health`、`GET /api/health`、认证接口、车辆与车辆审核接口、用户资料与身份接口、司机档案/司机审核（含 `POST api/driver-audits/{driverId}/submit` 提交审核与 `GET api/driver-audits/{driverId}/history` 审核历史）/司机证件接口、司机平台侧状态接口（`PUT api/drivers/{driverId}/platform-status`）、货源档案/货源审核/指定司机/货源附件/货源浏览接口、报价提交/改价/议价/还价/接受议价/接受/拒绝/撤回/详情/列表/历史接口、成交详情/按货源查询/成交历史/申请解除/确认解除/拒绝解除/管理员取消接口、文件上传/详情/列表/内容下载/删除接口（`api/files`）、系统配置创建/修改/详情/分页接口（`api/system-configs`）、审计日志查询接口（`api/audit-logs`）、后台角色与权限管理接口（`api/rbac`，14 个端点：角色查询/创建/修改/启停、权限查询/创建/修改/启停、角色权限查询/分配/撤销、用户角色查询/分配/撤销）；`WeatherForecastController` 模板残留已清理。
+- **前端工程（首期，2026-12-31）**：`src/cityrelay-web` 采用 Vue 3 + TypeScript + Element Plus + Pinia + Vue Router + Vite。`api/http.ts` 统一封装令牌注入、401 单飞刷新与请求重放、错误消息提取与提示、`silent` 静默请求与携带令牌的 Blob 下载；`api/index.ts` 封装全部业务接口；`types/enums.ts` 与 `types/models.ts` 对齐后端枚举与 DTO；`stores/auth.ts` 管理登录态、用户资料与当前司机档案；路由守卫保护业务页面并保留 `redirect`；`AppLayout` 按业务身份展示入口（建立司机档案后才显示司机证件与货源浏览），后台管理为占位子菜单。已落地页面：登录/注册、工作台（含报价资格逐项判定）、个人资料（昵称、头像、登录身份、注销账户）、司机档案（建档/修改/提交审核/注销/审核历史）、司机证件（新增/修改/换发/提交审核）、车辆列表与详情（新增/修改/状态变更/提交审核/审核历史）、我的货源（分页与暂停/恢复/下架）、货源发布与修改（数值单位配对、装货时间联动、定价联动、UTC 时间转换、`RowVersion`）、货源详情（提交审核/审核历史/收到的报价接受与拒绝与议价/成交记录/附件/指定司机）、货源浏览与详情（筛选分页、按权限展示敏感字段、报价资格提示、提交报价、我的报价）、报价详情（司机侧与货主侧操作、报价历史）、成交详情（成交历史、申请解除）、我的文件（上传/下载/删除）、后台管理占位页与 404。开发环境由 Vite 将 `/api` 与 `/health` 代理到 `http://localhost:5237`，未改动后端 CORS。
 
-**尚未实现**：前端工程。
+**尚未实现**：后台审核、角色权限、系统配置与审计日志的前端页面（当前为占位页）；前端按钮级权限控制（当前按业务身份展示入口，授权由后端执行）；前端单元测试/E2E 测试。
 
 > 2026-12-30 复测：EF Core 模型与 R3.1 基线差异已从 262 处收敛至 **0 处**（表、列、外键、索引、CHECK 全部一致；默认约束命名差异经确认作为已知差异保留）。原 CON-001/002/003 三处语义冲突已全部按基线在代码侧解决。明细见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11 节。
 
@@ -165,7 +171,53 @@ dotnet test src/CityRelay.IntegrationTests/CityRelay.IntegrationTests.csproj \
 
 # 启动 Web API（默认 http://localhost:5237，见 launchSettings.json）
 dotnet run --project src/CityRelay.WebApi
+
+# 前端（Node.js 22+）：安装依赖、启动开发服务器（默认 http://localhost:5173，/api 代理到 5237）
+cd src/cityrelay-web
+npm install
+npm run dev
+
+# 前端类型检查与生产构建
+npm run type-check
+npm run build
 ```
+
+前端开发代理目标可通过环境变量 `CITYRELAY_API_TARGET` 覆盖（默认 `http://localhost:5237`）；后端未开放 CORS，本地 Docker 部署由前端容器内的 Nginx 托管 `dist/` 并反向代理 `/api` 与 `/health`，统一入口 `http://localhost:8080`（见 5.1）。
+
+### 5.1 本地 Docker 部署（前端 Nginx 反向代理 + 后端 API）
+
+前置：Docker Desktop 已启动；本机或宿主机可访问 SQL Server（默认复用本机 1433 端口的 SQL Server 2025 容器 `sql2025`）；已安装 Node.js 22+（用于宿主机构建前端产物）。
+
+```bash
+# 1. 准备环境变量（首次）：复制模板并填写连接串、安全密钥
+cp .env.example .env
+
+# 2. 发布后端到宿主机 publish/ 目录（镜像只包含运行时与发布产物，不拉取 SDK 镜像）
+dotnet publish src/CityRelay.WebApi/CityRelay.WebApi.csproj -c Release -o publish
+
+# 3. 构建前端产物到 src/cityrelay-web/dist（镜像只包含 Nginx 与 dist/，不拉取 Node 镜像）
+cd src/cityrelay-web && npm install && npm run build && cd ../..
+
+# 4. 构建镜像并启动容器（前端 http://localhost:8080 -> 容器 80；后端 5237 -> 容器 8080）
+docker-compose build
+docker-compose up -d
+
+# 5. 查看状态与日志
+docker-compose ps
+docker logs cityrelay-api
+docker logs cityrelay-web
+```
+
+- **统一入口 `http://localhost:8080`**：`cityrelay-web` 的 Nginx 托管 `src/cityrelay-web/dist/`，并将 `/api/` 与 `/health` 反向代理到 `cityrelay-api:8080`；前端 history 路由（如 `/login`、`/vehicles/1`）回落返回 `index.html`；前后端同源，后端未开放 CORS，前端相对路径 `/api` 无需改动。
+- **后端直连 `http://localhost:5237`**（容器 8080）保留，用于 Vite 开发代理（`npm run dev`）与接口直连调试。
+- **前端镜像**：`src/cityrelay-web/Dockerfile` 基于 `nginx:1.27-alpine`，仅复制 `dist/` 与 `nginx/default.conf`；`src/cityrelay-web/.dockerignore` 白名单只保留 `dist/` 与 `nginx/`；`dist/` 已被前端 `.gitignore` 忽略，不入库。
+- **代理与上传**：`client_max_body_size 12m`（后端单文件上限 10 MiB，预留 multipart 开销），超出由 Nginx 返回 `413`；Nginx 使用 Docker 内置 DNS（`127.0.0.11`）解析 `cityrelay-api`，后端容器重建更换 IP 后无需重启前端容器。
+- **缓存与压缩**：`/assets/` 带内容哈希长期缓存（`max-age=604800`），入口 `index.html` 禁止强缓存（`no-cache`）；启用 gzip 与基础安全响应头（`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`）。
+- `docker-compose.yml` 通过 `env_file: .env` 注入 `ConnectionStrings__DefaultConnection`、`Security__JwtSigningKey`、`Security__HmacKey`、`Security__EncryptionKey`、`RBAC_BOOTSTRAP_ADMIN_USER_IDS`；`Database__ApplyMigrationsOnStartup=true` 使后端容器启动时先应用 EF Core 迁移、再写入 RBAC 种子。
+- 容器以 `Production` 环境运行，安全密钥必须由环境变量提供且不得使用内置默认值；`.env` 与 `publish/` 均已被 `.gitignore` 忽略，不得提交。
+- 文件存储挂载命名卷 `cityrelay-files` 到 `/app/file-storage`，容器重建后上传文件仍保留。
+- 连接串默认使用 `Server=host.docker.internal,1433`（容器访问宿主机端口）；若使用同一 Docker 网络的 SQL Server 容器，将 `Server` 改为容器名即可。
+- 首个平台管理员：先注册用户，取得返回的 `userId` 后写入 `.env` 的 `RBAC_BOOTSTRAP_ADMIN_USER_IDS`，再执行 `docker-compose up -d` 重建容器，种子会为该用户授予 `PLATFORM_ADMIN` 并写入系统审计。
 
 集成测试通过 `CITYRELAY_TEST_SQLSERVER` 与 `CITYRELAY_ALLOW_TEST_DATABASE_CREATION=1` 两个环境变量启用，每次运行创建独立的 `CityRelay_IntegrationTests_{GUID}` 数据库并在结束时删除。`src/CityRelay.IntegrationTests/.runsettings` 含本地开发连接串且已被 `.gitignore` 忽略，配置真实环境时不要提交敏感凭据。
 
@@ -182,31 +234,25 @@ dotnet run --project src/CityRelay.WebApi
 
 非开发环境启动时会校验上述配置：密钥缺失、长度不足或仍使用代码内置的开发默认值都会直接阻止启动（见 `SecurityOptionsValidator`）。
 
-**安全配置（必须通过环境变量或安全配置提供，不得写入仓库文件）**：
-
-| 环境变量 | 说明 |
-| --- | --- |
-| `Security__JwtSigningKey` | JWT 签名密钥，至少 32 个字符 |
-| `Security__HmacKey` | 敏感字段 HMAC-SHA256 密钥，至少 32 个字符 |
-| `Security__EncryptionKey` | 敏感字段 AES-256-GCM 加密密钥，至少 32 个字符 |
-| `Security__JwtIssuer` / `Security__JwtAudience` | 签发方与接收方，必须与签发端一致 |
-| `Security__AccessTokenMinutes` / `Security__RefreshTokenDays` | 访问令牌与刷新令牌有效期 |
-| `ConnectionStrings__DefaultConnection` | 业务库连接串 |
-
-非开发环境启动时会校验上述配置：密钥缺失、长度不足或仍使用代码内置的开发默认值都会直接阻止启动（见 `SecurityOptionsValidator`）。
-
-**本机验证记录（2026-12-31 RBAC 后最新，12-29/12-30 记录见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md)）**：
+**本机验证记录（2026-12-31 前端容器化与反向代理后最新，12-29/12-30 记录见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md)）**：
 
 | 项目 | 结果 |
 | --- | --- |
-| `dotnet build CityRelay.sln --no-incremental` | 成功，0 错误、0 警告 |
-| `CityRelay.UnitTests` | **130 通过 / 0 失败 / 0 跳过**（总计 130；须显式传入 `--settings src/CityRelay.IntegrationTests/.runsettings`，否则依赖测试库的 19 项车辆用例会被标记跳过；含报价规则 21 项、成交规则 12 项、文件规则 8 项、系统配置规则 6 项、审计规则 5 项、RBAC 规则 6 项） |
-| `CityRelay.IntegrationTests` | **287 通过 / 0 失败 / 0 跳过**（总计 287；本地 SQL Server 独立测试库，覆盖认证链路、车辆、用户资料、司机、货源共 185 项既有用例，报价 25 项、成交 26 项、DB13 文件/系统配置/审计/成交审计 31 项，以及 DB03 RBAC 种子/管理/权限判定 20 项新增用例） |
+| `dotnet build CityRelay.sln --no-incremental` | 成功，0 错误、0 警告（2026-12-31 前端容器化阶段复跑） |
+| `CityRelay.UnitTests` | **130 通过 / 0 失败 / 0 跳过**（总计 130；须显式传入 `--settings src/CityRelay.IntegrationTests/.runsettings`，否则依赖测试库的 19 项车辆用例会被标记跳过；含报价规则 21 项、成交规则 12 项、文件规则 8 项、系统配置规则 6 项、审计规则 5 项、RBAC 规则 6 项；2026-12-31 前端容器化阶段复跑通过） |
+| `CityRelay.IntegrationTests` | **287 通过 / 0 失败 / 0 跳过**（总计 287；本地 SQL Server 独立测试库，覆盖认证链路、车辆、用户资料、司机、货源共 185 项既有用例，报价 25 项、成交 26 项、DB13 文件/系统配置/审计/成交审计 31 项，以及 DB03 RBAC 种子/管理/权限判定 20 项新增用例；2026-12-31 前端容器化阶段复跑通过） |
+| 前端 `npx vue-tsc --noEmit -p tsconfig.json`（`src/cityrelay-web`） | 0 错误（2026-12-31 前端容器化阶段复验） |
+| 前端 `npm run build`（`src/cityrelay-web`） | 成功（类型检查 + Vite 构建，产物 `dist/`；2026-12-31 前端容器化阶段复跑） |
+| 前端开发代理冒烟（后端 http 5237 + Vite 5173） | 首页 200；`/health` 经代理返回后端 `Healthy`；`/api/vehicles`、`/api/rbac/roles` 未认证 401；空登录请求 400 |
+| 后端 Docker 镜像构建（`dotnet publish -c Release -o publish` 后 `docker-compose build`） | 成功构建 `cityrelay-api:local`（基于 `mcr.microsoft.com/dotnet/aspnet:10.0`，非 root 用户，8080 端口） |
+| 后端容器运行验证（`cityrelay-api`，宿主机 5237 → 容器 8080，`Production` 环境） | 容器 `healthy`；启动日志显示迁移 `20261230091620_InitialCreate` 应用、RBAC 种子写入（2 角色 / 8 权限 / 14 映射）、无种子错误；`GET /health` 200；未认证访问 `/api/vehicles` 与 `/api/rbac/roles` 401；普通用户访问 `/api/rbac/roles` 403；配置 `RBAC_BOOTSTRAP_ADMIN_USER_IDS` 重建后管理员访问 `/api/rbac/roles` 200（返回 `PLATFORM_ADMIN` 与 `PLATFORM_AUDITOR`） |
+| 前端 Docker 镜像构建（`npm run build` 后 `docker-compose build cityrelay-web`） | 成功构建 `cityrelay-web:local`（基于 `nginx:1.27-alpine`，仅复制 `dist/` 与 `nginx/default.conf`，暴露 80） |
+| 前端容器与反向代理验证（`cityrelay-web`，宿主机 8080 → 容器 80） | 容器 `healthy`；`GET /` 200（`text/html`）；`/login`、`/vehicles/1` 回落 200；`/assets/index-*.js` 200（`application/javascript`、`Cache-Control: max-age=604800`、`Content-Encoding: gzip`、安全响应头齐备）；`GET /health` 经代理 200 `{"status":"Healthy","application":"CityRelay.WebApi"}`；未认证 `/api/vehicles`、`/api/rbac/roles` 401；经代理注册新用户（`userId=4`）后登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403；经代理 multipart 上传 PNG 200（文件 `id=1`）、下载 200 内容一致且保留 `Content-Disposition`；13 MB 上传被 Nginx 拒绝 413；`cityrelay-api` 重建后代理仍正常 |
 | R3.1 建库脚本（SQL Server 2025 隔离库 `CityRelay_R31_Verify`，12-29） | 执行成功，25 张表全部创建；`02_建库后结构核验.sql` 全部通过 |
 | 初始 Migration `20261230091620_InitialCreate`（`CityRelay_Migration_Verify`，12-30） | 脚本实际执行成功；`02_建库后结构核验.sql` 全部通过；与基线逐项比对差异归零 |
-| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/openspec` 下执行） | **17/17 通过**（8 个基线 spec + 9 个 change），0 失败 |
-| `dotnet ef migrations has-pending-model-changes` | 无待变更（RBAC 阶段无模型/结构变化，种子仅写入数据行） |
-| EF Core 模型 vs R3.1 基线比对（2026-12-31 DB08 后重建 `CityRelay_EfModel` 复测） | **0 处差异**（TableDiff / ColumnDiff / ForeignKeyDiff / IndexDiff / CheckDiff 全为 0），对象计数两侧一致：25 表 / 354 列 / 56 外键 / 95 索引 / 72 CHECK / 66 默认约束；`02_建库后结构核验.sql` 25 张表全部 OK（DB13 与 RBAC 阶段模型快照无变化，沿用该复测结论） |
+| `openspec validate --all --strict`（OpenSpec CLI 2.2.0，在 `docs/openspec` 下执行） | **19/19 通过**（8 个基线 spec + 11 个变更），0 失败；`local-docker-deployment` 含 8 条新增需求（2026-12-31 前端容器化阶段复验） |
+| `dotnet ef migrations has-pending-model-changes` | 无待变更（Docker 部署阶段仅新增启动迁移开关与部署文件，无模型/结构变化；2026-12-31 前端容器化阶段复测） |
+| EF Core 模型 vs R3.1 基线比对（2026-12-31 DB08 后重建 `CityRelay_EfModel` 复测） | **0 处差异**（TableDiff / ColumnDiff / ForeignKeyDiff / IndexDiff / CheckDiff 全为 0），对象计数两侧一致：25 表 / 354 列 / 56 外键 / 95 索引 / 72 CHECK / 66 默认约束；`02_建库后结构核验.sql` 25 张表全部 OK（DB13、RBAC 与前端阶段模型快照无变化，沿用该复测结论） |
 
 > 结构层面已验证通过：模型库与迁移库均与 R3.1 基线逐项比对差异归零。唯一保留的已知差异是 66 个默认值约束的命名（基线 `DF_Table_Column` vs EF 自动 `DF__Table__Column__hash`，取值语义等价），经确认接受，见 [差异报告](docs/database/06-R3.1建库核验与差异报告.md) 第 11.5 节。目标部署环境仍需按 `docs/database/sql/README.md` 复验。
 
@@ -237,4 +283,12 @@ dotnet run --project src/CityRelay.WebApi
 - [x] **P1** 实现文件管理、系统配置与审计日志（DB13，2026-12-31）：文件上传校验与存储隔离、访问授权、逻辑删除与引用检查、存储异常标记；系统配置校验、秘密凭据拦截与 RowVersion 并发；审计写入器、请求上下文、摘要脱敏、只增保护与查询权限；成交创建与四类状态变更接入审计（`DEAL_CREATE`/`DEAL_CLOSE_REQUEST`/`DEAL_CLOSE_CONFIRM`/`DEAL_CLOSE_REJECT`/`DEAL_ADMIN_CANCEL`，关闭 `REQ-DEAL-013` 遗留）；`PlatformRoleCodes` 与 `DomainValidationLimits` 已接入业务代码；新增单元 19 项、集成 31 项；模型快照零变化。
 - [x] **已裁定** `FileRecords.FileCategory` 6—9 与 `FileRecords.FileStatus = 3` 的业务语义（2026-12-31）：**1—5 为开放分类、6—9 保留不开放（上传拒绝，证件细分由 `CertificateType` 表达）；`FileStatus = 3` 为存储异常**（枚举成员由 `Archived` 更名 `StorageError`）。数据库 `CHECK` 约束与列结构不变，表文档已同步。
 - [x] **已裁定** `QuotationRecords/FreightDealRecords.OperatorType` 1—4 的业务语义（2026-12-31）：**以代码 `Domain/Enums/OperatorType.cs` 的定义为准 —— 1 司机、2 货主、3 系统、4 平台后台管理员**。原基线表设计文档写「1 货主、2 司机、3 管理员、4 系统」，与代码定义在 1 与 2 的主体上互换；两份基线表设计文档已按裁定结论修订，代码枚举定义与数据库结构（列类型 `TINYINT`、CHECK 约束）均不变，已写入的 `OperatorType.System`（=3）记录语义正确。
-- [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`、`driver-profile-and-certificate`、`freight-publishing-and-audit`、`quotation-and-negotiation`、`deal-record-lifecycle`、`file-config-audit-service`、`rbac-permission-enforcement`）。
+- [x] **P1** 前端工程首期（2026-12-31）：`src/cityrelay-web`（Vue 3 + TypeScript + Element Plus + Pinia + Vue Router + Vite）；统一 HTTP 封装（令牌注入、401 单飞刷新与重放、统一错误提示、`silent` 静默请求、携带令牌的 Blob 下载）；认证与路由守卫；按业务身份展示的侧边菜单；核心业务主流程页面（个人资料与登录身份、司机档案与证件、车辆、货源发布与修改/我的货源/货源详情、货源浏览与详情、报价详情与议价、成交详情、我的文件）；后台管理占位页；补齐司机审核 `submit`/`history` 两个后端端点；`vue-tsc` 类型检查 0 错误、`npm run build` 成功；开发代理冒烟通过（首页 200、`/health` 代理 200、未认证接口 401）。
+- [x] **P1** 后端本地 Docker 部署（2026-12-31）：`src/CityRelay.WebApi/Dockerfile`（基于 `mcr.microsoft.com/dotnet/aspnet:10.0`，复制宿主机 `dotnet publish -c Release -o publish` 产物，`cityrelay` 非 root 用户，8080 端口）；根目录 `docker-compose.yml`（`cityrelay-api`、`5237:8080`、`env_file: .env`、命名卷 `cityrelay-files`、健康检查、`host.docker.internal:host-gateway`）；`.env.example` 与 `.dockerignore`（白名单仅 `publish/`）；`.env` 与 `publish/` 已忽略；`Program.cs` 新增 `Database:ApplyMigrationsOnStartup`（默认关闭，开启时在 RBAC 种子前执行迁移、失败终止启动）；容器实测迁移与种子成功、`/health` 200、未认证 401、普通用户 403、bootstrap 管理员访问 `/api/rbac/roles` 200；后端全量回归 130/130 与 287/287 通过。
+- [x] **P1** 前端容器化与 Nginx 反向代理（2026-12-31）：`src/cityrelay-web/Dockerfile`（`nginx:1.27-alpine`，复制宿主机 `npm run build` 产物 `dist/` 与 `nginx/default.conf`，暴露 80）；`src/cityrelay-web/nginx/default.conf`（静态托管、SPA history 路由回落、`/api/` 与 `/health` 反向代理到 `cityrelay-api:8080`、Docker 内置 DNS（`127.0.0.11`）动态解析、`client_max_body_size 12m`、`/assets/` 长缓存与 `index.html` 不缓存、gzip、基础安全响应头）；`src/cityrelay-web/.dockerignore`（白名单 `dist/` 与 `nginx/`）；`docker-compose.yml` 新增 `cityrelay-web`（`8080:80`，依赖后端健康，wget 健康检查），保留后端 `5237:8080`；自测：首页与路由回落 200、静态资源缓存/压缩/安全头、`/health` 代理 200、未认证 401、经代理注册登录 200、普通用户 403、经代理 multipart 上传下载一致、13 MB 上传 413；后端全量回归 130/287 通过。
+- [ ] 后台管理前端页面：审核管理（车辆/司机/货源审核）、角色权限管理、系统配置、审计日志（当前为占位页）。
+- [ ] 前端按钮级权限控制：需后端提供当前用户权限码查询接口（当前仅按业务身份展示入口，授权由后端执行）。
+- [ ] 前端单元测试 / E2E 测试与 ESLint、Prettier 工具链。
+- [ ] compose 内置 SQL Server 服务、镜像仓库与 CI 流水线、HTTPS/TLS 终止（前端容器化与反向代理已完成）。
+- [ ] **待确认** `Freights.WeightUnit`、`VolumeUnit`、`QuantityUnit` 字典取值（前端暂按常见约定：吨/千克、立方米/升、件/托/箱 展示）。
+- [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`、`driver-profile-and-certificate`、`freight-publishing-and-audit`、`quotation-and-negotiation`、`deal-record-lifecycle`、`file-config-audit-service`、`rbac-permission-enforcement`、`frontend-web-application`）。

@@ -1,0 +1,4 @@
+# 构建上下文只需要宿主机前端构建产物 dist/ 与 nginx 配置，其余（源码、node_modules 等）全部排除。
+*
+!dist/
+!nginx/

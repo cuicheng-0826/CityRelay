@@ -1,0 +1,551 @@
+// 后端 DTO 类型定义（与 CityRelay.Application 各模块模型保持一致）。
+// 约定：
+// - 时间字段为 ISO 字符串（UTC），展示层统一转为本地时间。
+// - RowVersion 为 byte[] 的 base64 字符串，客户端只做透传，不做任何解码。
+
+export interface AuthTokenResponse {
+  userId: number
+  userNo: string
+  nickname: string
+  accessToken: string
+  accessTokenExpiresAt: string
+  refreshToken: string
+  refreshTokenExpiresAt: string
+}
+
+export interface RegisterRequest {
+  providerCode: string
+  providerAppScope: string
+  identityValue: string
+  nickname: string
+}
+
+export interface LoginRequest {
+  providerCode: string
+  providerAppScope: string
+  identityValue: string
+}
+
+// ===== 用户资料 =====
+
+export interface UserProfileDto {
+  id: number
+  userNo: string
+  nickname: string
+  avatarFileId: number | null
+  userStatus: number
+  createdAt: string
+  lastLoginAt: string | null
+}
+
+export interface UpdateProfileRequest {
+  nickname?: string | null
+  avatarFileId?: number | null
+  removeAvatar?: boolean
+}
+
+export interface UserIdentityDto {
+  id: number
+  providerCode: string
+  providerAppScope: string
+  isVerified: boolean
+  verifiedAt: string | null
+  createdAt: string
+}
+
+export interface BindIdentityRequest {
+  providerCode: string
+  providerAppScope: string
+  identityValue: string
+}
+
+// ===== 司机档案 =====
+
+export interface DriverDto {
+  id: number
+  driverNo: string
+  userId: number
+  driverName: string
+  driverStatus: number
+  auditStatus: number
+  lastAuditRemark: string | null
+  lastAuditedByUserId: number | null
+  lastAuditedAt: string | null
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface CreateDriverRequest {
+  driverName: string
+}
+
+export interface UpdateDriverRequest {
+  driverName: string
+  rowVersion: string
+}
+
+export interface DriverAuditRecordDto {
+  id: number
+  auditRecordNo: string
+  driverId: number
+  auditAction: number
+  previousAuditStatus: number | null
+  currentAuditStatus: number
+  auditRemark: string | null
+  operatorUserId: number | null
+  operatorType: number
+  createdAt: string
+}
+
+export interface DriverAuditHistoryDto {
+  driverId: number
+  items: DriverAuditRecordDto[]
+}
+
+export interface DriverQualificationCheckDto {
+  code: string
+  name: string
+  passed: boolean
+  message: string | null
+}
+
+export interface DriverQualificationDto {
+  userId: number
+  driverId: number | null
+  isQualified: boolean
+  checks: DriverQualificationCheckDto[]
+  failedItems: string[]
+}
+
+// ===== 司机证件 =====
+
+export interface DriverCertificateDto {
+  id: number
+  certificateNo: string
+  driverId: number
+  certificateType: number
+  hasCertificateNumber: boolean
+  frontFileId: number | null
+  backFileId: number | null
+  issueDate: string | null
+  expiryDate: string | null
+  isCurrent: boolean
+  certificateStatus: number
+  auditedByUserId: number | null
+  auditedAt: string | null
+  auditRemark: string | null
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface DriverCertificateListDto {
+  driverId: number
+  items: DriverCertificateDto[]
+}
+
+export interface CreateDriverCertificateRequest {
+  certificateType: number
+  certificateNumber?: string | null
+  frontFileId?: number | null
+  backFileId?: number | null
+  issueDate?: string | null
+  expiryDate?: string | null
+}
+
+export interface UpdateDriverCertificateRequest {
+  certificateNumber?: string | null
+  frontFileId?: number | null
+  backFileId?: number | null
+  issueDate?: string | null
+  expiryDate?: string | null
+  rowVersion: string
+}
+
+// ===== 车辆 =====
+
+export interface VehicleDto {
+  id: number
+  vehicleNo: string
+  ownerUserId: number
+  plateNumber: string
+  vehicleType: number
+  vehicleLength: number | null
+  loadWeight: number | null
+  vehicleStatus: number
+  auditStatus: number
+  lastAuditRemark: string | null
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface VehiclePageDto {
+  items: VehicleDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface CreateVehicleRequest {
+  plateNumber: string
+  vehicleType: number
+  vehicleLength?: number | null
+  loadWeight?: number | null
+}
+
+export interface UpdateVehicleRequest extends CreateVehicleRequest {
+  rowVersion: string
+}
+
+export interface VehicleAuditRecordDto {
+  id: number
+  auditRecordNo: string
+  vehicleId: number
+  auditAction: number
+  previousAuditStatus: number | null
+  currentAuditStatus: number
+  auditRemark: string | null
+  operatorUserId: number | null
+  operatorType: number
+  createdAt: string
+}
+
+export interface VehicleAuditHistoryDto {
+  vehicleId: number
+  items: VehicleAuditRecordDto[]
+}
+
+// ===== 货源 =====
+
+export interface FreightDto {
+  id: number
+  freightNo: string
+  publisherUserId: number
+  freightTitle: string
+  cargoName: string
+  cargoDescription: string | null
+  cargoType: number | null
+  weight: number | null
+  weightUnit: number | null
+  volume: number | null
+  volumeUnit: number | null
+  quantity: number | null
+  quantityUnit: number | null
+  originProvinceCode: string
+  originCityCode: string
+  originDistrictCode: string | null
+  originAddress: string | null
+  destinationProvinceCode: string
+  destinationCityCode: string
+  destinationDistrictCode: string | null
+  destinationAddress: string | null
+  loadingContactName: string | null
+  loadingContactPhone: string | null
+  unloadingContactName: string | null
+  unloadingContactPhone: string | null
+  loadingTimeType: number
+  loadingStartAt: string | null
+  loadingEndAt: string | null
+  requiredVehicleType: number | null
+  requiredVehicleLength: number | null
+  requiredLoadWeight: number | null
+  pricingType: number
+  expectedPrice: number | null
+  currencyCode: string
+  visibilityType: number
+  freightStatus: number
+  auditStatus: number
+  freightVersion: number
+  lastAuditRemark: string | null
+  lastAuditedByUserId: number | null
+  lastAuditedAt: string | null
+  publishedAt: string | null
+  expiresAt: string | null
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface FreightListItemDto {
+  id: number
+  freightNo: string
+  freightTitle: string
+  cargoName: string
+  originProvinceCode: string
+  originCityCode: string
+  destinationProvinceCode: string
+  destinationCityCode: string
+  loadingTimeType: number
+  pricingType: number
+  expectedPrice: number | null
+  currencyCode: string
+  visibilityType: number
+  freightStatus: number
+  auditStatus: number
+  freightVersion: number
+  publishedAt: string | null
+  expiresAt: string | null
+  isAssignedDriver: boolean
+}
+
+export interface FreightPageDto {
+  items: FreightListItemDto[]
+  totalCount: number
+  pageIndex: number
+  pageSize: number
+}
+
+export interface FreightFormModel {
+  freightTitle: string
+  cargoName: string
+  cargoDescription?: string | null
+  cargoType?: number | null
+  weight?: number | null
+  weightUnit?: number | null
+  volume?: number | null
+  volumeUnit?: number | null
+  quantity?: number | null
+  quantityUnit?: number | null
+  originProvinceCode: string
+  originCityCode: string
+  originDistrictCode?: string | null
+  originAddress?: string | null
+  destinationProvinceCode: string
+  destinationCityCode: string
+  destinationDistrictCode?: string | null
+  destinationAddress?: string | null
+  loadingContactName?: string | null
+  loadingContactPhone?: string | null
+  unloadingContactName?: string | null
+  unloadingContactPhone?: string | null
+  loadingTimeType: number
+  loadingStartAt?: string | null
+  loadingEndAt?: string | null
+  requiredVehicleType?: number | null
+  requiredVehicleLength?: number | null
+  requiredLoadWeight?: number | null
+  pricingType: number
+  expectedPrice?: number | null
+  currencyCode?: string | null
+  visibilityType: number
+  expiresAt?: string | null
+}
+
+export interface UpdateFreightRequest extends FreightFormModel {
+  rowVersion: string
+}
+
+export interface FreightAuditRecordDto {
+  id: number
+  auditRecordNo: string
+  freightId: number
+  freightVersion: number
+  auditAction: number
+  previousAuditStatus: number | null
+  currentAuditStatus: number
+  auditRemark: string | null
+  operatorUserId: number | null
+  operatorType: number
+  createdAt: string
+}
+
+export interface FreightAttachmentDto {
+  id: number
+  freightId: number
+  fileId: number
+  attachmentType: number
+  sortOrder: number
+  createdAt: string
+  originalFileName: string | null
+  contentType: string | null
+  fileSize: number
+}
+
+export interface AddFreightAttachmentRequest {
+  fileId: number
+  attachmentType: number
+  sortOrder: number
+}
+
+export interface FreightTargetDto {
+  id: number
+  freightId: number
+  targetDriverId: number
+  targetDriverName: string | null
+  createdByUserId: number
+  createdAt: string
+}
+
+// ===== 报价与议价 =====
+
+export interface QuotationDto {
+  id: number
+  quotationNo: string
+  freightId: number
+  driverId: number
+  vehicleId: number
+  freightVersion: number
+  quotationAmount: number
+  currencyCode: string
+  quotationRemark: string | null
+  quotationStatus: number
+  negotiationRound: number
+  isActive: boolean
+  submittedAt: string
+  lastNegotiatedAt: string | null
+  acceptedAt: string | null
+  rejectedAt: string | null
+  withdrawnAt: string | null
+  invalidatedAt: string | null
+  vehiclePlateNumberSnapshot: string
+  vehicleTypeSnapshot: number
+  vehicleLengthSnapshot: number | null
+  vehicleLoadWeightSnapshot: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface QuotationRecordDto {
+  id: number
+  recordNo: string
+  quotationId: number
+  sequenceNumber: number
+  freightVersion: number
+  actionType: number
+  previousAmount: number | null
+  currentAmount: number | null
+  previousStatus: number | null
+  currentStatus: number | null
+  operatorUserId: number | null
+  operatorType: number
+  remark: string | null
+  createdAt: string
+}
+
+export interface SubmitQuotationRequest {
+  freightId: number
+  vehicleId: number
+  quotationAmount: number
+  quotationRemark?: string | null
+}
+
+export interface ModifyQuotationAmountRequest {
+  quotationAmount: number
+  remark?: string | null
+}
+
+export interface ProposeNegotiationRequest {
+  proposedAmount: number
+  remark?: string | null
+}
+
+export interface CounterOfferRequest {
+  proposedAmount: number
+  remark?: string | null
+}
+
+export interface RejectQuotationRequest {
+  reason?: string | null
+}
+
+// ===== 成交 =====
+
+export interface FreightDealDto {
+  id: number
+  dealNo: string
+  freightId: number
+  quotationId: number
+  publisherUserId: number
+  driverId: number
+  vehicleId: number
+  freightVersion: number
+  dealAmount: number
+  currencyCode: string
+  dealStatus: number
+  dealRemark: string | null
+  acceptedAt: string
+  closeRequestedByUserId: number | null
+  closeRequestedAt: string | null
+  closeRequestReason: string | null
+  closedAt: string | null
+  closedByUserId: number | null
+  closeReason: string | null
+  freightTitleSnapshot: string
+  cargoNameSnapshot: string
+  cargoDescriptionSnapshot: string | null
+  weightSnapshot: number | null
+  weightUnitSnapshot: number | null
+  volumeSnapshot: number | null
+  volumeUnitSnapshot: number | null
+  quantitySnapshot: number | null
+  quantityUnitSnapshot: number | null
+  originProvinceCodeSnapshot: string
+  originCityCodeSnapshot: string
+  originDistrictCodeSnapshot: string | null
+  destinationProvinceCodeSnapshot: string
+  destinationCityCodeSnapshot: string
+  destinationDistrictCodeSnapshot: string | null
+  loadingTimeTypeSnapshot: number
+  loadingStartAtSnapshot: string | null
+  loadingEndAtSnapshot: string | null
+  requiredVehicleTypeSnapshot: number | null
+  vehiclePlateNumberSnapshot: string
+  vehicleTypeSnapshot: number
+  vehicleLengthSnapshot: number | null
+  vehicleLoadWeightSnapshot: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface FreightDealRecordDto {
+  id: number
+  recordNo: string
+  dealId: number
+  sequenceNumber: number
+  actionType: number
+  previousDealStatus: number | null
+  currentDealStatus: number
+  operatorUserId: number | null
+  operatorType: number
+  reason: string | null
+  remark: string | null
+  createdAt: string
+}
+
+export interface DealReasonRequest {
+  reason?: string | null
+  remark?: string | null
+}
+
+// ===== 文件 =====
+
+export interface FileMetadataDto {
+  id: number
+  fileNo: string
+  originalFileName: string
+  fileExtension: string | null
+  contentType: string
+  fileSize: number
+  fileCategory: number
+  fileStatus: number
+  uploadedByUserId: number | null
+  uploadedAt: string
+  deletedAt: string | null
+  createdAt: string
+}
+
+export interface FilePageDto {
+  items: FileMetadataDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
+// ===== 通用分页 =====
+
+export interface PageQuery {
+  pageIndex?: number
+  pageSize?: number
+}

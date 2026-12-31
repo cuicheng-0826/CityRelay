@@ -1,0 +1,53 @@
+# CityRelay 本地 Docker 部署（前端 Nginx 反向代理 + 后端 API）
+# 使用前请先复制 .env.example 为 .env 并填写连接串与安全密钥。
+services:
+  cityrelay-api:
+    image: cityrelay-api:local
+    build:
+      context: .
+      dockerfile: src/CityRelay.WebApi/Dockerfile
+    container_name: cityrelay-api
+    restart: unless-stopped
+    ports:
+      - "5237:8080"
+    env_file:
+      - .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__ApplyMigrationsOnStartup: "true"
+      FileStorage__LocalRoot: /app/file-storage
+      Rbac__BootstrapAdminUserIds: "${RBAC_BOOTSTRAP_ADMIN_USER_IDS:-}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - cityrelay-files:/app/file-storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # 前端容器：Nginx 托管 src/cityrelay-web 的构建产物 dist/，
+  # 并将 /api 与 /health 反向代理到 cityrelay-api:8080；对外统一入口 http://localhost:8080。
+  cityrelay-web:
+    image: cityrelay-web:local
+    build:
+      context: src/cityrelay-web
+      dockerfile: Dockerfile
+    container_name: cityrelay-web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      cityrelay-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  cityrelay-files:
