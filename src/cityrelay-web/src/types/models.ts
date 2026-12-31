@@ -793,6 +793,32 @@ export interface AdminDriverPageDto {
   totalCount: number
 }
 
+export interface AdminDriverCertificateDto {
+  id: number
+  certificateNo: string
+  driverId: number
+  certificateType: number
+  hasCertificateNumber: boolean
+  frontFileId: number | null
+  backFileId: number | null
+  issueDate: string | null
+  expiryDate: string | null
+  isCurrent: boolean
+  certificateStatus: number
+  auditedByUserId: number | null
+  auditedAt: string | null
+  auditRemark: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminDriverDetailDto extends AdminDriverListItemDto {
+  userStatus: number
+  userIdentities: AdminUserIdentityDto[]
+  lastAuditedByUserId: number | null
+  certificates: AdminDriverCertificateDto[]
+}
+
 export interface AdminDealListItemDto {
   id: number
   dealNo: string

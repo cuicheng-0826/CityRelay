@@ -27,6 +27,15 @@ public interface IAdminQueryService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 查询单个司机档案详情及其关联证件列表（无证件时为空列表）。
+    /// 要求操作人持有 DRIVER_AUDIT 权限；司机不存在时抛出 <see cref="KeyNotFoundException"/>。
+    /// </summary>
+    Task<AdminDriverDetailDto> GetDriverDetailAsync(
+        long operatorUserId,
+        long driverId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 分页查询全部订单（撮合成交记录；支持关键字、成交状态筛选与基础排序）。
     /// 要求操作人持有 DEAL_MANAGE 权限。
     /// </summary>

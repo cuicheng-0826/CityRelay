@@ -1,6 +1,7 @@
 import { get, post, put, del } from './http'
 import type {
   AdminDealPageDto,
+  AdminDriverDetailDto,
   AdminDriverPageDto,
   AdminUserPageDto,
   AuditLogPageDto,
@@ -689,6 +690,10 @@ export function getAdminDriversApi(params: {
     sortBy: params.sortBy || undefined,
     sortOrder: params.sortOrder || undefined
   })
+}
+
+export function getAdminDriverDetailApi(driverId: number): Promise<AdminDriverDetailDto> {
+  return get<AdminDriverDetailDto>(`/api/admin/drivers/${driverId}`)
 }
 
 export function changeUserStatusApi(

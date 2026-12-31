@@ -85,8 +85,9 @@
           <el-table-column prop="createdAt" label="创建时间" width="160" sortable="custom">
             <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column label="操作" width="170" fixed="right">
             <template #default="{ row }">
+              <el-button link type="primary" @click="openDetail(row)">详细</el-button>
               <el-button
                 v-if="row.driverStatus === DriverStatus.Normal"
                 link
@@ -123,23 +124,148 @@
         </div>
       </template>
     </div>
+
+    <el-dialog
+      v-model="detailVisible"
+      :title="detailTitle"
+      width="1080px"
+      @closed="resetDetail"
+    >
+      <div v-loading="detailLoading" class="detail-body">
+        <template v-if="detail">
+          <div class="detail-section-title">司机信息</div>
+          <el-descriptions :column="2" border>
+            <el-descriptions-item label="司机 ID">{{ detail.id }}</el-descriptions-item>
+            <el-descriptions-item label="司机编号">{{ detail.driverNo }}</el-descriptions-item>
+            <el-descriptions-item label="司机姓名">{{ detail.driverName }}</el-descriptions-item>
+            <el-descriptions-item label="当前状态">
+              <el-tag :type="statusTag(detail.driverStatus)" size="small">
+                {{ labelOf(DriverStatusLabels, detail.driverStatus) }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="审核状态">
+              <el-tag :type="auditTag(detail.auditStatus)" size="small">
+                {{ labelOf(DriverAuditStatusLabels, detail.auditStatus) }}
+              </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="状态更新时间">
+              {{ formatDateTime(detail.updatedAt) }}
+            </el-descriptions-item>
+            <el-descriptions-item label="所属用户">
+              {{ detail.userNickname }}（ID {{ detail.userId }}）
+            </el-descriptions-item>
+            <el-descriptions-item label="用户编号">{{ detail.userNo }}</el-descriptions-item>
+            <el-descriptions-item label="账户状态">
+              {{ labelOf(UserStatusLabels, detail.userStatus) }}
+            </el-descriptions-item>
+            <el-descriptions-item label="登录身份">
+              <template v-if="detail.userIdentities.length === 0">
+                <span class="muted">暂时无</span>
+              </template>
+              <template v-else>
+                <el-tag
+                  v-for="(identity, index) in detail.userIdentities"
+                  :key="index"
+                  :type="identity.isVerified ? 'success' : 'info'"
+                  size="small"
+                  class="identity-tag"
+                >
+                  {{ identity.providerCode }} {{ identity.maskedValue }}
+                </el-tag>
+              </template>
+            </el-descriptions-item>
+            <el-descriptions-item label="最近审核意见" :span="2">
+              {{ detail.lastAuditRemark || '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="最近审核时间">
+              {{ formatDateTime(detail.lastAuditedAt) }}
+            </el-descriptions-item>
+            <el-descriptions-item label="最近审核人 ID">
+              {{ detail.lastAuditedByUserId ?? '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="创建时间" :span="2">
+              {{ formatDateTime(detail.createdAt) }}
+            </el-descriptions-item>
+          </el-descriptions>
+
+          <div class="detail-section-title">
+            证件信息（共 {{ detail.certificates.length }} 条）
+          </div>
+          <el-table
+            v-if="detail.certificates.length > 0"
+            :data="detail.certificates"
+            border
+            size="small"
+          >
+            <el-table-column prop="certificateNo" label="证件编号" min-width="150" show-overflow-tooltip />
+            <el-table-column label="证件类型" width="100">
+              <template #default="{ row }">
+                {{ labelOf(DriverCertificateTypeLabels, row.certificateType) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag :type="certificateTag(row.certificateStatus)" size="small">
+                  {{ labelOf(DriverCertificateStatusLabels, row.certificateStatus) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="版本" width="70">
+              <template #default="{ row }">
+                <el-tag v-if="row.isCurrent" type="success" size="small">当前</el-tag>
+                <span v-else class="muted">历史</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="签发日期" width="110">
+              <template #default="{ row }">{{ row.issueDate || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="有效期至" width="110">
+              <template #default="{ row }">{{ row.expiryDate || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="证件号码" width="90">
+              <template #default="{ row }">
+                {{ row.hasCertificateNumber ? '已设置' : '未设置' }}
+              </template>
+            </el-table-column>
+            <el-table-column label="证件照片" width="120">
+              <template #default="{ row }">{{ photoText(row) }}</template>
+            </el-table-column>
+            <el-table-column label="审核意见" min-width="140" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.auditRemark || '-' }}</template>
+            </el-table-column>
+          </el-table>
+          <div v-else class="detail-empty">暂时无</div>
+        </template>
+      </div>
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { changeDriverPlatformStatusApi, getAdminDriversApi } from '@/api'
+import {
+  changeDriverPlatformStatusApi,
+  getAdminDriverDetailApi,
+  getAdminDriversApi
+} from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import {
   DriverAuditStatus,
   DriverAuditStatusLabels,
+  DriverCertificateStatus,
+  DriverCertificateStatusLabels,
+  DriverCertificateTypeLabels,
   DriverStatus,
   DriverStatusLabels,
   PermissionCodes,
+  UserStatusLabels,
   labelOf
 } from '@/types/enums'
-import type { AdminDriverListItemDto } from '@/types/models'
+import type { AdminDriverDetailDto, AdminDriverListItemDto } from '@/types/models'
 import { formatDateTime } from '@/utils/format'
 
 const auth = useAuthStore()
@@ -265,6 +391,74 @@ async function changeStatus(row: AdminDriverListItemDto, targetStatus: number): 
     changingId.value = null
   }
 }
+
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detailTarget = ref<AdminDriverListItemDto | null>(null)
+const detail = ref<AdminDriverDetailDto | null>(null)
+let detailRequestSeq = 0
+
+const detailTitle = computed(() =>
+  detailTarget.value
+    ? `司机详细信息：${detailTarget.value.driverName}（${detailTarget.value.driverNo}）`
+    : '司机详细信息'
+)
+
+function certificateTag(status: number): 'success' | 'warning' | 'danger' | 'info' {
+  if (status === DriverCertificateStatus.Approved) return 'success'
+  if (status === DriverCertificateStatus.Pending) return 'warning'
+  if (status === DriverCertificateStatus.Rejected) return 'danger'
+  if (status === DriverCertificateStatus.Expired) return 'danger'
+  return 'info'
+}
+
+function photoText(row: {
+  frontFileId: number | null
+  backFileId: number | null
+}): string {
+  if (row.frontFileId && row.backFileId) return '正反面已上传'
+  if (row.frontFileId) return '仅正面已上传'
+  if (row.backFileId) return '仅背面已上传'
+  return '未上传'
+}
+
+async function openDetail(row: AdminDriverListItemDto): Promise<void> {
+  const requestSeq = ++detailRequestSeq
+  detailTarget.value = row
+  detail.value = null
+  detailVisible.value = true
+  detailLoading.value = true
+  try {
+    const result = await getAdminDriverDetailApi(row.id)
+    // 丢弃过期响应，并校验返回详情与所选司机一致，避免展示到其他司机。
+    if (requestSeq !== detailRequestSeq) {
+      return
+    }
+    if (result.id !== row.id) {
+      ElMessage.error('司机详情数据与所选司机不一致，请稍后重试。')
+      detail.value = null
+      detailVisible.value = false
+      return
+    }
+    detail.value = result
+  } catch {
+    if (requestSeq === detailRequestSeq) {
+      detail.value = null
+      detailVisible.value = false
+    }
+  } finally {
+    if (requestSeq === detailRequestSeq) {
+      detailLoading.value = false
+    }
+  }
+}
+
+function resetDetail(): void {
+  detailRequestSeq += 1
+  detailTarget.value = null
+  detail.value = null
+  detailLoading.value = false
+}
 </script>
 
 <style scoped>
@@ -276,5 +470,33 @@ async function changeStatus(row: AdminDriverListItemDto, targetStatus: number): 
 
 .sub-text {
   font-size: 12px;
+}
+
+.detail-body {
+  min-height: 120px;
+}
+
+.detail-section-title {
+  margin: 4px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.detail-section-title:not(:first-child) {
+  margin-top: 18px;
+}
+
+.detail-empty {
+  padding: 28px 0;
+  text-align: center;
+  color: #909399;
+  font-size: 14px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.identity-tag {
+  margin-right: 6px;
 }
 </style>

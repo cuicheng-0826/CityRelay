@@ -10,8 +10,9 @@ namespace CityRelay.Application.Admin;
 public interface IAdminUserService
 {
     /// <summary>
-    /// 后台变更用户账户状态：仅支持对「正常」账户执行禁用、对「禁用」账户执行恢复正常。
-    /// 请求须携带并发令牌 <paramref name="rowVersion"/>；已注销账户不可变更，不能禁用当前登录账户。
+    /// 后台变更用户账户状态：支持禁用、恢复正常与代用户注销（不可逆）。
+    /// 请求须携带并发令牌 <paramref name="rowVersion"/>；已注销账户不可变更，不能禁用或注销当前登录账户。
+    /// 禁用与注销均撤销目标用户全部未撤销会话；注销保留登录身份绑定。
     /// </summary>
     Task ChangeUserStatusAsync(
         long operatorUserId,

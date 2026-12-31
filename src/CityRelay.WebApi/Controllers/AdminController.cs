@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CityRelay.WebApi.Controllers;
 
 /// <summary>
-/// 平台后台数据列表接口：全部用户、全部司机、全部订单（撮合成交记录）。
-/// 各接口按模块权限码判定访问资格：用户列表 RBAC_MANAGE、司机列表 DRIVER_AUDIT、订单列表 DEAL_MANAGE。
+/// 平台后台数据接口：全部用户、全部司机（含详情与关联证件）、全部订单（撮合成交记录）。
+/// 各接口按模块权限码判定访问资格：用户列表 RBAC_MANAGE、司机列表与详情 DRIVER_AUDIT、订单列表 DEAL_MANAGE。
 /// 司机状态变更复用 PUT api/drivers/{driverId}/platform-status。
 /// </summary>
 [ApiController]
@@ -66,6 +66,24 @@ public sealed class AdminController : CityRelayControllerBase
     }
 
     /// <summary>
+    /// 查询单个司机档案详情及其关联证件列表（无证件时返回空列表）。
+    /// 要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    [HttpGet("drivers/{driverId:long}")]
+    public Task<ActionResult<AdminDriverDetailDto>> GetDriverDetail(
+        long driverId,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _adminQueryService.GetDriverDetailAsync(
+                operatorUserId,
+                driverId,
+                cancellationToken));
+    }
+
+    /// <summary>
     /// 分页查询全部订单（撮合成交记录；支持成交状态筛选与基础排序）。
     /// 要求操作人持有 DEAL_MANAGE 权限。
     /// </summary>
@@ -84,7 +102,7 @@ public sealed class AdminController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 后台变更用户账户状态（仅支持禁用与恢复正常）。
+    /// 后台变更用户账户状态（禁用、恢复正常与代用户注销）。
     /// 要求操作人持有 RBAC_MANAGE 权限；请求须携带并发令牌 rowVersion。
     /// </summary>
     [HttpPut("users/{userId:long}/status")]

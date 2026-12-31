@@ -293,6 +293,126 @@ public sealed class AdminQueryService : IAdminQueryService
         };
     }
 
+    public async Task<AdminDriverDetailDto> GetDriverDetailAsync(
+        long operatorUserId,
+        long driverId,
+        CancellationToken cancellationToken = default)
+    {
+        if (driverId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(driverId),
+                "司机 ID 必须大于 0。");
+        }
+
+        await EnsureQueryPermissionAsync(
+            operatorUserId,
+            PlatformPermissionCodes.DriverAudit,
+            AuditLogCodes.Modules.Driver,
+            AuditLogCodes.ResourceTypes.Driver,
+            "无权查看后台司机详情。",
+            "无权查看后台司机详情，已拒绝。",
+            cancellationToken);
+
+        var row = await (
+                from driver in _dbContext.Drivers.AsNoTracking()
+                join user in _dbContext.Users.AsNoTracking()
+                    on driver.UserId equals user.Id
+                where driver.Id == driverId
+                select new
+                {
+                    driver.Id,
+                    driver.DriverNo,
+                    driver.UserId,
+                    UserNo = user.UserNo,
+                    UserNickname = user.Nickname,
+                    user.UserStatus,
+                    driver.DriverName,
+                    driver.DriverStatus,
+                    driver.AuditStatus,
+                    driver.LastAuditRemark,
+                    driver.LastAuditedByUserId,
+                    driver.LastAuditedAt,
+                    driver.CreatedAt,
+                    driver.UpdatedAt,
+                    driver.RowVersion
+                })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            throw new KeyNotFoundException("司机档案不存在。");
+        }
+
+        var identities = await _dbContext.UserIdentities
+            .AsNoTracking()
+            .Where(x => x.UserId == row.UserId)
+            .OrderBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        var identityDtos = identities
+            .Select(x => new AdminUserIdentityDto
+            {
+                ProviderCode = x.ProviderCode,
+                ProviderAppScope = x.ProviderAppScope,
+                MaskedValue = MaskIdentityValue(
+                    x.ProviderCode,
+                    x.IdentityValueCiphertext),
+                IsVerified = x.IsVerified
+            })
+            .ToList();
+
+        // 证件严格按当前司机 ID 过滤，当前版本在前，其余按创建时间倒序。
+        var certificates = await _dbContext.DriverCertificates
+            .AsNoTracking()
+            .Where(x => x.DriverId == driverId)
+            .OrderByDescending(x => x.IsCurrent)
+            .ThenByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new AdminDriverCertificateDto
+            {
+                Id = x.Id,
+                CertificateNo = x.CertificateNo,
+                DriverId = x.DriverId,
+                CertificateType = x.CertificateType,
+                HasCertificateNumber =
+                    x.CertificateNumberCiphertext != null,
+                FrontFileId = x.FrontFileId,
+                BackFileId = x.BackFileId,
+                IssueDate = x.IssueDate,
+                ExpiryDate = x.ExpiryDate,
+                IsCurrent = x.IsCurrent,
+                CertificateStatus = x.CertificateStatus,
+                AuditedByUserId = x.AuditedByUserId,
+                AuditedAt = x.AuditedAt,
+                AuditRemark = x.AuditRemark,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return new AdminDriverDetailDto
+        {
+            Id = row.Id,
+            DriverNo = row.DriverNo,
+            UserId = row.UserId,
+            UserNo = row.UserNo,
+            UserNickname = row.UserNickname,
+            UserStatus = row.UserStatus,
+            UserIdentities = identityDtos,
+            DriverName = row.DriverName,
+            DriverStatus = row.DriverStatus,
+            AuditStatus = row.AuditStatus,
+            LastAuditRemark = row.LastAuditRemark,
+            LastAuditedByUserId = row.LastAuditedByUserId,
+            LastAuditedAt = row.LastAuditedAt,
+            CreatedAt = row.CreatedAt,
+            UpdatedAt = row.UpdatedAt,
+            RowVersion = row.RowVersion,
+            Certificates = certificates
+        };
+    }
+
     public async Task<AdminDealPageDto> GetDealsPageAsync(
         long operatorUserId,
         AdminDealQueryRequest request,

@@ -602,6 +602,217 @@ public sealed class AdminQueryServiceTests
         Assert.AreEqual(AuditActionResult.Failure, audit.ActionResult);
     }
 
+    private static async Task<long> CreateCertificateAsync(
+        CityRelayDbContext dbContext,
+        long driverId,
+        DriverCertificateType certificateType,
+        bool isCurrent,
+        DriverCertificateStatus status,
+        DateOnly? issueDate = null,
+        DateOnly? expiryDate = null,
+        bool withNumber = true,
+        string? auditRemark = null,
+        DateTime? createdAt = null)
+    {
+        var now = createdAt ?? DateTime.UtcNow;
+
+        var certificate = new DriverCertificate
+        {
+            CertificateNo = "CERT" + Guid.NewGuid().ToString("N")[..12],
+            DriverId = driverId,
+            CertificateType = certificateType,
+            CertificateNumberCiphertext = withNumber ? [1, 2, 3, 4] : null,
+            CertificateNumberHash = withNumber ? new byte[32] : null,
+            IssueDate = issueDate,
+            ExpiryDate = expiryDate,
+            IsCurrent = isCurrent,
+            CertificateStatus = status,
+            AuditRemark = auditRemark,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        dbContext.DriverCertificates.Add(certificate);
+        await dbContext.SaveChangesAsync();
+
+        return certificate.Id;
+    }
+
+    [TestMethod]
+    public async Task GetDriverDetail_ShouldReturnDriverAndOnlyOwnCertificates()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+        var driverUserId = await CreateUserWithIdentityAsync(
+            dbContext, "司机王五", "PHONE", "13944445555");
+        var otherDriverUserId = await RbacTestHelper.CreateUserAsync(dbContext, "其他司机用户");
+
+        var driverId = await CreateDriverAsync(
+            dbContext, driverUserId, "DE0001", "王五",
+            driverStatus: DriverStatus.Disabled,
+            auditStatus: DriverAuditStatus.Approved);
+        var otherDriverId = await CreateDriverAsync(
+            dbContext, otherDriverUserId, "DE0002", "其他司机",
+            auditStatus: DriverAuditStatus.Approved);
+
+        var auditTime = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        var driverEntity = await dbContext.Drivers.SingleAsync(x => x.Id == driverId);
+        driverEntity.LastAuditRemark = "资料齐全，审核通过";
+        driverEntity.LastAuditedAt = auditTime;
+        driverEntity.LastAuditedByUserId = adminId;
+        await dbContext.SaveChangesAsync();
+
+        // 当前版本在前、历史版本在后；其他司机名下的证件不得混入。
+        var currentId = await CreateCertificateAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.DrivingLicense,
+            isCurrent: true,
+            DriverCertificateStatus.Approved,
+            issueDate: new DateOnly(2024, 3, 1),
+            expiryDate: new DateOnly(2030, 3, 1),
+            auditRemark: "驾驶证清晰有效",
+            createdAt: new DateTime(2026, 5, 20, 0, 0, 0, DateTimeKind.Utc));
+        var historyId = await CreateCertificateAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            isCurrent: false,
+            DriverCertificateStatus.Rejected,
+            withNumber: false,
+            auditRemark: "证件照片模糊",
+            createdAt: new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc));
+        await CreateCertificateAsync(
+            dbContext,
+            otherDriverId,
+            DriverCertificateType.QualificationCertificate,
+            isCurrent: true,
+            DriverCertificateStatus.Approved,
+            createdAt: new DateTime(2026, 5, 25, 0, 0, 0, DateTimeKind.Utc));
+
+        var detail = await service.GetDriverDetailAsync(adminId, driverId);
+
+        Assert.AreEqual(driverId, detail.Id);
+        Assert.AreEqual("DE0001", detail.DriverNo);
+        Assert.AreEqual("王五", detail.DriverName);
+        Assert.AreEqual(DriverStatus.Disabled, detail.DriverStatus);
+        Assert.AreEqual(DriverAuditStatus.Approved, detail.AuditStatus);
+        Assert.AreEqual("资料齐全，审核通过", detail.LastAuditRemark);
+        Assert.AreEqual(auditTime, detail.LastAuditedAt);
+        Assert.AreEqual(adminId, detail.LastAuditedByUserId);
+        Assert.AreEqual(driverUserId, detail.UserId);
+        Assert.AreEqual("司机王五", detail.UserNickname);
+        Assert.AreEqual(UserStatus.Normal, detail.UserStatus);
+        Assert.AreEqual(1, detail.UserIdentities.Count);
+        Assert.AreEqual("139****5555", detail.UserIdentities[0].MaskedValue);
+        Assert.IsTrue(detail.RowVersion.Length > 0);
+
+        Assert.AreEqual(2, detail.Certificates.Count);
+        Assert.AreEqual(currentId, detail.Certificates[0].Id);
+        Assert.AreEqual(historyId, detail.Certificates[1].Id);
+        Assert.IsTrue(detail.Certificates.All(x => x.DriverId == driverId));
+
+        var current = detail.Certificates[0];
+        Assert.AreEqual(DriverCertificateType.DrivingLicense, current.CertificateType);
+        Assert.AreEqual(DriverCertificateStatus.Approved, current.CertificateStatus);
+        Assert.IsTrue(current.IsCurrent);
+        Assert.IsTrue(current.HasCertificateNumber);
+        Assert.AreEqual(new DateOnly(2024, 3, 1), current.IssueDate);
+        Assert.AreEqual(new DateOnly(2030, 3, 1), current.ExpiryDate);
+        Assert.AreEqual("驾驶证清晰有效", current.AuditRemark);
+        StringAssert.StartsWith(current.CertificateNo, "CERT");
+
+        var history = detail.Certificates[1];
+        Assert.AreEqual(DriverCertificateType.IdentityCard, history.CertificateType);
+        Assert.AreEqual(DriverCertificateStatus.Rejected, history.CertificateStatus);
+        Assert.IsFalse(history.IsCurrent);
+        Assert.IsFalse(history.HasCertificateNumber);
+        Assert.IsNull(history.IssueDate);
+        Assert.IsNull(history.ExpiryDate);
+        Assert.AreEqual("证件照片模糊", history.AuditRemark);
+    }
+
+    [TestMethod]
+    public async Task GetDriverDetail_WhenDriverHasNoCertificates_ShouldReturnEmptyList()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+        var driverUserId = await RbacTestHelper.CreateUserAsync(dbContext, "无证件司机用户");
+        var otherUserId = await RbacTestHelper.CreateUserAsync(dbContext, "有证件司机用户");
+
+        var driverId = await CreateDriverAsync(
+            dbContext, driverUserId, "DE0101", "无证件司机");
+        var otherDriverId = await CreateDriverAsync(
+            dbContext, otherUserId, "DE0102", "有证件司机");
+
+        await CreateCertificateAsync(
+            dbContext,
+            otherDriverId,
+            DriverCertificateType.IdentityCard,
+            isCurrent: true,
+            DriverCertificateStatus.Pending);
+
+        var detail = await service.GetDriverDetailAsync(adminId, driverId);
+
+        Assert.AreEqual(driverId, detail.Id);
+        Assert.AreEqual("无证件司机", detail.DriverName);
+        Assert.IsNotNull(detail.Certificates);
+        Assert.AreEqual(0, detail.Certificates.Count);
+    }
+
+    [TestMethod]
+    public async Task GetDriverDetail_ShouldEnforcePermissionNotFoundAndInvalidId()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var normalUserId = await RbacTestHelper.CreateUserAsync(dbContext, "普通用户");
+        var driverUserId = await RbacTestHelper.CreateUserAsync(dbContext, "司机用户");
+        var driverId = await CreateDriverAsync(
+            dbContext, driverUserId, "DE0201", "权限测试司机");
+
+        // 审核员具备 DRIVER_AUDIT，可查看详情。
+        var allowed = await service.GetDriverDetailAsync(auditorId, driverId);
+        Assert.AreEqual(driverId, allowed.Id);
+
+        // 普通用户无权限：拒绝并写入失败审计。
+        var exception = await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(() =>
+            service.GetDriverDetailAsync(normalUserId, driverId));
+        Assert.AreEqual("无权查看后台司机详情。", exception.Message);
+
+        var audit = await dbContext.AuditLogs
+            .AsNoTracking()
+            .SingleAsync(x =>
+                x.ModuleCode == "DRIVER"
+                && x.ActionCode == "ACCESS_DENIED"
+                && x.ResourceType == "DRIVER"
+                && x.ActorUserId == normalUserId);
+        Assert.AreEqual(AuditActionResult.Failure, audit.ActionResult);
+
+        // 司机不存在：KeyNotFoundException（控制器映射为 404）。
+        var missing = await Assert.ThrowsExceptionAsync<KeyNotFoundException>(() =>
+            service.GetDriverDetailAsync(auditorId, 999999));
+        Assert.AreEqual("司机档案不存在。", missing.Message);
+
+        // 非法司机 ID：参数错误。
+        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(() =>
+            service.GetDriverDetailAsync(auditorId, 0));
+    }
+
     private static void EnsureConfigured()
     {
         if (!SqlServerTestDatabase.IsConfigured)

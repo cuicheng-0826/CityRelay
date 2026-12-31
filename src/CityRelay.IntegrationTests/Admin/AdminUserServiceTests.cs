@@ -58,6 +58,32 @@ public sealed class AdminUserServiceTests
         return session.Id;
     }
 
+    private static async Task<long> CreateIdentityAsync(
+        CityRelayDbContext dbContext,
+        long userId)
+    {
+        var now = DateTime.UtcNow;
+        var identity = new UserIdentity
+        {
+            UserId = userId,
+            ProviderCode = "PHONE",
+            ProviderAppScope = "CITYRELAY_WEB",
+            IdentityValueCiphertext = Guid.NewGuid().ToByteArray(),
+            IdentityValueHash = Guid.NewGuid().ToByteArray()
+                .Concat(Guid.NewGuid().ToByteArray())
+                .ToArray(),
+            IsVerified = true,
+            VerifiedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        dbContext.UserIdentities.Add(identity);
+        await dbContext.SaveChangesAsync();
+
+        return identity.Id;
+    }
+
     [TestMethod]
     public async Task ChangeUserStatus_AsAdmin_ShouldDisableAndRestore_WithAuditAndSessionRevoke()
     {
@@ -256,6 +282,15 @@ public sealed class AdminUserServiceTests
 
         Assert.AreEqual("不能禁用当前登录的账户。", selfException.Message);
 
+        var selfCancelException = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.ChangeUserStatusAsync(
+                adminId,
+                adminId,
+                UserStatus.Cancelled,
+                adminRv));
+
+        Assert.AreEqual("不能注销当前登录的账户。", selfCancelException.Message);
+
         var missingException = await Assert.ThrowsExceptionAsync<KeyNotFoundException>(
             () => service.ChangeUserStatusAsync(
                 adminId,
@@ -289,13 +324,6 @@ public sealed class AdminUserServiceTests
         var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
         var targetId = await RbacTestHelper.CreateUserAsync(dbContext, "目标用户");
         var rowVersion = await GetUserRowVersionAsync(dbContext, targetId);
-
-        await Assert.ThrowsExceptionAsync<ArgumentException>(
-            () => service.ChangeUserStatusAsync(
-                adminId,
-                targetId,
-                UserStatus.Cancelled,
-                rowVersion));
 
         await Assert.ThrowsExceptionAsync<ArgumentException>(
             () => service.ChangeUserStatusAsync(
@@ -352,6 +380,128 @@ public sealed class AdminUserServiceTests
             .AsNoTracking()
             .SingleAsync(x => x.Id == targetId);
         Assert.AreEqual(UserStatus.Disabled, target.UserStatus);
+    }
+
+    [TestMethod]
+    public async Task ChangeUserStatus_ToCancelled_ShouldDeactivate_WithSessionRevokeAuditAndIdentityRetained()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+        var targetId = await RbacTestHelper.CreateUserAsync(dbContext, "待注销用户");
+        var sessionId = await CreateActiveSessionAsync(dbContext, targetId);
+        var identityId = await CreateIdentityAsync(dbContext, targetId);
+
+        var before = await dbContext.Users
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == targetId);
+
+        await service.ChangeUserStatusAsync(
+            adminId,
+            targetId,
+            UserStatus.Cancelled,
+            await GetUserRowVersionAsync(dbContext, targetId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var cancelled = await dbContext.Users
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == targetId);
+
+        Assert.AreEqual(UserStatus.Cancelled, cancelled.UserStatus);
+        Assert.IsTrue(cancelled.UpdatedAt > before.UpdatedAt);
+
+        // 注销后全部未撤销会话被撤销。
+        var revokedSession = await dbContext.UserSessions
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == sessionId);
+        Assert.IsNotNull(revokedSession.RevokedAt);
+
+        // 登录身份绑定必须保留，避免同一身份被再次注册为新账户。
+        var identity = await dbContext.UserIdentities
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == identityId);
+        Assert.AreEqual(targetId, identity.UserId);
+
+        // 已注销账户不可再恢复或重复注销。
+        var repeatException = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.ChangeUserStatusAsync(
+                adminId,
+                targetId,
+                UserStatus.Normal,
+                cancelled.RowVersion));
+        Assert.AreEqual("已注销用户不能变更状态。", repeatException.Message);
+
+        dbContext.ChangeTracker.Clear();
+
+        var audits = await dbContext.AuditLogs
+            .AsNoTracking()
+            .Where(x => x.ActionCode == AuditLogCodes.Actions.UserStatusChange)
+            .ToListAsync();
+
+        Assert.AreEqual(1, audits.Count);
+        var audit = audits[0];
+        StringAssert.Contains(audit.ActionSummary, "注销");
+        Assert.AreEqual(AuditLogCodes.Modules.Rbac, audit.ModuleCode);
+        Assert.AreEqual(AuditLogCodes.ResourceTypes.User, audit.ResourceType);
+        Assert.AreEqual(cancelled.UserNo, audit.ResourceId);
+        Assert.AreEqual(adminId, audit.ActorUserId);
+        Assert.AreEqual(AuditOperatorType.PlatformAdmin, audit.ActorType);
+        Assert.AreEqual(AuditActionResult.Success, audit.ActionResult);
+    }
+
+    [TestMethod]
+    public async Task ChangeUserStatus_ToCancelled_FromDisabled_ShouldAlsoBeAllowed()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+        var targetId = await RbacTestHelper.CreateUserAsync(dbContext, "禁用待注销用户");
+
+        await service.ChangeUserStatusAsync(
+            adminId,
+            targetId,
+            UserStatus.Disabled,
+            await GetUserRowVersionAsync(dbContext, targetId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var sessionId = await CreateActiveSessionAsync(dbContext, targetId);
+
+        await service.ChangeUserStatusAsync(
+            adminId,
+            targetId,
+            UserStatus.Cancelled,
+            await GetUserRowVersionAsync(dbContext, targetId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var cancelled = await dbContext.Users
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == targetId);
+        Assert.AreEqual(UserStatus.Cancelled, cancelled.UserStatus);
+
+        var session = await dbContext.UserSessions
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == sessionId);
+        Assert.IsNotNull(session.RevokedAt);
+
+        var audits = await dbContext.AuditLogs
+            .AsNoTracking()
+            .Where(x => x.ActionCode == AuditLogCodes.Actions.UserStatusChange)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+        Assert.AreEqual(2, audits.Count);
+        StringAssert.Contains(audits[0].ActionSummary, "禁用");
+        StringAssert.Contains(audits[1].ActionSummary, "注销");
     }
 
     private static void EnsureConfigured()

@@ -41,7 +41,7 @@
         </el-form>
 
         <div class="muted list-tip">
-          登录身份以脱敏形式展示；搜索手机号 / 邮箱需输入完整值（按服务端摘要精确匹配）。正常账户可禁用，禁用账户可恢复正常；已注销账户不可变更。
+          登录身份以脱敏形式展示；搜索手机号 / 邮箱需输入完整值（按服务端摘要精确匹配）。正常账户可禁用或注销，禁用账户可恢复正常或注销；注销不可恢复，已注销账户不可变更。
         </div>
 
         <el-table v-loading="loading" :data="items" border @sort-change="onSortChange">
@@ -93,12 +93,12 @@
           <el-table-column prop="lastLoginAt" label="最近登录" width="160" sortable="custom">
             <template #default="{ row }">{{ formatDateTime(row.lastLoginAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="110" fixed="right">
+          <el-table-column label="操作" width="170" fixed="right">
             <template #default="{ row }">
               <template v-if="row.userStatus === UserStatus.Normal">
                 <el-button
                   link
-                  type="danger"
+                  type="warning"
                   size="small"
                   :loading="changingId === row.id"
                   :disabled="isSelf(row)"
@@ -106,6 +106,17 @@
                   @click="changeStatus(row, UserStatus.Disabled)"
                 >
                   禁用
+                </el-button>
+                <el-button
+                  link
+                  type="danger"
+                  size="small"
+                  :loading="changingId === row.id"
+                  :disabled="isSelf(row)"
+                  :title="isSelf(row) ? '不能注销当前登录的账户' : ''"
+                  @click="changeStatus(row, UserStatus.Cancelled)"
+                >
+                  注销
                 </el-button>
               </template>
               <template v-else-if="row.userStatus === UserStatus.Disabled">
@@ -117,6 +128,15 @@
                   @click="changeStatus(row, UserStatus.Normal)"
                 >
                   恢复正常
+                </el-button>
+                <el-button
+                  link
+                  type="danger"
+                  size="small"
+                  :loading="changingId === row.id"
+                  @click="changeStatus(row, UserStatus.Cancelled)"
+                >
+                  注销
                 </el-button>
               </template>
               <span v-else class="muted">不可变更</span>
@@ -170,16 +190,32 @@ function isSelf(row: AdminUserListItemDto): boolean {
   return auth.user?.userId === row.id
 }
 
+const actionTexts: Record<number, string> = {
+  [UserStatus.Disabled]: '禁用',
+  [UserStatus.Normal]: '恢复正常',
+  [UserStatus.Cancelled]: '注销'
+}
+
+const actionTips: Record<number, string> = {
+  [UserStatus.Disabled]: '禁用后该用户无法登录，已签发令牌立即失效。',
+  [UserStatus.Normal]: '恢复正常后该用户可重新登录。',
+  [UserStatus.Cancelled]:
+    '注销后该用户无法登录且不可恢复，已签发令牌立即失效，原登录身份不能再次注册。'
+}
+
 async function changeStatus(row: AdminUserListItemDto, targetStatus: number): Promise<void> {
-  const actionText = targetStatus === UserStatus.Disabled ? '禁用' : '恢复正常'
+  const actionText = actionTexts[targetStatus] ?? '变更状态'
   try {
     await ElMessageBox.confirm(
       `确认${actionText}用户「${row.nickname}」（${row.userNo}）吗？` +
-        (targetStatus === UserStatus.Disabled
-          ? '禁用后该用户无法登录，已签发令牌立即失效。'
-          : '恢复正常后该用户可重新登录。'),
+        (actionTips[targetStatus] ?? ''),
       `用户状态变更：${actionText}`,
-      { type: 'warning', confirmButtonText: `确认${actionText}`, cancelButtonText: '取消' }
+      {
+        type: 'warning',
+        confirmButtonText: `确认${actionText}`,
+        cancelButtonText: '取消',
+        confirmButtonClass: targetStatus === UserStatus.Cancelled ? 'el-button--danger' : ''
+      }
     )
   } catch {
     return

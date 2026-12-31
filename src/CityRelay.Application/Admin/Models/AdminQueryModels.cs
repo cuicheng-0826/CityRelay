@@ -323,3 +323,128 @@ public sealed class AdminDealPageDto
 
     public int TotalCount { get; init; }
 }
+
+/// <summary>
+/// 后台司机详情中的关联证件项（不含证件号码明文、密文与摘要）。
+/// </summary>
+public sealed class AdminDriverCertificateDto
+{
+    public long Id { get; init; }
+
+    /// <summary>
+    /// 证件业务编号。
+    /// </summary>
+    public string CertificateNo { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 所属司机 ID（与本详情请求的司机一致）。
+    /// </summary>
+    public long DriverId { get; init; }
+
+    /// <summary>
+    /// 证件类型：1 身份证、2 驾驶证、3 从业资格证。
+    /// </summary>
+    public DriverCertificateType CertificateType { get; init; }
+
+    /// <summary>
+    /// 是否已设置证件号码。
+    /// </summary>
+    public bool HasCertificateNumber { get; init; }
+
+    public long? FrontFileId { get; init; }
+
+    public long? BackFileId { get; init; }
+
+    /// <summary>
+    /// 签发日期。
+    /// </summary>
+    public DateOnly? IssueDate { get; init; }
+
+    /// <summary>
+    /// 到期日期（有效期至）。
+    /// </summary>
+    public DateOnly? ExpiryDate { get; init; }
+
+    /// <summary>
+    /// 是否为当前版本。
+    /// </summary>
+    public bool IsCurrent { get; init; }
+
+    /// <summary>
+    /// 证件状态：1 未提交、2 待审核、3 已通过、4 已拒绝、5 已过期。
+    /// </summary>
+    public DriverCertificateStatus CertificateStatus { get; init; }
+
+    public long? AuditedByUserId { get; init; }
+
+    public DateTime? AuditedAt { get; init; }
+
+    public string? AuditRemark { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+}
+
+/// <summary>
+/// 后台司机详情（司机档案、所属用户摘要与关联证件列表）。
+/// </summary>
+public sealed class AdminDriverDetailDto
+{
+    public long Id { get; init; }
+
+    public string DriverNo { get; init; } = string.Empty;
+
+    public long UserId { get; init; }
+
+    public string UserNo { get; init; } = string.Empty;
+
+    public string UserNickname { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 所属用户账户状态：1 正常、2 禁用、3 注销。
+    /// </summary>
+    public UserStatus UserStatus { get; init; }
+
+    /// <summary>
+    /// 所属用户已绑定的登录身份（脱敏展示）。
+    /// </summary>
+    public IReadOnlyList<AdminUserIdentityDto> UserIdentities { get; init; }
+        = Array.Empty<AdminUserIdentityDto>();
+
+    public string DriverName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 当前司机状态：1 正常、2 禁用、3 注销。
+    /// </summary>
+    public DriverStatus DriverStatus { get; init; }
+
+    /// <summary>
+    /// 审核状态：1 未提交、2 待审核、3 已通过、4 已拒绝。
+    /// </summary>
+    public DriverAuditStatus AuditStatus { get; init; }
+
+    public string? LastAuditRemark { get; init; }
+
+    public long? LastAuditedByUserId { get; init; }
+
+    public DateTime? LastAuditedAt { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    /// <summary>
+    /// 更新时间（状态变更、资料修改与审核操作均会刷新；后台作为「状态更新时间」展示）。
+    /// </summary>
+    public DateTime UpdatedAt { get; init; }
+
+    /// <summary>
+    /// 并发令牌；平台侧状态变更时必需。
+    /// </summary>
+    public byte[] RowVersion { get; init; } = [];
+
+    /// <summary>
+    /// 该司机档案名下全部证件（当前版本在前、历史版本在后；无证件时为空列表）。
+    /// </summary>
+    public IReadOnlyList<AdminDriverCertificateDto> Certificates { get; init; }
+        = Array.Empty<AdminDriverCertificateDto>();
+}

@@ -11,8 +11,10 @@ namespace CityRelay.Infrastructure.Services.Admin;
 
 /// <summary>
 /// 平台后台用户账户管理服务实现。
-/// 变更账户状态要求 RBAC_MANAGE 权限；权限不足或操作人不可用时拒绝并写入审计记录。
-/// 禁用账户时同时撤销该用户全部未撤销会话；已签发访问令牌由账户状态校验中间件立即拦截。
+/// 变更账户状态（禁用、恢复正常、代用户注销）要求 RBAC_MANAGE 权限；
+/// 权限不足或操作人不可用时拒绝并写入审计记录。
+/// 禁用或注销账户时同时撤销该用户全部未撤销会话；已签发访问令牌由账户状态校验中间件立即拦截。
+/// 代用户注销沿用本人注销口径：保留登录身份绑定，避免同一身份被再次注册为新账户。
 /// </summary>
 public sealed class AdminUserService : IAdminUserService
 {
@@ -37,12 +39,6 @@ public sealed class AdminUserService : IAdminUserService
         if (!Enum.IsDefined(targetStatus))
         {
             throw new ArgumentOutOfRangeException(nameof(targetStatus));
-        }
-
-        if (targetStatus is not (UserStatus.Disabled or UserStatus.Normal))
-        {
-            throw new ArgumentException(
-                "后台只支持禁用或恢复正常用户账户。");
         }
 
         if (rowVersion is null || rowVersion.Length == 0)
@@ -100,6 +96,12 @@ public sealed class AdminUserService : IAdminUserService
                 "不能禁用当前登录的账户。");
         }
 
+        if (targetStatus == UserStatus.Cancelled && targetUserId == operatorUserId)
+        {
+            throw new InvalidOperationException(
+                "不能注销当前登录的账户。");
+        }
+
         // 目标状态与当前状态一致时视为幂等成功，不刷新更新时间、不重复写审计。
         if (user.UserStatus == targetStatus)
         {
@@ -115,9 +117,9 @@ public sealed class AdminUserService : IAdminUserService
         user.UserStatus = targetStatus;
         user.UpdatedAt = now;
 
-        if (targetStatus == UserStatus.Disabled)
+        if (targetStatus is UserStatus.Disabled or UserStatus.Cancelled)
         {
-            // 禁用后撤销全部未撤销会话，刷新令牌一律失败。
+            // 禁用或注销后撤销全部未撤销会话，刷新令牌一律失败。
             var activeSessions = await _dbContext.UserSessions
                 .Where(x => x.UserId == targetUserId && x.RevokedAt == null)
                 .ToListAsync(cancellationToken);
@@ -138,9 +140,12 @@ public sealed class AdminUserService : IAdminUserService
                 ResourceType = AuditLogCodes.ResourceTypes.User,
                 ResourceId = user.UserNo,
                 ActionResult = AuditActionResult.Success,
-                ActionSummary = targetStatus == UserStatus.Disabled
-                    ? $"后台禁用用户账户 {user.UserNo}。"
-                    : $"后台恢复用户账户 {user.UserNo} 为正常状态。"
+                ActionSummary = targetStatus switch
+                {
+                    UserStatus.Disabled => $"后台禁用用户账户 {user.UserNo}。",
+                    UserStatus.Cancelled => $"后台注销用户账户 {user.UserNo}。",
+                    _ => $"后台恢复用户账户 {user.UserNo} 为正常状态。"
+                }
             });
 
         await _dbContext.SaveChangesAsync(cancellationToken);
