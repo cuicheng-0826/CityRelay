@@ -105,7 +105,7 @@ CityRelay/
 
 已实现的业务能力：
 
-- **枚举与常量**：28 个业务枚举。2026-12-30 补建 12 个：账户状态、后台角色状态、司机证件类型与状态、车辆授权类型、报价操作人类型、文件存储提供方、文件分类、文件状态、审核动作、审核操作人类型、审计操作结果；全部以 `byte` 为底层类型，库结构仍为 `TINYINT`/`BIT` 不变。仍缺 `PlatformRoleCodes`、`DomainValidationLimits`。
+- **枚举与常量**：`src/CityRelay.Domain/Enums/` 下 29 个业务枚举，其中 24 个以 `byte` 为底层类型，库结构仍为 `TINYINT`/`BIT` 不变；2026-12-30 补建 12 个：账户状态、后台角色状态、司机证件类型与状态、车辆授权类型、报价操作人类型、文件存储提供方、文件分类、文件状态、审核动作、审核操作人类型、审计操作结果。仍有 5 个为 `int` 底层、靠 `.HasConversion<byte>()` 落库：`VehicleAuditStatus`、`VehicleType`、`QuotationStatus`、`QuotationActionType`、`FreightDealStatus`（后三个属 DB07/DB08，实现时建议一并枚举化）。`PlatformRoleCodes` 与 `DomainValidationLimits` 已存在于 `src/CityRelay.Domain/Constants/`，但**尚无业务代码引用**，RBAC 与报价模块落地时应接入。
 - **用户与身份认证**：`AuthService`（注册/登录/Refresh Token 轮换/重放防护/退出/撤销/过期）+ `SecurityCryptoService`（HMAC-SHA256 检索摘要、AES-256-GCM 加密、SHA-256 Token 哈希、HS256 JWT 签发）+ `AuthController`。
 - **认证管道**：JWT Bearer 认证/授权中间件已接入 `Program.cs`（校验参数与签发参数同源于 `JwtTokenValidationFactory`，限定 HS256）；默认授权策略要求已认证用户，注册/登录/刷新/健康检查显式匿名；`AccountStatusMiddleware` 使禁用或注销账户的既有令牌立即失效。
 - **授权时间规则**：`DriverVehicleAuthorizationPeriodRules` 使用半开区间 `[StartAt, EndAt)`，`EndAt = NULL` 表示无预设结束时间，强制 UTC 时间与区间合法性校验。
@@ -219,4 +219,9 @@ dotnet run --project src/CityRelay.WebApi
 - [ ] 实现报价与议价、成交记录、文件与审计等核心业务与事务/并发测试。
 - [ ] 确认 `FileRecords.FileCategory` 6—9、`FileRecords.FileStatus = 3`、
       `QuotationRecords/FreightDealRecords.OperatorType` 1—4 的业务语义（当前为占位或推定值，见 [08-已知限制](docs/openspec/docs/08-已知限制与待验证事项.md)）。
+      **其中 `OperatorType` 存在代码与基线文档的主体互换**：基线表设计写「1 货主、2 司机、3 管理员、4 系统」，
+      而 `Domain/Enums/OperatorType.cs` 定义为「1 司机、2 货主、3 系统、4 平台后台管理员」；
+      两端均只受 `CHECK (OperatorType IN (1,2,3,4))` 约束，结构比对查不出该差异，
+      且 `FreightManagementService.InvalidateActiveQuotationsAsync` 已按代码侧取值写入过一条记录，
+      **须在 DB07 实现前裁定并统一**。
 - [ ] 完成 OpenSpec 变更归档（`r3-1`、`db05`、`auth-profile-and-vehicle-audit`、`driver-profile-and-certificate`、`freight-publishing-and-audit`）。
