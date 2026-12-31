@@ -49,6 +49,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '我的车辆' }
       },
       {
+        path: 'vehicles/certificates',
+        name: 'vehicle-certificates',
+        component: () => import('@/views/vehicle/VehicleCertificatesView.vue'),
+        meta: { title: '车辆证件' }
+      },
+      {
         path: 'vehicles/:vehicleId(\\d+)',
         name: 'vehicle-detail',
         component: () => import('@/views/vehicle/VehicleDetailView.vue'),

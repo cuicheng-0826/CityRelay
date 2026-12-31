@@ -23,6 +23,10 @@
           <el-icon><Van /></el-icon>
           <span>我的车辆</span>
         </el-menu-item>
+        <el-menu-item index="/vehicles/certificates">
+          <el-icon><Tickets /></el-icon>
+          <span>车辆证件</span>
+        </el-menu-item>
         <el-menu-item index="/freights">
           <el-icon><Document /></el-icon>
           <span>我的货源</span>
@@ -82,6 +86,9 @@ const activeMenu = computed(() => {
   }
   if (path.startsWith('/driver')) {
     return '/driver'
+  }
+  if (path.startsWith('/vehicles/certificates')) {
+    return '/vehicles/certificates'
   }
   if (path.startsWith('/vehicles')) {
     return '/vehicles'

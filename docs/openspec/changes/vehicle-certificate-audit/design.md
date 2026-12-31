@@ -122,6 +122,10 @@
   提交时原样回传列表项 `rowVersion`。
 - `views/admin/AdminAuditView.vue`：在「车辆审核」「司机审核」之后新增「车辆证件审核」标签页，
   可见条件为 `VEHICLE_AUDIT`；默认标签页逻辑保持不变。
+- 车主端新增 `views/vehicle/VehicleCertificatesView.vue`：与 `DriverCertificatesView.vue` 同构
+  （车辆下拉选择、表格列与操作按钮、三类弹窗、`ElMessageBox.confirm` 提交审核、统一错误提示），
+  差异点为单证件照 `fileId`（复用 `FileUploadField`，分类 `VehicleCertificate`）与禁用/注销两种
+  不可维护状态的提示文案；路由 `vehicles/certificates`，侧边栏「车辆证件」入口与高亮。
 
 ## 4. 测试设计
 

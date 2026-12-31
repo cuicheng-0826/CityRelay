@@ -28,7 +28,9 @@ R3.1 基线与 `driver-and-vehicle` 规范要求车辆证件版本化、加密�
 3. 被拒绝的车辆证件修改后清空审核意见、审核人与审核时间（与司机证件一致）。
 4. 前端补充车辆证件类型、API 函数与 `VehicleCertificateAuditPanel.vue`，
    并在 `AdminAuditView.vue` 增加「车辆证件审核」标签页（`VEHICLE_AUDIT`）。
-5. 新增车辆证件审核集成测试、端到端验证与 OpenSpec 规范变更，同步项目文档。
+5. 车主端新增「车辆证件」管理页面（证件列表、新增/修改/换发、提交审核、状态标识与异常提示），
+   与司机证件页同构，形成车主录入 → 后台审核的业务闭环。
+6. 新增车辆证件审核集成测试、端到端验证与 OpenSpec 规范变更，同步项目文档。
 
 ## 3. 范围
 
@@ -44,6 +46,8 @@ R3.1 基线与 `driver-and-vehicle` 规范要求车辆证件版本化、加密�
   `api/index.ts` 新增车辆证件管理与审核 API 函数。
 - 前端：`views/admin/VehicleCertificateAuditPanel.vue`；
   `views/admin/AdminAuditView.vue` 新增「车辆证件审核」标签页。
+- 前端：`views/vehicle/VehicleCertificatesView.vue`（车主端车辆证件管理页，
+  参照 `DriverCertificatesView.vue` 的结构与交互）、路由 `vehicles/certificates` 与侧边栏「车辆证件」入口。
 - 测试：新增 `VehicleCertificateAuditTests` 集成测试 21 项，更新既有
   `VehicleCertificateServiceTests` 服务构造辅助；单元测试与全量集成回归。
 - 文档：OpenSpec 变更 `vehicle-certificate-audit`、README、AI_HANDOFF_PROMPT、
@@ -54,14 +58,12 @@ R3.1 基线与 `driver-and-vehicle` 规范要求车辆证件版本化、加密�
 - 不修改数据库结构、不新增 EF 迁移（`VehicleCertificates` 表已有
   `CertificateStatus`、`AuditedByUserId`、`AuditedAt`、`AuditRemark`、`RowVersion` 字段）；
 - 不新增或删除权限码（车辆证件审核复用 `VEHICLE_AUDIT`）；
-- 不新增车主端车辆证件管理页面（本次仅提供接口与后台审核页面；
-  E2E 通过接口完成车主创建与提交审核）；
 - 不调整司机证件审核逻辑及其现有后端端点；
 - 不改动车辆证件在报价资格判定中的既有规则（仅审核通过且在有效期内的当前版本有效）。
 
 ## 4. 验收标准
 
-1. 车主可创建车辆证件并调用 `POST /api/vehicle-certificates/{certificateId}/audit` 提交审核，
+1. 车主可在「车辆证件」页面登记证件并提交审核（或调用 `POST /api/vehicle-certificates/{certificateId}/audit`），
    未提交/已拒绝的当前版本可提交，待审核、已通过、历史版本、禁用或已注销车辆拒绝提交。
 2. 持有 `VEHICLE_AUDIT` 的审核人可在后台「车辆证件审核」标签页查看待审核车辆证件，
    执行通过或拒绝；拒绝必须填写审核意见；无权限账号调用审核端点返回 403 并写入

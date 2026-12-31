@@ -27,7 +27,10 @@
 - [x] 新增 `views/admin/VehicleCertificateAuditPanel.vue`（待审核分页、通过/拒绝弹窗、拒绝必填审核意见、携带 `rowVersion`）。
 - [x] `views/admin/AdminAuditView.vue` 新增「车辆证件审核」标签页（`VEHICLE_AUDIT`）。
 - [x] `npx vue-tsc --noEmit -p tsconfig.json`：0 错误。
-- [x] `npm run build`：成功（11.69s）。
+- [x] 新增 `views/vehicle/VehicleCertificatesView.vue`（车主端车辆证件管理页，参照 `DriverCertificatesView.vue`）：选择所属车辆、证件列表与版本/状态展示、新增/修改/换发弹窗（复用 `FileUploadField` 上传证件照）、提交审核确认、禁用/注销车辆收敛维护入口并提示、无车辆引导创建。
+- [x] `router/index.ts` 注册 `vehicles/certificates` 路由；`layouts/AppLayout.vue` 新增「车辆证件」菜单项与高亮。
+- [x] `npx vue-tsc --noEmit -p tsconfig.json`：0 错误（含车主端页面，15.1s）。
+- [x] `npm run build`：成功（首轮 11.69s；含车主端页面复跑 12.79s，产物 `VehicleCertificatesView-*.js`）。
 
 ## 4. 测试
 
@@ -43,6 +46,7 @@
 
 - [x] `dotnet publish` + `docker-compose build` 重建镜像（`cityrelay-api:local`、`cityrelay-web:local` 均构建成功，38.6s）。
 - [x] `docker-compose up -d` 启动容器并确认 `cityrelay-api`、`cityrelay-web` 健康（均 `healthy`；`GET /health` 200、`/` 200、`/admin/audits` 200、未认证 `GET /api/vehicle-certificates/pending` 401；启动日志「No migrations were applied. The database is already up to date.」）。
+- [x] 车主端页面闭环端到端验证（真实容器）：车主经页面接口（创建证件 → 提交审核）后，后台「车辆证件审核」标签页可查询到该证件；容器重建后 `/vehicles/certificates` 路由 200、产物含车主端页面 chunk。
 - [x] 端到端验证（真实容器，脚本 46/46 项通过）：车主创建车辆与车辆证件、提交审核；管理员（`VEHICLE_AUDIT`）查询待审核列表、审核通过/拒绝、拒绝未填意见 400、无权限账号 403、越权 404、历史版本拒绝、被拒绝后修改清空审核字段、并发 `rowVersion` 409；另覆盖换发新版本、不存在证件 404、分页参数 400、禁用车辆拒绝提交/新增。
 
 ## 6. OpenSpec 与文档
