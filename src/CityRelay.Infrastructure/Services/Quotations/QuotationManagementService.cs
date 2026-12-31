@@ -2,12 +2,14 @@ using CityRelay.Application.Drivers;
 using CityRelay.Application.Quotations;
 using CityRelay.Application.Quotations.Models;
 using CityRelay.Application.Vehicles;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Deals;
 using CityRelay.Domain.Entities.Freights;
 using CityRelay.Domain.Entities.Quotations;
 using CityRelay.Domain.Enums;
 using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Services.Audits;
 using CityRelay.Infrastructure.Services.Deals;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -26,19 +28,22 @@ public sealed class QuotationManagementService : IQuotationManagementService
     private readonly IDriverVehicleAuthorizationService _authorizationService;
     private readonly QuotationRecordWriter _recordWriter;
     private readonly FreightDealWriter _dealWriter;
+    private readonly AuditLogWriter _auditLogWriter;
 
     public QuotationManagementService(
         CityRelayDbContext dbContext,
         IDriverQualificationService qualificationService,
         IDriverVehicleAuthorizationService authorizationService,
         QuotationRecordWriter recordWriter,
-        FreightDealWriter dealWriter)
+        FreightDealWriter dealWriter,
+        AuditLogWriter auditLogWriter)
     {
         _dbContext = dbContext;
         _qualificationService = qualificationService;
         _authorizationService = authorizationService;
         _recordWriter = recordWriter;
         _dealWriter = dealWriter;
+        _auditLogWriter = auditLogWriter;
     }
 
     /// <summary>
@@ -145,7 +150,7 @@ public sealed class QuotationManagementService : IQuotationManagementService
             CurrencyCode = freight.CurrencyCode,
             QuotationRemark = request.QuotationRemark,
             QuotationStatus = QuotationStatus.PendingShipperConfirmation,
-            NegotiationRound = 0,
+            NegotiationRound = DomainValidationLimits.MinimumNegotiationRound,
             SubmittedAt = now,
             IsActive = true,
             VehiclePlateNumberSnapshot = vehicle.PlateNumber,
@@ -727,6 +732,20 @@ public sealed class QuotationManagementService : IQuotationManagementService
         // 6) 货源状态更新为已成交。
         freight.FreightStatus = FreightStatus.Dealed;
         freight.UpdatedAt = now;
+
+        // 7) 成交审计记录，与成交创建在同一事务内提交。
+        _auditLogWriter.Add(
+            new AuditLogEntry
+            {
+                ActorUserId = shipperUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = AuditLogCodes.Modules.Deal,
+                ActionCode = AuditLogCodes.Actions.DealCreate,
+                ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                ResourceId = deal.DealNo,
+                ActionResult = AuditActionResult.Success,
+                ActionSummary = $"接受报价并创建成交记录 {deal.DealNo}。"
+            });
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

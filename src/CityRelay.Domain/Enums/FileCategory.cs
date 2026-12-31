@@ -5,8 +5,10 @@ namespace CityRelay.Domain.Enums;
 /// 对应 FileRecords.FileCategory（R3.1 CHECK：IN (1,2,3,4,5,6,7,8,9)）。
 /// </summary>
 /// <remarks>
-/// 基线仅收敛了 1—5 的业务语义，6—9 为 CHECK 允许但语义尚未收敛的预留取值，
-/// 待项目负责人确认后命名。在确认前不得写入 6—9。
+/// 已确认口径（2026-12-31）：1—5 为本期开放分类；
+/// 6—9 仅为 CHECK 允许的保留取值，业务语义未开放，
+/// 上传接口必须拒绝写入，不得作为业务分类使用。
+/// 证件细分由 DriverCertificates/VehicleCertificates 的 CertificateType 表达。
 /// </remarks>
 public enum FileCategory : byte
 {
@@ -36,22 +38,22 @@ public enum FileCategory : byte
     FreightAttachment = 5,
 
     /// <summary>
-    /// 预留分类 6。业务语义待确认，确认前不得使用。
+    /// 预留分类 6。未开放，不得写入。
     /// </summary>
     Reserved6 = 6,
 
     /// <summary>
-    /// 预留分类 7。业务语义待确认，确认前不得使用。
+    /// 预留分类 7。未开放，不得写入。
     /// </summary>
     Reserved7 = 7,
 
     /// <summary>
-    /// 预留分类 8。业务语义待确认，确认前不得使用。
+    /// 预留分类 8。未开放，不得写入。
     /// </summary>
     Reserved8 = 8,
 
     /// <summary>
-    /// 预留分类 9。业务语义待确认，确认前不得使用。
+    /// 预留分类 9。未开放，不得写入。
     /// </summary>
     Reserved9 = 9
 }

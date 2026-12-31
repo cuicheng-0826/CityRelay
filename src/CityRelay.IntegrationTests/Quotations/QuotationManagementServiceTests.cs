@@ -1,8 +1,9 @@
-using CityRelay.Application.Quotations;
+﻿using CityRelay.Application.Quotations;
 using CityRelay.Application.Quotations.Models;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Drivers;
+using CityRelay.Infrastructure.Services.Audits;
 using CityRelay.Infrastructure.Services.Deals;
 using CityRelay.Infrastructure.Services.Quotations;
 using CityRelay.Infrastructure.Services.Vehicles;
@@ -832,7 +833,8 @@ public sealed class QuotationManagementServiceTests
             new DriverQualificationService(dbContext),
             new DriverVehicleAuthorizationService(dbContext),
             new QuotationRecordWriter(dbContext),
-            new FreightDealWriter(dbContext));
+            new FreightDealWriter(dbContext),
+            new AuditLogWriter(dbContext, new TestRequestContext()));
     }
 
     /// <summary>

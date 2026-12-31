@@ -1,13 +1,16 @@
+﻿using CityRelay.Application.Common;
 using CityRelay.Application.Deals;
 using CityRelay.Application.Quotations;
 using CityRelay.Application.Quotations.Models;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Services.Audits;
 using CityRelay.Infrastructure.Services.Deals;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.Infrastructure.Services.Quotations;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Freights;
+using CityRelay.IntegrationTests.Infrastructure;
 using CityRelay.IntegrationTests.Quotations;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,25 +45,29 @@ internal static class DealTestHelper
     /// 创建报价管理服务。
     /// </summary>
     public static IQuotationManagementService CreateQuotationService(
-        CityRelayDbContext dbContext)
+        CityRelayDbContext dbContext,
+        IRequestContext? requestContext = null)
     {
         return new QuotationManagementService(
             dbContext,
             new DriverQualificationService(dbContext),
             new DriverVehicleAuthorizationService(dbContext),
             new QuotationRecordWriter(dbContext),
-            new FreightDealWriter(dbContext));
+            new FreightDealWriter(dbContext),
+            new AuditLogWriter(dbContext, requestContext ?? new TestRequestContext()));
     }
 
     /// <summary>
     /// 创建成交服务。
     /// </summary>
     public static IFreightDealService CreateDealService(
-        CityRelayDbContext dbContext)
+        CityRelayDbContext dbContext,
+        IRequestContext? requestContext = null)
     {
         return new FreightDealService(
             dbContext,
-            new FreightDealWriter(dbContext));
+            new FreightDealWriter(dbContext),
+            new AuditLogWriter(dbContext, requestContext ?? new TestRequestContext()));
     }
 
     /// <summary>
@@ -81,7 +88,8 @@ internal static class DealTestHelper
     /// </summary>
     public static async Task<DealScenario> CreateActiveDealAsync(
         CityRelayDbContext dbContext,
-        decimal amount = 1200.00m)
+        decimal amount = 1200.00m,
+        IRequestContext? requestContext = null)
     {
         var publisherId = await FreightTestHelper.CreateUserAsync(
             dbContext, "货主");
@@ -94,7 +102,7 @@ internal static class DealTestHelper
         var freightId = await QuotationTestHelper.CreateRecruitingFreightAsync(
             dbContext, publisherId);
 
-        var quotationService = CreateQuotationService(dbContext);
+        var quotationService = CreateQuotationService(dbContext, requestContext);
 
         var quotation = await quotationService.SubmitAsync(
             driverUserId,

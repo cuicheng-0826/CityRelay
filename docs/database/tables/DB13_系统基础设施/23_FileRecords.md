@@ -25,7 +25,7 @@ FileExtension | VARCHAR(20) | YES | NULL | 扩展名
 ContentType | VARCHAR(150) | NO | 无 | 服务端检测的 MIME
 FileSize | BIGINT | NO | 无 | 字节数
 FileHash | BINARY(32) | YES | NULL | SHA-256 内容摘要
-FileCategory | TINYINT | NO | 无 | 1头像、2身份证、3驾驶证、4从业资格证、5车辆证件、6保险、7货源图片、8货源资料、9其他
+FileCategory | TINYINT | NO | 无 | 1头像、2身份证、3驾驶证、4从业资格证、5车辆证件为开放分类；6保险、7货源图片、8货源资料、9其他保留未开放（上传拒绝）
 FileStatus | TINYINT | NO | 1 | 1正常、2已删除、3存储异常
 UploadedByUserId | BIGINT | YES | NULL | 上传人，系统上传可空
 UploadedAt | DATETIME2(3) | NO | SYSUTCDATETIME() | 上传时间
@@ -55,6 +55,14 @@ RowVersion | ROWVERSION | NO | 自动生成 | 并发令牌
 - 默认私有访问；先校验业务权限，再生成短期访问 URL。
 - 删除前检查头像、证件、货源附件等所有业务引用。
 - FileHash 仅用于完整性/重复检测辅助，不设全局唯一。
+
+### 5.1 已确认口径（2026-12-31 项目负责人确认）
+
+- `FileCategory`：**1—5 为开放分类，6—9 保留未开放**，上传接口对 6—9 直接拒绝；证件细分由 `CertificateType` 表达。数据库 `CHECK (FileCategory IN (1..9))` 保持不变。
+- `FileStatus = 3`：**存储异常**（枚举成员 `StorageError`，原名 `Archived` 已更名）；不提供「已归档」状态，`CHECK` 约束与取值不变。
+- 上传校验顺序：分类开放判定 → 原始文件名归一化 → 操作人有效性 → 流式读取限长 → 魔数识别（JPEG/PNG/WebP/PDF）→ 分类白名单 → 声明 MIME 一致 → 扩展名匹配。
+- 访问授权口径：上传者本人，或已启用后台角色（`PLATFORM_ADMIN` / `PLATFORM_AUDITOR`）。短期签名访问地址尚未实现，当前以已认证接口 + 每次权限校验返回内容替代。
+- 删除前引用检查覆盖 `Users.AvatarFileId`、`DriverCertificates.FrontFileId/BackFileId`、`VehicleCertificates.FileId`、`FreightAttachments.FileId`；删除为逻辑删除（`FileStatus = 2` 并写 `DeletedAt`）。
 
 ## 6. SQL Server DDL 参考
 

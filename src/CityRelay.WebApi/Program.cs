@@ -1,19 +1,27 @@
+using CityRelay.Application.Audits;
 using CityRelay.Application.Auth;
+using CityRelay.Application.Common;
+using CityRelay.Application.Configs;
 using CityRelay.Application.Deals;
 using CityRelay.Application.Drivers;
+using CityRelay.Application.Files;
 using CityRelay.Application.Freights;
 using CityRelay.Application.Quotations;
 using CityRelay.Application.Users;
 using CityRelay.Application.Vehicles;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Audits;
 using CityRelay.Infrastructure.Services.Auth;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Deals;
 using CityRelay.Infrastructure.Services.Drivers;
+using CityRelay.Infrastructure.Services.Files;
 using CityRelay.Infrastructure.Services.Freights;
 using CityRelay.Infrastructure.Services.Quotations;
 using CityRelay.Infrastructure.Services.Users;
 using CityRelay.Infrastructure.Services.Vehicles;
+using CityRelay.Infrastructure.Storage;
 using CityRelay.WebApi.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -73,6 +81,18 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUserContext>();
+builder.Services.AddScoped<IRequestContext, HttpRequestContext>();
+
+// 文件存储配置与审计写入器（DB13）。
+var fileStorageOptions =
+    builder.Configuration.GetSection(FileStorageOptions.SectionName)
+        .Get<FileStorageOptions>() ?? new FileStorageOptions();
+builder.Services.AddSingleton(fileStorageOptions);
+builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
+builder.Services.AddScoped<AuditLogWriter>();
+builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddScoped<ISystemConfigurationService, SystemConfigurationService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();

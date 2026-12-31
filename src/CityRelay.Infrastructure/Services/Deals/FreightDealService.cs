@@ -1,9 +1,11 @@
 using CityRelay.Application.Deals;
 using CityRelay.Application.Deals.Models;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Deals;
 using CityRelay.Domain.Enums;
 using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Services.Audits;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
 
@@ -17,13 +19,16 @@ public sealed class FreightDealService : IFreightDealService
 {
     private readonly CityRelayDbContext _dbContext;
     private readonly FreightDealWriter _recordWriter;
+    private readonly AuditLogWriter _auditLogWriter;
 
     public FreightDealService(
         CityRelayDbContext dbContext,
-        FreightDealWriter recordWriter)
+        FreightDealWriter recordWriter,
+        AuditLogWriter auditLogWriter)
     {
         _dbContext = dbContext;
         _recordWriter = recordWriter;
+        _auditLogWriter = auditLogWriter;
     }
 
     /// <summary>
@@ -239,6 +244,19 @@ public sealed class FreightDealService : IFreightDealService
             remark,
             now);
 
+        _auditLogWriter.Add(
+            new AuditLogEntry
+            {
+                ActorUserId = requesterUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = AuditLogCodes.Modules.Deal,
+                ActionCode = AuditLogCodes.Actions.DealCloseRequest,
+                ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                ResourceId = deal.DealNo,
+                ActionResult = AuditActionResult.Success,
+                ActionSummary = $"申请解除成交记录 {deal.DealNo}。"
+            });
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -313,6 +331,19 @@ public sealed class FreightDealService : IFreightDealService
             remark,
             now);
 
+        _auditLogWriter.Add(
+            new AuditLogEntry
+            {
+                ActorUserId = adminUserId,
+                ActorType = AuditOperatorType.PlatformAdmin,
+                ModuleCode = AuditLogCodes.Modules.Deal,
+                ActionCode = AuditLogCodes.Actions.DealCloseConfirm,
+                ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                ResourceId = deal.DealNo,
+                ActionResult = AuditActionResult.Success,
+                ActionSummary = $"确认解除成交记录 {deal.DealNo}。"
+            });
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -384,6 +415,19 @@ public sealed class FreightDealService : IFreightDealService
             reason,
             remark,
             now);
+
+        _auditLogWriter.Add(
+            new AuditLogEntry
+            {
+                ActorUserId = adminUserId,
+                ActorType = AuditOperatorType.PlatformAdmin,
+                ModuleCode = AuditLogCodes.Modules.Deal,
+                ActionCode = AuditLogCodes.Actions.DealCloseReject,
+                ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                ResourceId = deal.DealNo,
+                ActionResult = AuditActionResult.Success,
+                ActionSummary = $"拒绝解除成交记录 {deal.DealNo}。"
+            });
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -458,6 +502,19 @@ public sealed class FreightDealService : IFreightDealService
             reason,
             remark,
             now);
+
+        _auditLogWriter.Add(
+            new AuditLogEntry
+            {
+                ActorUserId = adminUserId,
+                ActorType = AuditOperatorType.PlatformAdmin,
+                ModuleCode = AuditLogCodes.Modules.Deal,
+                ActionCode = AuditLogCodes.Actions.DealAdminCancel,
+                ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                ResourceId = deal.DealNo,
+                ActionResult = AuditActionResult.Success,
+                ActionSummary = $"平台后台取消成交记录 {deal.DealNo}。"
+            });
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 

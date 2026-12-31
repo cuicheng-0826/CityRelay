@@ -1,5 +1,6 @@
 using CityRelay.Application.Vehicles;
 using CityRelay.Application.Vehicles.Models;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
@@ -336,7 +337,9 @@ public sealed class VehicleManagementService : IVehicleManagementService
             throw new ArgumentException("车牌号长度不能超过 20 个字符。");
         }
 
-        if (!Enum.IsDefined(vehicleType))
+        if (!Enum.IsDefined(vehicleType) ||
+            (int)vehicleType < DomainValidationLimits.MinimumVehicleTypeCode ||
+            (int)vehicleType > DomainValidationLimits.MaximumVehicleTypeCode)
         {
             throw new ArgumentOutOfRangeException(nameof(vehicleType));
         }

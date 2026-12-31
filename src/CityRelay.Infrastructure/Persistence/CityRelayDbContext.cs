@@ -90,4 +90,33 @@ public sealed class CityRelayDbContext : DbContext
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(CityRelayDbContext).Assembly);
     }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        EnsureAuditLogsNotModified();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAuditLogsNotModified();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// 审计日志只允许新增，禁止通过任何业务上下文修改或删除既有记录。
+    /// </summary>
+    private void EnsureAuditLogsNotModified()
+    {
+        var invalidEntry = ChangeTracker.Entries<AuditLog>()
+            .FirstOrDefault(
+                x => x.State is EntityState.Modified or EntityState.Deleted);
+
+        if (invalidEntry is not null)
+        {
+            throw new InvalidOperationException("审计日志只允许新增，不允许修改或删除。");
+        }
+    }
 }

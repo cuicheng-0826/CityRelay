@@ -18,7 +18,7 @@ public enum FileStatus : byte
     Deleted = 2,
 
     /// <summary>
-    /// 已归档。元数据保留但不再对外提供访问。
+    /// 存储异常。元数据保留，但物理文件缺失或读取失败，不可再访问。
     /// </summary>
-    Archived = 3
+    StorageError = 3
 }
