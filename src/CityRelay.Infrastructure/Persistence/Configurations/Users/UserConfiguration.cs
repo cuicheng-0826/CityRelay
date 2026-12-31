@@ -37,6 +37,11 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasDefaultValue(UserStatus.Normal)
             .IsRequired();
 
+        // 登录密码摘要（PBKDF2-HMAC-SHA256，带盐），可空：历史账号在设置密码前为空。
+        builder.Property(x => x.PasswordHash)
+            .HasColumnType("varbinary(512)")
+            .IsRequired(false);
+
         builder.Property(x => x.CreatedAt)
             .HasColumnType("datetime2(3)")
             .HasDefaultValueSql("SYSUTCDATETIME()")

@@ -168,6 +168,34 @@ using (var seedScope = app.Services.CreateScope())
     }
 }
 
+// 存量账号初始密码：为尚未设置密码的账号写入默认密码（仅首次，已有密码不覆盖）。
+// 密码值可由 Security__DefaultUserPassword 覆盖，未配置时使用 123456（本地开发默认）。
+using (var passwordSeedScope = app.Services.CreateScope())
+{
+    try
+    {
+        var seedDbContext = passwordSeedScope.ServiceProvider
+            .GetRequiredService<CityRelayDbContext>();
+        var configuredDefaultPassword =
+            builder.Configuration[UserPasswordSeeder.DefaultPasswordConfigKey];
+
+        var seededCount = await UserPasswordSeeder.SeedAsync(
+            seedDbContext,
+            configuredDefaultPassword);
+
+        if (seededCount > 0)
+        {
+            app.Logger.LogInformation(
+                "已为 {Count} 个未设置密码的存量账号初始化默认密码。",
+                seededCount);
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "初始化存量账号默认密码失败。");
+    }
+}
+
 app.UseHttpsRedirection();
 app.UseAuthentication();
 

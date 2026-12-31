@@ -1587,6 +1587,9 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<byte[]>("PasswordHash")
+                        .HasColumnType("varbinary(512)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()

@@ -31,6 +31,12 @@ public class User
     public long? AvatarFileId { get; set; }
 
     /// <summary>
+    /// 登录密码摘要（PBKDF2-HMAC-SHA256，带随机盐，格式见 PasswordHasher）。
+    /// 为空表示尚未设置密码；不得保存明文或可逆加密结果。
+    /// </summary>
+    public byte[]? PasswordHash { get; set; }
+
+    /// <summary>
     /// 用户状态：
     /// 1 正常
     /// 2 禁用

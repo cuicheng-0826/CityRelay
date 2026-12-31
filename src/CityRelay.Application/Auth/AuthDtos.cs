@@ -8,6 +8,7 @@ public sealed record RegisterRequest(
     string ProviderAppScope,
     string IdentityValue,
     string Nickname,
+    string Password,
     string? ClientIp = null,
     string? UserAgent = null);
 
@@ -18,6 +19,7 @@ public sealed record LoginRequest(
     string ProviderCode,
     string ProviderAppScope,
     string IdentityValue,
+    string Password,
     string? ClientIp = null,
     string? UserAgent = null);
 

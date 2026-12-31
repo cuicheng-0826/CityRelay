@@ -18,12 +18,14 @@ export interface RegisterRequest {
   providerAppScope: string
   identityValue: string
   nickname: string
+  password: string
 }
 
 export interface LoginRequest {
   providerCode: string
   providerAppScope: string
   identityValue: string
+  password: string
 }
 
 // ===== 用户资料 =====

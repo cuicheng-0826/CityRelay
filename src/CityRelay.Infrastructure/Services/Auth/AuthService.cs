@@ -14,6 +14,9 @@ namespace CityRelay.Infrastructure.Services.Auth;
 /// </summary>
 public sealed class AuthService : IAuthService
 {
+    private const int MinPasswordLength = 6;
+    private const int MaxPasswordLength = 64;
+
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _crypto;
     private readonly SecurityOptions _options;
@@ -36,6 +39,8 @@ public sealed class AuthService : IAuthService
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderAppScope);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.IdentityValue);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Nickname);
+
+        var password = ValidatePassword(request.Password);
 
         var providerCode = request.ProviderCode.Trim().ToUpperInvariant();
         var scope = request.ProviderAppScope.Trim();
@@ -60,6 +65,7 @@ public sealed class AuthService : IAuthService
         {
             UserNo = GenerateNo("U"),
             Nickname = request.Nickname.Trim(),
+            PasswordHash = PasswordHasher.Hash(password),
             UserStatus = UserStatus.Normal,
             LastLoginAt = now,
             CreatedAt = now,
@@ -120,6 +126,9 @@ public sealed class AuthService : IAuthService
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ProviderAppScope);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.IdentityValue);
 
+        if (string.IsNullOrEmpty(request.Password))
+            throw new InvalidOperationException("请输入登录密码。");
+
         var providerCode = request.ProviderCode.Trim().ToUpperInvariant();
         var scope = request.ProviderAppScope.Trim();
         var identityHash = _crypto.ComputeIdentityHmac(request.IdentityValue);
@@ -134,6 +143,10 @@ public sealed class AuthService : IAuthService
 
         if (identity is null)
             throw new InvalidOperationException("登录身份不存在或凭证无效。");
+
+        // 密码校验：账号未设置密码或密码不匹配时一律拒绝，不区分具体原因。
+        if (!PasswordHasher.Verify(request.Password, identity.User.PasswordHash))
+            throw new InvalidOperationException("登录账号或密码错误。");
 
         if (identity.User.UserStatus != UserStatus.Normal)
             throw new InvalidOperationException("当前账户已被禁用或注销，无法登录。");
@@ -293,5 +306,21 @@ public sealed class AuthService : IAuthService
     private static string GenerateNo(string prefix)
     {
         return $"{prefix}{DateTime.UtcNow:yyyyMMddHHmmss}{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+    }
+
+    /// <summary>
+    /// 校验注册密码：非空且长度在 6 至 64 个字符之间。
+    /// 校验失败抛出 <see cref="InvalidOperationException"/>（控制器映射为 400）。
+    /// </summary>
+    private static string ValidatePassword(string? password)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+            throw new InvalidOperationException("密码不能为空。");
+
+        if (password.Length < MinPasswordLength || password.Length > MaxPasswordLength)
+            throw new InvalidOperationException(
+                $"密码长度需为 {MinPasswordLength} 至 {MaxPasswordLength} 个字符。");
+
+        return password;
     }
 }

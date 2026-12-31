@@ -21,6 +21,8 @@ namespace CityRelay.IntegrationTests.WebApi;
 [DoNotParallelize]
 public sealed class JwtAuthenticationPipelineTests
 {
+    private const string Password = "Secret123";
+
     private static async Task<(HttpClient Client, string AccessToken, long UserId)>
         CreateClientAsync(CityRelayWebApplicationFactory factory)
     {
@@ -33,7 +35,8 @@ public sealed class JwtAuthenticationPipelineTests
                 providerCode = "PHONE",
                 providerAppScope = "APP",
                 identityValue = "13800138000",
-                nickname = "管道测试用户"
+                nickname = "管道测试用户",
+                password = Password
             });
 
         Assert.AreEqual(
@@ -225,7 +228,8 @@ public sealed class JwtAuthenticationPipelineTests
                 {
                     providerCode = "PHONE",
                     providerAppScope = "APP",
-                    identityValue = "13800138000"
+                    identityValue = "13800138000",
+                    password = Password
                 });
 
             Assert.AreEqual(

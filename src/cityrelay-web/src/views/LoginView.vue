@@ -19,6 +19,15 @@
             @keyup.enter="handleSubmit"
           />
         </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <el-input
+            v-model="form.password"
+            type="password"
+            placeholder="请输入登录密码"
+            show-password
+            @keyup.enter="handleSubmit"
+          />
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" :loading="submitting" style="width: 100%" @click="handleSubmit">
             登录
@@ -52,12 +61,14 @@ const submitting = ref(false)
 
 const form = reactive({
   providerCode: 'PHONE',
-  identityValue: ''
+  identityValue: '',
+  password: ''
 })
 
 const rules: FormRules = {
   providerCode: [{ required: true, message: '请选择登录方式', trigger: 'change' }],
-  identityValue: [{ required: true, message: '请输入登录账号', trigger: 'blur' }]
+  identityValue: [{ required: true, message: '请输入登录账号', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入登录密码', trigger: 'blur' }]
 }
 
 const identityLabel = computed(() => (form.providerCode === 'EMAIL' ? '邮箱' : '手机号'))
@@ -80,13 +91,14 @@ async function handleSubmit(): Promise<void> {
     await auth.login({
       providerCode: form.providerCode,
       providerAppScope: APP_SCOPE,
-      identityValue: form.identityValue.trim()
+      identityValue: form.identityValue.trim(),
+      password: form.password
     })
     ElMessage.success('登录成功')
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.push(redirect)
   } catch (error) {
-    ElMessage.error(describeError(error, '登录失败，请检查账号信息。'))
+    ElMessage.error(describeError(error, '登录失败，请检查账号与密码。'))
   } finally {
     submitting.value = false
   }

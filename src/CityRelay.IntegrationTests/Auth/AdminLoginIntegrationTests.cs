@@ -19,6 +19,7 @@ namespace CityRelay.IntegrationTests.Auth;
 public sealed class AdminLoginIntegrationTests
 {
     private const string Scope = "CITYRELAY_WEB";
+    private const string Password = "Secret123";
 
     private static AuthService CreateService(CityRelayDbContext dbContext)
     {
@@ -36,7 +37,8 @@ public sealed class AdminLoginIntegrationTests
             "PHONE",
             Scope,
             phone,
-            nickname));
+            nickname,
+            Password));
 
         return response.UserId;
     }
@@ -54,7 +56,7 @@ public sealed class AdminLoginIntegrationTests
         await RbacTestHelper.AssignRoleAsync(dbContext, adminId, PlatformRoleCodes.PlatformAdmin);
 
         var adminLogin = await service.AdminLoginAsync(
-            new LoginRequest("PHONE", Scope, "13900000001"));
+            new LoginRequest("PHONE", Scope, "13900000001", Password));
 
         Assert.AreEqual(adminId, adminLogin.UserId);
         Assert.IsFalse(string.IsNullOrWhiteSpace(adminLogin.AccessToken));
@@ -64,7 +66,7 @@ public sealed class AdminLoginIntegrationTests
         await RbacTestHelper.AssignRoleAsync(dbContext, auditorId, PlatformRoleCodes.PlatformAuditor);
 
         var auditorLogin = await service.AdminLoginAsync(
-            new LoginRequest("PHONE", Scope, "13900000002"));
+            new LoginRequest("PHONE", Scope, "13900000002", Password));
 
         Assert.AreEqual(auditorId, auditorLogin.UserId);
         Assert.IsFalse(string.IsNullOrWhiteSpace(auditorLogin.AccessToken));
@@ -81,13 +83,13 @@ public sealed class AdminLoginIntegrationTests
         var userId = await RegisterUserAsync(service, "13900000003", "普通用户");
 
         var exception = await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(() =>
-            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000003")));
+            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000003", Password)));
 
         Assert.AreEqual("当前账号不具备后台管理权限，无法登录后台。", exception.Message);
 
         // 无后台权限不影响普通登录入口。
         var normalLogin = await service.LoginAsync(
-            new LoginRequest("PHONE", Scope, "13900000003"));
+            new LoginRequest("PHONE", Scope, "13900000003", Password));
         Assert.AreEqual(userId, normalLogin.UserId);
     }
 
@@ -101,7 +103,7 @@ public sealed class AdminLoginIntegrationTests
         var service = CreateService(dbContext);
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
-            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000099")));
+            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000099", Password)));
 
         var userId = await RegisterUserAsync(service, "13900000004", "被禁用管理员");
         await RbacTestHelper.AssignRoleAsync(dbContext, userId, PlatformRoleCodes.PlatformAdmin);
@@ -113,7 +115,7 @@ public sealed class AdminLoginIntegrationTests
         dbContext.ChangeTracker.Clear();
 
         await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
-            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000004")));
+            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000004", Password)));
     }
 
     [TestMethod]
@@ -134,7 +136,7 @@ public sealed class AdminLoginIntegrationTests
         dbContext.ChangeTracker.Clear();
 
         await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(() =>
-            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000005")));
+            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000005", Password)));
     }
 
     [TestMethod]
@@ -154,7 +156,25 @@ public sealed class AdminLoginIntegrationTests
         dbContext.ChangeTracker.Clear();
 
         await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(() =>
-            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000006")));
+            service.AdminLoginAsync(new LoginRequest("PHONE", Scope, "13900000006", Password)));
+    }
+
+    [TestMethod]
+    public async Task AdminLogin_ShouldReject_WhenPasswordWrong()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+        var adminId = await RegisterUserAsync(service, "13900000007", "密码错误管理员");
+        await RbacTestHelper.AssignRoleAsync(dbContext, adminId, PlatformRoleCodes.PlatformAdmin);
+
+        var exception = await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
+            service.AdminLoginAsync(
+                new LoginRequest("PHONE", Scope, "13900000007", "WrongPassword")));
+
+        Assert.AreEqual("登录账号或密码错误。", exception.Message);
     }
 
     private static void EnsureConfigured()

@@ -5,6 +5,7 @@
 - 文档性质：单表详细设计
 - 数据库：Microsoft SQL Server
 - ORM：EF Core
+- 现行结构变更（2026-12-31 经项目负责人批准，`password-login`）：新增可空列 `PasswordHash VARBINARY(512) NULL`，保存登录密码的单向摘要（PBKDF2-HMAC-SHA256，带随机盐，不保存明文或可逆密文）；其余列与约束不变，`R3.1` 建库脚本未修改，EF 迁移见 `20261231131429_AddUserPasswordHash`。
 
 ## 1. 表用途与边界
 
@@ -18,6 +19,7 @@ Id | BIGINT IDENTITY(1,1) | NO | 自动生成 | 主键
 UserNo | VARCHAR(32) | NO | 服务端生成 | 用户业务编号，唯一
 Nickname | NVARCHAR(50) | NO | 无 | 用户昵称
 AvatarFileId | BIGINT | YES | NULL | 头像文件，FK FileRecords.Id
+PasswordHash | VARBINARY(512) | YES | NULL | 登录密码摘要（PBKDF2-HMAC-SHA256，版本+迭代次数+随机盐+派生密钥共 53 字节）；为空表示未设置密码（2026-12-31 批准新增）
 UserStatus | TINYINT | NO | 1 | 1正常、2禁用、3注销
 LastLoginAt | DATETIME2(3) | YES | NULL | 最近成功登录时间（UTC）
 CreatedAt | DATETIME2(3) | NO | SYSUTCDATETIME() | 创建时间
@@ -43,6 +45,8 @@ RowVersion | ROWVERSION | NO | 自动生成 | 乐观并发令牌
 - 不因司机资料删除而删除 Users。
 - 头像文件必须为允许作为头像的文件类别且处于可用状态。
 - 用户账户状态检查必须发生在认证与业务授权链路中。
+- 登录密码仅以单向摘要保存于 `PasswordHash`：PBKDF2-HMAC-SHA256、每个账号随机盐、固定时间比较；不得保存明文或可逆加密结果，日志与审计不得记录密码或摘要。
+- 注册必须设置密码（6–64 个字符）；登录（含后台登录）必须校验密码。历史未设置密码的账号由应用启动幂等种子写入初始密码 `123456`（可由配置项 `Security:DefaultUserPassword` 覆盖，已有密码不覆盖）。
 
 ## 6. SQL Server DDL 参考
 
@@ -54,6 +58,7 @@ CREATE TABLE dbo.Users (
     UserNo VARCHAR(32) NOT NULL,
     Nickname NVARCHAR(50) NOT NULL,
     AvatarFileId BIGINT NULL,
+    PasswordHash VARBINARY(512) NULL,
     UserStatus TINYINT NOT NULL CONSTRAINT DF_Users_UserStatus DEFAULT (1),
     LastLoginAt DATETIME2(3) NULL,
     CreatedAt DATETIME2(3) NOT NULL CONSTRAINT DF_Users_CreatedAt DEFAULT (SYSUTCDATETIME()),

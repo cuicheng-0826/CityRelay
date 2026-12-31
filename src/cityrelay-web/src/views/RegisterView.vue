@@ -22,6 +22,26 @@
             @keyup.enter="handleSubmit"
           />
         </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <el-input
+            v-model="form.password"
+            type="password"
+            placeholder="6 至 64 位登录密码"
+            show-password
+            maxlength="64"
+            @keyup.enter="handleSubmit"
+          />
+        </el-form-item>
+        <el-form-item label="确认密码" prop="confirmPassword">
+          <el-input
+            v-model="form.confirmPassword"
+            type="password"
+            placeholder="请再次输入密码"
+            show-password
+            maxlength="64"
+            @keyup.enter="handleSubmit"
+          />
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" :loading="submitting" style="width: 100%" @click="handleSubmit">
             注册并登录
@@ -40,7 +60,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, type FormInstance, type FormItemRule, type FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { describeError } from '@/utils/format'
 
@@ -55,13 +75,33 @@ const submitting = ref(false)
 const form = reactive({
   nickname: '',
   providerCode: 'PHONE',
-  identityValue: ''
+  identityValue: '',
+  password: '',
+  confirmPassword: ''
 })
+
+// 两次输入密码一致性校验。
+const validateConfirmPassword: FormItemRule['validator'] = (_rule, value, callback) => {
+  if (!value) {
+    callback(new Error('请再次输入密码'))
+    return
+  }
+  if (value !== form.password) {
+    callback(new Error('两次输入的密码不一致'))
+    return
+  }
+  callback()
+}
 
 const rules: FormRules = {
   nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
   providerCode: [{ required: true, message: '请选择登录方式', trigger: 'change' }],
-  identityValue: [{ required: true, message: '请输入登录账号', trigger: 'blur' }]
+  identityValue: [{ required: true, message: '请输入登录账号', trigger: 'blur' }],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 6, max: 64, message: '密码长度需为 6 至 64 个字符', trigger: 'blur' }
+  ],
+  confirmPassword: [{ required: true, validator: validateConfirmPassword, trigger: 'blur' }]
 }
 
 const identityLabel = computed(() => (form.providerCode === 'EMAIL' ? '邮箱' : '手机号'))
@@ -85,7 +125,8 @@ async function handleSubmit(): Promise<void> {
       providerCode: form.providerCode,
       providerAppScope: APP_SCOPE,
       identityValue: form.identityValue.trim(),
-      nickname: form.nickname.trim()
+      nickname: form.nickname.trim(),
+      password: form.password
     })
     ElMessage.success('注册成功')
     await router.push('/')
