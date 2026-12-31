@@ -121,6 +121,11 @@ export function getDriverApi(driverId: number): Promise<DriverDto> {
   return get<DriverDto>(`/api/drivers/${driverId}`)
 }
 
+// 本人全部司机档案（含已注销历史档案），最新在前；用于司机证件页选择所属司机。
+export function getMyDriversApi(): Promise<DriverDto[]> {
+  return get<DriverDto[]>('/api/drivers/mine')
+}
+
 export function updateDriverApi(driverId: number, payload: UpdateDriverRequest): Promise<void> {
   return put<void>(`/api/drivers/${driverId}`, payload)
 }

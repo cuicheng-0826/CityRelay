@@ -697,4 +697,93 @@ public sealed class DriverManagementServiceTests
 
         Assert.IsNull(await service.GetByUserIdAsync(otherUserId));
     }
+
+    [TestMethod]
+    public async Task GetListByUserIdAsync_ShouldReturnAllProfilesLatestFirst()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+
+        var oldDriverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "张三" });
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.ChangeStatusAsync(
+            userId,
+            oldDriverId,
+            DriverStatus.Cancelled,
+            await GetRowVersionAsync(dbContext, oldDriverId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var newDriverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "李四" });
+
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.GetListByUserIdAsync(userId);
+
+        // 含已注销历史档案，最新档案在前。
+        Assert.AreEqual(2, result.Count);
+        Assert.AreEqual(newDriverId, result[0].Id);
+        Assert.AreEqual("李四", result[0].DriverName);
+        Assert.AreEqual(DriverStatus.Normal, result[0].DriverStatus);
+        Assert.AreEqual(oldDriverId, result[1].Id);
+        Assert.AreEqual("张三", result[1].DriverName);
+        Assert.AreEqual(DriverStatus.Cancelled, result[1].DriverStatus);
+        Assert.AreNotEqual(result[0].DriverNo, result[1].DriverNo);
+    }
+
+    [TestMethod]
+    public async Task GetListByUserIdAsync_ShouldReturnOnlyOwnProfiles()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var otherUserId = await CreateUserAsync(dbContext, "他人");
+
+        // 无档案用户返回空列表。
+        Assert.AreEqual(0, (await service.GetListByUserIdAsync(userId)).Count);
+
+        var driverId = await service.CreateAsync(
+            userId,
+            new CreateDriverRequest { DriverName = "张三" });
+
+        await service.CreateAsync(
+            otherUserId,
+            new CreateDriverRequest { DriverName = "王五" });
+
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.GetListByUserIdAsync(userId);
+
+        Assert.AreEqual(1, result.Count);
+        Assert.AreEqual(driverId, result[0].Id);
+        Assert.AreEqual(userId, result[0].UserId);
+
+        var otherResult = await service.GetListByUserIdAsync(otherUserId);
+
+        Assert.AreEqual(1, otherResult.Count);
+        Assert.AreEqual("王五", otherResult[0].DriverName);
+    }
 }

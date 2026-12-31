@@ -26,10 +26,18 @@ public interface IDriverManagementService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 按用户查询司机档案。
-    /// 一个用户最多对应一份司机主资料。
+    /// 按用户查询当前司机档案。
+    /// 取最新一份；注销后未重建时为已注销档案，重建后为新档案。
     /// </summary>
     Task<DriverDto?> GetByUserIdAsync(
+        long userId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询本人全部司机档案（含已注销历史档案），按主键倒序（最新在前）。
+    /// 用于司机证件页选择所属司机档案。
+    /// </summary>
+    Task<List<DriverDto>> GetListByUserIdAsync(
         long userId,
         CancellationToken cancellationToken = default);
 

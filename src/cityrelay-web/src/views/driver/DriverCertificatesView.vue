@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <div v-if="!auth.driver" class="page-card">
+    <div v-if="driversLoaded && drivers.length === 0" class="page-card">
       <el-alert type="info" :closable="false" title="请先建立司机档案后再维护证件。" />
       <div style="margin-top: 12px">
         <el-button type="primary" @click="router.push('/driver')">前往司机档案</el-button>
@@ -11,16 +11,31 @@
       <div class="page-card">
         <div class="page-header">
           <h3>司机证件</h3>
-          <el-button v-if="!isDriverCancelled" type="primary" @click="openCreate">
-            新增证件
-          </el-button>
+          <div class="header-actions">
+            <el-select
+              v-model="selectedDriverId"
+              placeholder="选择所属司机"
+              style="width: 260px"
+              @change="handleDriverChange"
+            >
+              <el-option
+                v-for="item in drivers"
+                :key="item.id"
+                :label="driverOptionLabel(item)"
+                :value="item.id"
+              />
+            </el-select>
+            <el-button v-if="!isDriverCancelled" type="primary" @click="openCreate">
+              新增证件
+            </el-button>
+          </div>
         </div>
 
         <el-alert
           v-if="isDriverCancelled"
           type="warning"
           :closable="false"
-          title="司机档案已注销，不能维护证件。如需继续使用司机证件，请先在司机档案页重新建立司机档案。"
+          title="所选司机档案已注销，不能维护证件。如需继续使用司机证件，请先在司机档案页重新建立司机档案。"
         />
         <div v-if="isDriverCancelled" style="margin: 12px 0">
           <el-button type="primary" @click="router.push('/driver')">前往司机档案</el-button>
@@ -79,6 +94,16 @@
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px">
       <el-form label-width="100px" @submit.prevent>
+        <el-form-item v-if="dialogMode === 'create'" label="所属司机">
+          <el-select v-model="form.driverId" placeholder="请选择所属司机" style="width: 100%">
+            <el-option
+              v-for="item in activeDrivers"
+              :key="item.id"
+              :label="driverOptionLabel(item)"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item v-if="dialogMode !== 'newVersion'" label="证件类型">
           <el-select
             v-model="form.certificateType"
@@ -152,16 +177,18 @@ import {
   createDriverCertificateApi,
   createDriverCertificateVersionApi,
   getDriverCertificatesApi,
+  getMyDriversApi,
   submitDriverCertificateAuditApi,
   updateDriverCertificateApi
 } from '@/api'
 import FileUploadField from '@/components/FileUploadField.vue'
-import type { DriverCertificateDto } from '@/types/models'
+import type { DriverCertificateDto, DriverDto } from '@/types/models'
 import {
   DriverCertificateStatus,
   DriverCertificateStatusLabels,
   DriverCertificateTypeLabels,
   DriverStatus,
+  DriverStatusLabels,
   FileCategory,
   labelOf
 } from '@/types/enums'
@@ -171,6 +198,9 @@ type DialogMode = 'create' | 'edit' | 'newVersion'
 const router = useRouter()
 const auth = useAuthStore()
 
+const driversLoaded = ref(false)
+const drivers = ref<DriverDto[]>([])
+const selectedDriverId = ref<number | null>(null)
 const loading = ref(false)
 const certificates = ref<DriverCertificateDto[]>([])
 const dialogVisible = ref(false)
@@ -179,6 +209,7 @@ const saving = ref(false)
 const currentCertificate = ref<DriverCertificateDto | null>(null)
 
 const form = reactive({
+  driverId: 0,
   certificateType: 1,
   certificateNumber: '',
   issueDate: null as string | null,
@@ -187,15 +218,29 @@ const form = reactive({
   backFileId: null as number | null
 })
 
+const selectedDriver = computed(
+  () => drivers.value.find((item) => item.id === selectedDriverId.value) ?? null
+)
+
+// 仅未注销档案可用于新增证件。
+const activeDrivers = computed(() =>
+  drivers.value.filter((item) => item.driverStatus !== DriverStatus.Cancelled)
+)
+
+const isDriverCancelled = computed(
+  () => selectedDriver.value?.driverStatus === DriverStatus.Cancelled
+)
+
 const dialogTitle = computed(() => {
   if (dialogMode.value === 'edit') return '修改司机证件'
   if (dialogMode.value === 'newVersion') return '换发新证件'
   return '新增司机证件'
 })
 
-const isDriverCancelled = computed(
-  () => auth.driver?.driverStatus === DriverStatus.Cancelled
-)
+function driverOptionLabel(driver: DriverDto): string {
+  const statusLabel = labelOf(DriverStatusLabels, driver.driverStatus)
+  return `${driver.driverNo} ${driver.driverName}（${statusLabel}）`
+}
 
 function statusTag(status: number): 'success' | 'warning' | 'info' | 'danger' {
   if (status === DriverCertificateStatus.Approved) return 'success'
@@ -215,19 +260,44 @@ function canEdit(row: DriverCertificateDto): boolean {
 
 onMounted(async () => {
   await auth.loadDriver(true).catch(() => undefined)
-  if (auth.driver) {
+  await loadDrivers()
+  if (selectedDriverId.value !== null) {
     await loadCertificates()
   }
 })
 
+async function loadDrivers(): Promise<void> {
+  try {
+    drivers.value = await getMyDriversApi()
+  } catch {
+    drivers.value = auth.driver ? [auth.driver] : []
+  }
+  if (drivers.value.length === 0) {
+    selectedDriverId.value = null
+  } else {
+    // 默认选中最新未注销档案；全部已注销时选中最新档案只读查看。
+    const active = drivers.value.find(
+      (item) => item.driverStatus !== DriverStatus.Cancelled
+    )
+    selectedDriverId.value = active ? active.id : drivers.value[0].id
+  }
+  driversLoaded.value = true
+}
+
+async function handleDriverChange(): Promise<void> {
+  dialogVisible.value = false
+  await loadCertificates()
+}
+
 async function loadCertificates(): Promise<void> {
-  const driver = auth.driver
-  if (!driver) {
+  const driverId = selectedDriverId.value
+  if (driverId === null) {
+    certificates.value = []
     return
   }
   loading.value = true
   try {
-    const result = await getDriverCertificatesApi(driver.id)
+    const result = await getDriverCertificatesApi(driverId)
     certificates.value = result.items
   } catch {
     certificates.value = []
@@ -237,6 +307,7 @@ async function loadCertificates(): Promise<void> {
 }
 
 function resetForm(): void {
+  form.driverId = 0
   form.certificateType = 1
   form.certificateNumber = ''
   form.issueDate = null
@@ -249,6 +320,12 @@ function openCreate(): void {
   dialogMode.value = 'create'
   currentCertificate.value = null
   resetForm()
+  // 默认关联当前正在查看的未注销档案；否则取最新未注销档案。
+  if (selectedDriver.value && selectedDriver.value.driverStatus !== DriverStatus.Cancelled) {
+    form.driverId = selectedDriver.value.id
+  } else {
+    form.driverId = activeDrivers.value[0]?.id ?? 0
+  }
   dialogVisible.value = true
 }
 
@@ -273,8 +350,8 @@ function openNewVersion(row: DriverCertificateDto): void {
 }
 
 async function save(): Promise<void> {
-  const driver = auth.driver
-  if (!driver) {
+  if (dialogMode.value === 'create' && !form.driverId) {
+    ElMessage.warning('请选择所属司机')
     return
   }
   const basePayload = {
@@ -289,7 +366,9 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     if (dialogMode.value === 'create') {
-      await createDriverCertificateApi(driver.id, basePayload)
+      await createDriverCertificateApi(form.driverId, basePayload)
+      // 创建后切换到所选司机档案，便于核对新增证件。
+      selectedDriverId.value = form.driverId
       ElMessage.success('证件已新增')
     } else if (dialogMode.value === 'edit' && currentCertificate.value) {
       await updateDriverCertificateApi(currentCertificate.value.id, {
@@ -329,3 +408,11 @@ async function submitAudit(row: DriverCertificateDto): Promise<void> {
   }
 }
 </script>
+
+<style scoped>
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+</style>

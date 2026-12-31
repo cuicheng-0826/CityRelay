@@ -146,6 +146,33 @@ public sealed class DriverManagementService : IDriverManagementService
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<List<DriverDto>> GetListByUserIdAsync(
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        // 返回本人全部档案（含已注销历史档案），最新在前，供证件页选择所属司机。
+        return await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.Id)
+            .Select(x => new DriverDto
+            {
+                Id = x.Id,
+                DriverNo = x.DriverNo,
+                UserId = x.UserId,
+                DriverName = x.DriverName,
+                DriverStatus = x.DriverStatus,
+                AuditStatus = x.AuditStatus,
+                LastAuditRemark = x.LastAuditRemark,
+                LastAuditedByUserId = x.LastAuditedByUserId,
+                LastAuditedAt = x.LastAuditedAt,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt,
+                RowVersion = x.RowVersion
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task UpdateAsync(
         long userId,
         long driverId,

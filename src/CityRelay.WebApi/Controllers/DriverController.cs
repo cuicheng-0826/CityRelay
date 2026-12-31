@@ -66,6 +66,22 @@ public sealed class DriverController : CityRelayControllerBase
     }
 
     /// <summary>
+    /// 查询本人全部司机档案（含已注销历史档案），最新在前。
+    /// </summary>
+    [HttpGet("mine")]
+    public async Task<ActionResult<List<DriverDto>>> GetMine(
+        CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        var result = await _driverService.GetListByUserIdAsync(
+            userId,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
+    /// <summary>
     /// 按主键查询本人司机档案详情。
     /// </summary>
     [HttpGet("{driverId:long}")]
