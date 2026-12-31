@@ -22,6 +22,9 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const adminEntries: Array<{ path: string; codes: readonly string[] }> = [
+  { path: '/admin/users', codes: [PermissionCodes.RbacManage] },
+  { path: '/admin/drivers', codes: [PermissionCodes.DriverAudit] },
+  { path: '/admin/deals', codes: [PermissionCodes.DealManage] },
   {
     path: '/admin/audits',
     codes: [PermissionCodes.VehicleAudit, PermissionCodes.DriverAudit, PermissionCodes.FreightAudit]

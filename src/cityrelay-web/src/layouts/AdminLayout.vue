@@ -3,6 +3,18 @@
     <el-aside width="220px" class="layout-aside">
       <div class="layout-logo">城际物流平台 · 后台</div>
       <el-menu :default-active="activeMenu" router class="layout-menu">
+        <el-menu-item v-if="auth.hasPermission(PermissionCodes.RbacManage)" index="/admin/users">
+          <el-icon><User /></el-icon>
+          <span>用户管理</span>
+        </el-menu-item>
+        <el-menu-item v-if="auth.hasPermission(PermissionCodes.DriverAudit)" index="/admin/drivers">
+          <el-icon><Avatar /></el-icon>
+          <span>司机管理</span>
+        </el-menu-item>
+        <el-menu-item v-if="auth.hasPermission(PermissionCodes.DealManage)" index="/admin/deals">
+          <el-icon><Tickets /></el-icon>
+          <span>订单管理</span>
+        </el-menu-item>
         <el-menu-item v-if="canViewAudits" index="/admin/audits">
           <el-icon><Checked /></el-icon>
           <span>审核管理</span>
@@ -77,6 +89,15 @@ const canViewAudits = computed(() =>
 
 const activeMenu = computed(() => {
   const path = route.path
+  if (path.startsWith('/admin/users')) {
+    return '/admin/users'
+  }
+  if (path.startsWith('/admin/drivers')) {
+    return '/admin/drivers'
+  }
+  if (path.startsWith('/admin/deals')) {
+    return '/admin/deals'
+  }
   if (path.startsWith('/admin/audits')) {
     return '/admin/audits'
   }

@@ -129,6 +129,24 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '后台管理' }
       },
       {
+        path: 'users',
+        name: 'admin-users',
+        component: () => import('@/views/admin/AdminUsersView.vue'),
+        meta: { title: '用户管理' }
+      },
+      {
+        path: 'drivers',
+        name: 'admin-drivers',
+        component: () => import('@/views/admin/AdminDriversView.vue'),
+        meta: { title: '司机管理' }
+      },
+      {
+        path: 'deals',
+        name: 'admin-deals',
+        component: () => import('@/views/admin/AdminDealsView.vue'),
+        meta: { title: '订单管理' }
+      },
+      {
         path: 'audits',
         name: 'admin-audits',
         component: () => import('@/views/admin/AdminAuditView.vue'),

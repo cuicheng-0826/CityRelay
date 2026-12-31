@@ -179,6 +179,11 @@ public static class AuditLogCodes
         public const string UserRoleRevoke = "USER_ROLE_REVOKE";
 
         /// <summary>
+        /// 后台变更用户账户状态（禁用或恢复正常）。
+        /// </summary>
+        public const string UserStatusChange = "USER_STATUS_CHANGE";
+
+        /// <summary>
         /// 平台侧变更司机业务状态。
         /// </summary>
         public const string DriverStatusChange = "DRIVER_STATUS_CHANGE";

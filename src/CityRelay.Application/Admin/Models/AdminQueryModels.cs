@@ -1,0 +1,325 @@
+using CityRelay.Domain.Enums;
+
+namespace CityRelay.Application.Admin.Models;
+
+/// <summary>
+/// 后台用户列表查询请求。
+/// </summary>
+public sealed class AdminUserQueryRequest
+{
+    /// <summary>
+    /// 页码，从 1 开始。
+    /// </summary>
+    public int PageNumber { get; init; } = 1;
+
+    /// <summary>
+    /// 每页数量，1 至 100。
+    /// </summary>
+    public int PageSize { get; init; } = 20;
+
+    /// <summary>
+    /// 关键字：用户编号、昵称，或手机号/邮箱等登录身份的完整值。
+    /// </summary>
+    public string? Keyword { get; init; }
+
+    /// <summary>
+    /// 账户状态筛选。
+    /// </summary>
+    public UserStatus? UserStatus { get; init; }
+
+    /// <summary>
+    /// 排序字段：id、userNo、nickname、userStatus、createdAt、lastLoginAt、updatedAt。
+    /// 未指定时默认按 id 倒序。
+    /// </summary>
+    public string? SortBy { get; init; }
+
+    /// <summary>
+    /// 排序方向：asc 或 desc，默认 desc。
+    /// </summary>
+    public string? SortOrder { get; init; }
+}
+
+/// <summary>
+/// 后台用户列表中的登录身份摘要（身份值脱敏展示）。
+/// </summary>
+public sealed class AdminUserIdentityDto
+{
+    /// <summary>
+    /// 身份提供方编码，如 PHONE、EMAIL。
+    /// </summary>
+    public string ProviderCode { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 身份所属应用范围。
+    /// </summary>
+    public string ProviderAppScope { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 脱敏后的身份值（如 138****8000），不返回明文、密文或摘要。
+    /// </summary>
+    public string MaskedValue { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 是否已验证。
+    /// </summary>
+    public bool IsVerified { get; init; }
+}
+
+/// <summary>
+/// 后台用户列表项。
+/// </summary>
+public sealed class AdminUserListItemDto
+{
+    public long Id { get; init; }
+
+    public string UserNo { get; init; } = string.Empty;
+
+    public string Nickname { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 账户状态：1 正常、2 禁用、3 注销。
+    /// </summary>
+    public UserStatus UserStatus { get; init; }
+
+    /// <summary>
+    /// 已绑定的登录身份（脱敏展示）。
+    /// </summary>
+    public IReadOnlyList<AdminUserIdentityDto> Identities { get; init; }
+        = Array.Empty<AdminUserIdentityDto>();
+
+    /// <summary>
+    /// 已分配的后台角色编码（不含业务身份）。
+    /// </summary>
+    public IReadOnlyList<string> RoleCodes { get; init; }
+        = Array.Empty<string>();
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime? LastLoginAt { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+
+    /// <summary>
+    /// SQL Server ROWVERSION 并发令牌（状态变更请求须原样回传）。
+    /// </summary>
+    public byte[] RowVersion { get; init; } = Array.Empty<byte>();
+}
+
+/// <summary>
+/// 后台用户列表分页结果。
+/// </summary>
+public sealed class AdminUserPageDto
+{
+    public IReadOnlyList<AdminUserListItemDto> Items { get; init; }
+        = Array.Empty<AdminUserListItemDto>();
+
+    public int PageNumber { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int TotalCount { get; init; }
+}
+
+/// <summary>
+/// 后台司机列表查询请求。
+/// </summary>
+public sealed class AdminDriverQueryRequest
+{
+    /// <summary>
+    /// 页码，从 1 开始。
+    /// </summary>
+    public int PageNumber { get; init; } = 1;
+
+    /// <summary>
+    /// 每页数量，1 至 100。
+    /// </summary>
+    public int PageSize { get; init; } = 20;
+
+    /// <summary>
+    /// 关键字：司机编号、司机姓名、所属用户编号或昵称。
+    /// </summary>
+    public string? Keyword { get; init; }
+
+    /// <summary>
+    /// 司机状态筛选：1 正常、2 禁用、3 注销。
+    /// </summary>
+    public DriverStatus? DriverStatus { get; init; }
+
+    /// <summary>
+    /// 司机审核状态筛选：1 未提交、2 待审核、3 已通过、4 已拒绝。
+    /// </summary>
+    public DriverAuditStatus? AuditStatus { get; init; }
+
+    /// <summary>
+    /// 排序字段：id、driverNo、driverName、driverStatus、auditStatus、updatedAt、createdAt。
+    /// 未指定时默认按 id 倒序。
+    /// </summary>
+    public string? SortBy { get; init; }
+
+    /// <summary>
+    /// 排序方向：asc 或 desc，默认 desc。
+    /// </summary>
+    public string? SortOrder { get; init; }
+}
+
+/// <summary>
+/// 后台司机列表项。
+/// </summary>
+public sealed class AdminDriverListItemDto
+{
+    public long Id { get; init; }
+
+    public string DriverNo { get; init; } = string.Empty;
+
+    public long UserId { get; init; }
+
+    public string UserNo { get; init; } = string.Empty;
+
+    public string UserNickname { get; init; } = string.Empty;
+
+    public string DriverName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 当前司机状态：1 正常、2 禁用、3 注销。
+    /// </summary>
+    public DriverStatus DriverStatus { get; init; }
+
+    /// <summary>
+    /// 审核状态：1 未提交、2 待审核、3 已通过、4 已拒绝。
+    /// </summary>
+    public DriverAuditStatus AuditStatus { get; init; }
+
+    public string? LastAuditRemark { get; init; }
+
+    public DateTime? LastAuditedAt { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    /// <summary>
+    /// 更新时间（状态变更、资料修改与审核操作均会刷新；后台列表作为「状态更新时间」展示）。
+    /// </summary>
+    public DateTime UpdatedAt { get; init; }
+
+    /// <summary>
+    /// 并发令牌；平台侧状态变更时必需。
+    /// </summary>
+    public byte[] RowVersion { get; init; } = [];
+}
+
+/// <summary>
+/// 后台司机列表分页结果。
+/// </summary>
+public sealed class AdminDriverPageDto
+{
+    public IReadOnlyList<AdminDriverListItemDto> Items { get; init; }
+        = Array.Empty<AdminDriverListItemDto>();
+
+    public int PageNumber { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int TotalCount { get; init; }
+}
+
+/// <summary>
+/// 后台订单（成交记录）列表查询请求。
+/// </summary>
+public sealed class AdminDealQueryRequest
+{
+    /// <summary>
+    /// 页码，从 1 开始。
+    /// </summary>
+    public int PageNumber { get; init; } = 1;
+
+    /// <summary>
+    /// 每页数量，1 至 100。
+    /// </summary>
+    public int PageSize { get; init; } = 20;
+
+    /// <summary>
+    /// 关键字：成交编号、货源编号、货源标题、货物名称、车牌号、货主昵称或司机姓名。
+    /// </summary>
+    public string? Keyword { get; init; }
+
+    /// <summary>
+    /// 成交状态筛选：1 生效中、2 解除待确认、3 已取消、4 已关闭。
+    /// </summary>
+    public FreightDealStatus? DealStatus { get; init; }
+
+    /// <summary>
+    /// 排序字段：id、dealNo、dealAmount、dealStatus、acceptedAt、createdAt、updatedAt。
+    /// 未指定时默认按 id 倒序。
+    /// </summary>
+    public string? SortBy { get; init; }
+
+    /// <summary>
+    /// 排序方向：asc 或 desc，默认 desc。
+    /// </summary>
+    public string? SortOrder { get; init; }
+}
+
+/// <summary>
+/// 后台订单（成交记录）列表项。
+/// </summary>
+public sealed class AdminDealListItemDto
+{
+    public long Id { get; init; }
+
+    public string DealNo { get; init; } = string.Empty;
+
+    public long FreightId { get; init; }
+
+    public string FreightNo { get; init; } = string.Empty;
+
+    public string FreightTitleSnapshot { get; init; } = string.Empty;
+
+    public string CargoNameSnapshot { get; init; } = string.Empty;
+
+    public long PublisherUserId { get; init; }
+
+    public string PublisherNickname { get; init; } = string.Empty;
+
+    public long DriverId { get; init; }
+
+    public long DriverUserId { get; init; }
+
+    public string DriverName { get; init; } = string.Empty;
+
+    public long VehicleId { get; init; }
+
+    public string VehiclePlateNumberSnapshot { get; init; } = string.Empty;
+
+    public VehicleType VehicleTypeSnapshot { get; init; }
+
+    public decimal DealAmount { get; init; }
+
+    public string CurrencyCode { get; init; } = "CNY";
+
+    /// <summary>
+    /// 成交状态：1 生效中、2 解除待确认、3 已取消、4 已关闭。
+    /// </summary>
+    public FreightDealStatus DealStatus { get; init; }
+
+    public DateTime AcceptedAt { get; init; }
+
+    public DateTime? ClosedAt { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+}
+
+/// <summary>
+/// 后台订单（成交记录）列表分页结果。
+/// </summary>
+public sealed class AdminDealPageDto
+{
+    public IReadOnlyList<AdminDealListItemDto> Items { get; init; }
+        = Array.Empty<AdminDealListItemDto>();
+
+    public int PageNumber { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int TotalCount { get; init; }
+}

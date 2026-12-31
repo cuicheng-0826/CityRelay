@@ -89,7 +89,8 @@ internal static class DealTestHelper
     public static async Task<DealScenario> CreateActiveDealAsync(
         CityRelayDbContext dbContext,
         decimal amount = 1200.00m,
-        IRequestContext? requestContext = null)
+        IRequestContext? requestContext = null,
+        string? plateNumber = null)
     {
         var publisherId = await FreightTestHelper.CreateUserAsync(
             dbContext, "货主");
@@ -98,7 +99,7 @@ internal static class DealTestHelper
         var driverId = await QuotationTestHelper.CreateQualifiedDriverAsync(
             dbContext, driverUserId);
         var vehicleId = await QuotationTestHelper.CreateVehicleAsync(
-            dbContext, driverUserId);
+            dbContext, driverUserId, plateNumber: plateNumber);
         var freightId = await QuotationTestHelper.CreateRecruitingFreightAsync(
             dbContext, publisherId);
 

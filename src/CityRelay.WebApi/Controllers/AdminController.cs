@@ -1,0 +1,119 @@
+using CityRelay.Application.Admin;
+using CityRelay.Application.Admin.Models;
+using CityRelay.Domain.Enums;
+using CityRelay.WebApi.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CityRelay.WebApi.Controllers;
+
+/// <summary>
+/// 平台后台数据列表接口：全部用户、全部司机、全部订单（撮合成交记录）。
+/// 各接口按模块权限码判定访问资格：用户列表 RBAC_MANAGE、司机列表 DRIVER_AUDIT、订单列表 DEAL_MANAGE。
+/// 司机状态变更复用 PUT api/drivers/{driverId}/platform-status。
+/// </summary>
+[ApiController]
+[Route("api/admin")]
+public sealed class AdminController : CityRelayControllerBase
+{
+    private readonly IAdminQueryService _adminQueryService;
+    private readonly IAdminUserService _adminUserService;
+    private readonly CurrentUserContext _currentUser;
+
+    public AdminController(
+        IAdminQueryService adminQueryService,
+        IAdminUserService adminUserService,
+        CurrentUserContext currentUser)
+    {
+        _adminQueryService = adminQueryService;
+        _adminUserService = adminUserService;
+        _currentUser = currentUser;
+    }
+
+    /// <summary>
+    /// 分页查询全部用户（关键字、账户状态筛选与基础排序）。
+    /// 要求操作人持有 RBAC_MANAGE 权限。
+    /// </summary>
+    [HttpGet("users")]
+    public Task<ActionResult<AdminUserPageDto>> GetUsers(
+        [FromQuery] AdminUserQueryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _adminQueryService.GetUsersPageAsync(
+                operatorUserId,
+                request,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 分页查询全部司机档案（含已注销历史档案；支持状态筛选与基础排序）。
+    /// 要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    [HttpGet("drivers")]
+    public Task<ActionResult<AdminDriverPageDto>> GetDrivers(
+        [FromQuery] AdminDriverQueryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _adminQueryService.GetDriversPageAsync(
+                operatorUserId,
+                request,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 分页查询全部订单（撮合成交记录；支持成交状态筛选与基础排序）。
+    /// 要求操作人持有 DEAL_MANAGE 权限。
+    /// </summary>
+    [HttpGet("deals")]
+    public Task<ActionResult<AdminDealPageDto>> GetDeals(
+        [FromQuery] AdminDealQueryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _adminQueryService.GetDealsPageAsync(
+                operatorUserId,
+                request,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 后台变更用户账户状态（仅支持禁用与恢复正常）。
+    /// 要求操作人持有 RBAC_MANAGE 权限；请求须携带并发令牌 rowVersion。
+    /// </summary>
+    [HttpPut("users/{userId:long}/status")]
+    public async Task<ActionResult> ChangeUserStatus(
+        long userId,
+        [FromQuery] UserStatus targetStatus,
+        [FromQuery] byte[] rowVersion,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _adminUserService.ChangeUserStatusAsync(
+                operatorUserId,
+                userId,
+                targetStatus,
+                rowVersion,
+                cancellationToken));
+    }
+
+    private long RequireUserId()
+    {
+        var userId = _currentUser.UserId;
+
+        if (userId is null)
+        {
+            throw new InvalidOperationException("调用者身份无效。");
+        }
+
+        return userId.Value;
+    }
+}

@@ -1,3 +1,4 @@
+using CityRelay.Application.Admin;
 using CityRelay.Application.Audits;
 using CityRelay.Application.Auth;
 using CityRelay.Application.Common;
@@ -12,6 +13,7 @@ using CityRelay.Application.Users;
 using CityRelay.Application.Vehicles;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Admin;
 using CityRelay.Infrastructure.Services.Audits;
 using CityRelay.Infrastructure.Services.Auth;
 using CityRelay.Infrastructure.Services.Configs;
@@ -117,6 +119,8 @@ builder.Services.AddScoped<IQuotationManagementService, QuotationManagementServi
 builder.Services.AddScoped<IQuotationRecordService, QuotationRecordService>();
 builder.Services.AddScoped<FreightDealWriter>();
 builder.Services.AddScoped<IFreightDealService, FreightDealService>();
+builder.Services.AddScoped<IAdminQueryService, AdminQueryService>();
+builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 

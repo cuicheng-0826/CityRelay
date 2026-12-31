@@ -1,5 +1,8 @@
 import { get, post, put, del } from './http'
 import type {
+  AdminDealPageDto,
+  AdminDriverPageDto,
+  AdminUserPageDto,
   AuditLogPageDto,
   AuthTokenResponse,
   BindIdentityRequest,
@@ -645,5 +648,74 @@ export function getAuditLogsApi(params: {
     createdTo: params.createdTo ?? undefined,
     pageNumber: params.pageNumber,
     pageSize: params.pageSize
+  })
+}
+
+// ===== 后台数据列表（用户 / 司机 / 订单） =====
+
+export function getAdminUsersApi(params: {
+  pageNumber: number
+  pageSize: number
+  keyword?: string
+  userStatus?: number | null
+  sortBy?: string
+  sortOrder?: string
+}): Promise<AdminUserPageDto> {
+  return get<AdminUserPageDto>('/api/admin/users', {
+    pageNumber: params.pageNumber,
+    pageSize: params.pageSize,
+    keyword: params.keyword || undefined,
+    userStatus: params.userStatus ?? undefined,
+    sortBy: params.sortBy || undefined,
+    sortOrder: params.sortOrder || undefined
+  })
+}
+
+export function getAdminDriversApi(params: {
+  pageNumber: number
+  pageSize: number
+  keyword?: string
+  driverStatus?: number | null
+  auditStatus?: number | null
+  sortBy?: string
+  sortOrder?: string
+}): Promise<AdminDriverPageDto> {
+  return get<AdminDriverPageDto>('/api/admin/drivers', {
+    pageNumber: params.pageNumber,
+    pageSize: params.pageSize,
+    keyword: params.keyword || undefined,
+    driverStatus: params.driverStatus ?? undefined,
+    auditStatus: params.auditStatus ?? undefined,
+    sortBy: params.sortBy || undefined,
+    sortOrder: params.sortOrder || undefined
+  })
+}
+
+export function changeUserStatusApi(
+  userId: number,
+  targetStatus: number,
+  rowVersion: string
+): Promise<void> {
+  return put<void>(`/api/admin/users/${userId}/status`, undefined, {
+    targetStatus,
+    rowVersion
+  })
+}
+
+export function getAdminDealsApi(params: {
+  pageNumber: number
+  pageSize: number
+  keyword?: string
+  dealStatus?: number | null
+  sortBy?: string
+  sortOrder?: string
+}): Promise<AdminDealPageDto> {
+  return get<AdminDealPageDto>('/api/admin/deals', {
+    pageNumber: params.pageNumber,
+    pageSize: params.pageSize,
+    keyword: params.keyword || undefined,
+    dealStatus: params.dealStatus ?? undefined,
+    sortBy: params.sortBy || undefined,
+    sortOrder: params.sortOrder || undefined
   })
 }

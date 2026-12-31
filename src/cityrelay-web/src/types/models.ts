@@ -738,3 +738,88 @@ export interface AuditLogPageDto {
   pageSize: number
   totalCount: number
 }
+
+// ===== 后台数据列表（用户 / 司机 / 订单） =====
+
+export interface AdminUserIdentityDto {
+  providerCode: string
+  providerAppScope: string
+  /** 脱敏后的身份值（如 138****8000）。 */
+  maskedValue: string
+  isVerified: boolean
+}
+
+export interface AdminUserListItemDto {
+  id: number
+  userNo: string
+  nickname: string
+  userStatus: number
+  identities: AdminUserIdentityDto[]
+  roleCodes: string[]
+  createdAt: string
+  lastLoginAt: string | null
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface AdminUserPageDto {
+  items: AdminUserListItemDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface AdminDriverListItemDto {
+  id: number
+  driverNo: string
+  userId: number
+  userNo: string
+  userNickname: string
+  driverName: string
+  driverStatus: number
+  auditStatus: number
+  lastAuditRemark: string | null
+  lastAuditedAt: string | null
+  createdAt: string
+  /** 更新时间：状态变更、资料修改与审核操作均会刷新，后台作为状态更新时间展示。 */
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface AdminDriverPageDto {
+  items: AdminDriverListItemDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface AdminDealListItemDto {
+  id: number
+  dealNo: string
+  freightId: number
+  freightNo: string
+  freightTitleSnapshot: string
+  cargoNameSnapshot: string
+  publisherUserId: number
+  publisherNickname: string
+  driverId: number
+  driverUserId: number
+  driverName: string
+  vehicleId: number
+  vehiclePlateNumberSnapshot: string
+  vehicleTypeSnapshot: number
+  dealAmount: number
+  currencyCode: string
+  dealStatus: number
+  acceptedAt: string
+  closedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminDealPageDto {
+  items: AdminDealListItemDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}

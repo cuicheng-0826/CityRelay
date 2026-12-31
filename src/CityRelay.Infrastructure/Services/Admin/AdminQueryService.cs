@@ -1,0 +1,706 @@
+using CityRelay.Application.Admin;
+using CityRelay.Application.Admin.Models;
+using CityRelay.Domain.Constants;
+using CityRelay.Domain.Entities.Deals;
+using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Entities.Users;
+using CityRelay.Domain.Enums;
+using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Audits;
+using Microsoft.EntityFrameworkCore;
+
+namespace CityRelay.Infrastructure.Services.Admin;
+
+/// <summary>
+/// 平台后台数据列表查询服务实现。
+/// 用户列表要求 RBAC_MANAGE，司机列表要求 DRIVER_AUDIT，订单（成交记录）列表要求 DEAL_MANAGE。
+/// 被拒绝的查询写入失败审计后抛出 <see cref="UnauthorizedAccessException"/>。
+/// </summary>
+public sealed class AdminQueryService : IAdminQueryService
+{
+    private const int MaxPageSize = 100;
+    private const int MaxKeywordLength = 100;
+
+    private static readonly string[] UserSortFields =
+    [
+        "id", "userNo", "nickname", "userStatus", "createdAt", "lastLoginAt", "updatedAt"
+    ];
+
+    private static readonly string[] DriverSortFields =
+    [
+        "id", "driverNo", "driverName", "driverStatus", "auditStatus", "updatedAt", "createdAt"
+    ];
+
+    private static readonly string[] DealSortFields =
+    [
+        "id", "dealNo", "dealAmount", "dealStatus", "acceptedAt", "createdAt", "updatedAt"
+    ];
+
+    private readonly CityRelayDbContext _dbContext;
+    private readonly AuditLogWriter _auditLogWriter;
+    private readonly SecurityCryptoService _crypto;
+
+    public AdminQueryService(
+        CityRelayDbContext dbContext,
+        AuditLogWriter auditLogWriter,
+        SecurityCryptoService crypto)
+    {
+        _dbContext = dbContext;
+        _auditLogWriter = auditLogWriter;
+        _crypto = crypto;
+    }
+
+    public async Task<AdminUserPageDto> GetUsersPageAsync(
+        long operatorUserId,
+        AdminUserQueryRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        ValidatePaging(request.PageNumber, request.PageSize);
+        ValidateOptionalEnum(request.UserStatus);
+        var (sortField, descending) = ResolveSort(
+            request.SortBy,
+            request.SortOrder,
+            UserSortFields,
+            "id");
+
+        await EnsureQueryPermissionAsync(
+            operatorUserId,
+            PlatformPermissionCodes.RbacManage,
+            AuditLogCodes.Modules.Rbac,
+            AuditLogCodes.ResourceTypes.User,
+            "无权查询后台用户列表。",
+            "无权查询后台用户列表，已拒绝。",
+            cancellationToken);
+
+        var query = _dbContext.Users.AsNoTracking();
+
+        var keyword = NormalizeKeyword(request.Keyword);
+        if (keyword is not null)
+        {
+            // 登录身份原值以密文保存，仅支持按完整值计算 HMAC 摘要后精确检索。
+            var identityHash = ComputeIdentityHash(keyword);
+
+            query = query.Where(x =>
+                x.UserNo.Contains(keyword)
+                || x.Nickname.Contains(keyword)
+                || (identityHash != null
+                    && x.Identities.Any(i => i.IdentityValueHash == identityHash)));
+        }
+
+        if (request.UserStatus.HasValue)
+        {
+            var status = request.UserStatus.Value;
+            query = query.Where(x => x.UserStatus == status);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var ordered = ApplyUserSort(query, sortField, descending);
+
+        var rows = await ordered
+            .Skip((request.PageNumber - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .Select(x => new
+            {
+                x.Id,
+                x.UserNo,
+                x.Nickname,
+                x.UserStatus,
+                x.CreatedAt,
+                x.LastLoginAt,
+                x.UpdatedAt,
+                x.RowVersion
+            })
+            .ToListAsync(cancellationToken);
+
+        var userIds = rows.Select(x => x.Id).ToList();
+
+        var identitiesByUser = new Dictionary<long, List<AdminUserIdentityDto>>();
+        var roleCodesByUser = new Dictionary<long, List<string>>();
+
+        if (userIds.Count > 0)
+        {
+            var identities = await _dbContext.UserIdentities
+                .AsNoTracking()
+                .Where(x => userIds.Contains(x.UserId))
+                .OrderBy(x => x.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (var identity in identities)
+            {
+                if (!identitiesByUser.TryGetValue(identity.UserId, out var list))
+                {
+                    list = [];
+                    identitiesByUser[identity.UserId] = list;
+                }
+
+                list.Add(new AdminUserIdentityDto
+                {
+                    ProviderCode = identity.ProviderCode,
+                    ProviderAppScope = identity.ProviderAppScope,
+                    MaskedValue = MaskIdentityValue(
+                        identity.ProviderCode,
+                        identity.IdentityValueCiphertext),
+                    IsVerified = identity.IsVerified
+                });
+            }
+
+            var roles = await (
+                    from userRole in _dbContext.UserRoles.AsNoTracking()
+                    join role in _dbContext.Roles.AsNoTracking()
+                        on userRole.RoleId equals role.Id
+                    where userIds.Contains(userRole.UserId)
+                    orderby role.Id
+                    select new { userRole.UserId, role.RoleCode })
+                .ToListAsync(cancellationToken);
+
+            foreach (var role in roles)
+            {
+                if (!roleCodesByUser.TryGetValue(role.UserId, out var list))
+                {
+                    list = [];
+                    roleCodesByUser[role.UserId] = list;
+                }
+
+                if (!list.Contains(role.RoleCode, StringComparer.OrdinalIgnoreCase))
+                {
+                    list.Add(role.RoleCode);
+                }
+            }
+        }
+
+        var items = rows
+            .Select(x => new AdminUserListItemDto
+            {
+                Id = x.Id,
+                UserNo = x.UserNo,
+                Nickname = x.Nickname,
+                UserStatus = x.UserStatus,
+                Identities = identitiesByUser.TryGetValue(x.Id, out var identities)
+                    ? identities
+                    : [],
+                RoleCodes = roleCodesByUser.TryGetValue(x.Id, out var roleCodes)
+                    ? roleCodes
+                    : [],
+                CreatedAt = x.CreatedAt,
+                LastLoginAt = x.LastLoginAt,
+                UpdatedAt = x.UpdatedAt,
+                RowVersion = x.RowVersion
+            })
+            .ToList();
+
+        return new AdminUserPageDto
+        {
+            Items = items,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<AdminDriverPageDto> GetDriversPageAsync(
+        long operatorUserId,
+        AdminDriverQueryRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        ValidatePaging(request.PageNumber, request.PageSize);
+        ValidateOptionalEnum(request.DriverStatus);
+        ValidateOptionalEnum(request.AuditStatus);
+        var (sortField, descending) = ResolveSort(
+            request.SortBy,
+            request.SortOrder,
+            DriverSortFields,
+            "id");
+
+        await EnsureQueryPermissionAsync(
+            operatorUserId,
+            PlatformPermissionCodes.DriverAudit,
+            AuditLogCodes.Modules.Driver,
+            AuditLogCodes.ResourceTypes.Driver,
+            "无权查询后台司机列表。",
+            "无权查询后台司机列表，已拒绝。",
+            cancellationToken);
+
+        var query =
+            from driver in _dbContext.Drivers.AsNoTracking()
+            join user in _dbContext.Users.AsNoTracking()
+                on driver.UserId equals user.Id
+            select new DriverProjection
+            {
+                Driver = driver,
+                UserNo = user.UserNo,
+                UserNickname = user.Nickname
+            };
+
+        var keyword = NormalizeKeyword(request.Keyword);
+        if (keyword is not null)
+        {
+            query = query.Where(x =>
+                x.Driver.DriverNo.Contains(keyword)
+                || x.Driver.DriverName.Contains(keyword)
+                || x.UserNo.Contains(keyword)
+                || x.UserNickname.Contains(keyword));
+        }
+
+        if (request.DriverStatus.HasValue)
+        {
+            var status = request.DriverStatus.Value;
+            query = query.Where(x => x.Driver.DriverStatus == status);
+        }
+
+        if (request.AuditStatus.HasValue)
+        {
+            var auditStatus = request.AuditStatus.Value;
+            query = query.Where(x => x.Driver.AuditStatus == auditStatus);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var ordered = ApplyDriverSort(query, sortField, descending);
+
+        var items = await ordered
+            .Skip((request.PageNumber - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .Select(x => new AdminDriverListItemDto
+            {
+                Id = x.Driver.Id,
+                DriverNo = x.Driver.DriverNo,
+                UserId = x.Driver.UserId,
+                UserNo = x.UserNo,
+                UserNickname = x.UserNickname,
+                DriverName = x.Driver.DriverName,
+                DriverStatus = x.Driver.DriverStatus,
+                AuditStatus = x.Driver.AuditStatus,
+                LastAuditRemark = x.Driver.LastAuditRemark,
+                LastAuditedAt = x.Driver.LastAuditedAt,
+                CreatedAt = x.Driver.CreatedAt,
+                UpdatedAt = x.Driver.UpdatedAt,
+                RowVersion = x.Driver.RowVersion
+            })
+            .ToListAsync(cancellationToken);
+
+        return new AdminDriverPageDto
+        {
+            Items = items,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<AdminDealPageDto> GetDealsPageAsync(
+        long operatorUserId,
+        AdminDealQueryRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        ValidatePaging(request.PageNumber, request.PageSize);
+        ValidateOptionalEnum(request.DealStatus);
+        var (sortField, descending) = ResolveSort(
+            request.SortBy,
+            request.SortOrder,
+            DealSortFields,
+            "id");
+
+        await EnsureQueryPermissionAsync(
+            operatorUserId,
+            PlatformPermissionCodes.DealManage,
+            AuditLogCodes.Modules.Deal,
+            AuditLogCodes.ResourceTypes.Deal,
+            "无权查询后台订单列表。",
+            "无权查询后台订单列表，已拒绝。",
+            cancellationToken);
+
+        var query =
+            from deal in _dbContext.FreightDeals.AsNoTracking()
+            join freight in _dbContext.Freights.AsNoTracking()
+                on deal.FreightId equals freight.Id
+            join publisher in _dbContext.Users.AsNoTracking()
+                on deal.PublisherUserId equals publisher.Id
+            join driver in _dbContext.Drivers.AsNoTracking()
+                on deal.DriverId equals driver.Id
+            select new DealProjection
+            {
+                Deal = deal,
+                FreightNo = freight.FreightNo,
+                PublisherNickname = publisher.Nickname,
+                DriverName = driver.DriverName,
+                DriverUserId = driver.UserId
+            };
+
+        var keyword = NormalizeKeyword(request.Keyword);
+        if (keyword is not null)
+        {
+            query = query.Where(x =>
+                x.Deal.DealNo.Contains(keyword)
+                || x.FreightNo.Contains(keyword)
+                || x.Deal.FreightTitleSnapshot.Contains(keyword)
+                || x.Deal.CargoNameSnapshot.Contains(keyword)
+                || x.Deal.VehiclePlateNumberSnapshot.Contains(keyword)
+                || x.PublisherNickname.Contains(keyword)
+                || x.DriverName.Contains(keyword));
+        }
+
+        if (request.DealStatus.HasValue)
+        {
+            var status = request.DealStatus.Value;
+            query = query.Where(x => x.Deal.DealStatus == status);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var ordered = ApplyDealSort(query, sortField, descending);
+
+        var items = await ordered
+            .Skip((request.PageNumber - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .Select(x => new AdminDealListItemDto
+            {
+                Id = x.Deal.Id,
+                DealNo = x.Deal.DealNo,
+                FreightId = x.Deal.FreightId,
+                FreightNo = x.FreightNo,
+                FreightTitleSnapshot = x.Deal.FreightTitleSnapshot,
+                CargoNameSnapshot = x.Deal.CargoNameSnapshot,
+                PublisherUserId = x.Deal.PublisherUserId,
+                PublisherNickname = x.PublisherNickname,
+                DriverId = x.Deal.DriverId,
+                DriverUserId = x.DriverUserId,
+                DriverName = x.DriverName,
+                VehicleId = x.Deal.VehicleId,
+                VehiclePlateNumberSnapshot = x.Deal.VehiclePlateNumberSnapshot,
+                VehicleTypeSnapshot = x.Deal.VehicleTypeSnapshot,
+                DealAmount = x.Deal.DealAmount,
+                CurrencyCode = x.Deal.CurrencyCode,
+                DealStatus = x.Deal.DealStatus,
+                AcceptedAt = x.Deal.AcceptedAt,
+                ClosedAt = x.Deal.ClosedAt,
+                CreatedAt = x.Deal.CreatedAt,
+                UpdatedAt = x.Deal.UpdatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return new AdminDealPageDto
+        {
+            Items = items,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
+
+    private async Task EnsureQueryPermissionAsync(
+        long operatorUserId,
+        string permissionCode,
+        string moduleCode,
+        string resourceType,
+        string deniedMessage,
+        string summary,
+        CancellationToken cancellationToken)
+    {
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
+            operatorUserId,
+            cancellationToken);
+
+        var authorized = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            operatorUserId,
+            permissionCode,
+            cancellationToken);
+
+        if (authorized)
+        {
+            return;
+        }
+
+        await _auditLogWriter.WriteAsync(
+            new AuditLogEntry
+            {
+                ActorUserId = operatorUserId,
+                ActorType = AuditOperatorType.NormalUser,
+                ModuleCode = moduleCode,
+                ActionCode = AuditLogCodes.Actions.AccessDenied,
+                ResourceType = resourceType,
+                ActionResult = AuditActionResult.Failure,
+                ActionSummary = summary
+            },
+            cancellationToken);
+
+        throw new UnauthorizedAccessException(deniedMessage);
+    }
+
+    private static void ValidatePaging(int pageNumber, int pageSize)
+    {
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageNumber),
+                "页码必须大于等于 1。");
+        }
+
+        if (pageSize < 1 || pageSize > MaxPageSize)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize),
+                "每页数量必须在 1 到 100 之间。");
+        }
+    }
+
+    private static void ValidateOptionalEnum<TEnum>(TEnum? value)
+        where TEnum : struct, Enum
+    {
+        if (value.HasValue && !Enum.IsDefined(value.Value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), "筛选取值非法。");
+        }
+    }
+
+    private static string? NormalizeKeyword(string? keyword)
+    {
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            return null;
+        }
+
+        var trimmed = keyword.Trim();
+
+        return trimmed.Length > MaxKeywordLength
+            ? trimmed[..MaxKeywordLength]
+            : trimmed;
+    }
+
+    private static (string Field, bool Descending) ResolveSort(
+        string? sortBy,
+        string? sortOrder,
+        IReadOnlyList<string> allowedFields,
+        string defaultField)
+    {
+        var field = defaultField;
+
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            var normalized = sortBy.Trim();
+            var matched = allowedFields.FirstOrDefault(
+                x => string.Equals(x, normalized, StringComparison.OrdinalIgnoreCase));
+
+            if (matched is null)
+            {
+                throw new ArgumentException("不支持的排序字段。");
+            }
+
+            field = matched;
+        }
+
+        var descending = true;
+
+        if (!string.IsNullOrWhiteSpace(sortOrder))
+        {
+            var normalized = sortOrder.Trim();
+
+            if (string.Equals(normalized, "asc", StringComparison.OrdinalIgnoreCase))
+            {
+                descending = false;
+            }
+            else if (string.Equals(normalized, "desc", StringComparison.OrdinalIgnoreCase))
+            {
+                descending = true;
+            }
+            else
+            {
+                throw new ArgumentException("排序方向只支持 asc 或 desc。");
+            }
+        }
+
+        return (field, descending);
+    }
+
+    private static IOrderedQueryable<User> ApplyUserSort(
+        IQueryable<User> query,
+        string sortField,
+        bool descending)
+    {
+        return sortField switch
+        {
+            "userNo" => descending
+                ? query.OrderByDescending(x => x.UserNo)
+                : query.OrderBy(x => x.UserNo),
+            "nickname" => descending
+                ? query.OrderByDescending(x => x.Nickname)
+                : query.OrderBy(x => x.Nickname),
+            "userStatus" => descending
+                ? query.OrderByDescending(x => x.UserStatus).ThenByDescending(x => x.Id)
+                : query.OrderBy(x => x.UserStatus).ThenBy(x => x.Id),
+            "createdAt" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            "lastLoginAt" => descending
+                ? query.OrderByDescending(x => x.LastLoginAt).ThenByDescending(x => x.Id)
+                : query.OrderBy(x => x.LastLoginAt).ThenBy(x => x.Id),
+            "updatedAt" => descending
+                ? query.OrderByDescending(x => x.UpdatedAt).ThenByDescending(x => x.Id)
+                : query.OrderBy(x => x.UpdatedAt).ThenBy(x => x.Id),
+            _ => descending
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id)
+        };
+    }
+
+    private static IOrderedQueryable<DriverProjection> ApplyDriverSort(
+        IQueryable<DriverProjection> query,
+        string sortField,
+        bool descending)
+    {
+        return sortField switch
+        {
+            "driverNo" => descending
+                ? query.OrderByDescending(x => x.Driver.DriverNo)
+                : query.OrderBy(x => x.Driver.DriverNo),
+            "driverName" => descending
+                ? query.OrderByDescending(x => x.Driver.DriverName).ThenByDescending(x => x.Driver.Id)
+                : query.OrderBy(x => x.Driver.DriverName).ThenBy(x => x.Driver.Id),
+            "driverStatus" => descending
+                ? query.OrderByDescending(x => x.Driver.DriverStatus).ThenByDescending(x => x.Driver.Id)
+                : query.OrderBy(x => x.Driver.DriverStatus).ThenBy(x => x.Driver.Id),
+            "auditStatus" => descending
+                ? query.OrderByDescending(x => x.Driver.AuditStatus).ThenByDescending(x => x.Driver.Id)
+                : query.OrderBy(x => x.Driver.AuditStatus).ThenBy(x => x.Driver.Id),
+            "updatedAt" => descending
+                ? query.OrderByDescending(x => x.Driver.UpdatedAt).ThenByDescending(x => x.Driver.Id)
+                : query.OrderBy(x => x.Driver.UpdatedAt).ThenBy(x => x.Driver.Id),
+            "createdAt" => descending
+                ? query.OrderByDescending(x => x.Driver.CreatedAt).ThenByDescending(x => x.Driver.Id)
+                : query.OrderBy(x => x.Driver.CreatedAt).ThenBy(x => x.Driver.Id),
+            _ => descending
+                ? query.OrderByDescending(x => x.Driver.Id)
+                : query.OrderBy(x => x.Driver.Id)
+        };
+    }
+
+    private static IOrderedQueryable<DealProjection> ApplyDealSort(
+        IQueryable<DealProjection> query,
+        string sortField,
+        bool descending)
+    {
+        return sortField switch
+        {
+            "dealNo" => descending
+                ? query.OrderByDescending(x => x.Deal.DealNo)
+                : query.OrderBy(x => x.Deal.DealNo),
+            "dealAmount" => descending
+                ? query.OrderByDescending(x => x.Deal.DealAmount).ThenByDescending(x => x.Deal.Id)
+                : query.OrderBy(x => x.Deal.DealAmount).ThenBy(x => x.Deal.Id),
+            "dealStatus" => descending
+                ? query.OrderByDescending(x => x.Deal.DealStatus).ThenByDescending(x => x.Deal.Id)
+                : query.OrderBy(x => x.Deal.DealStatus).ThenBy(x => x.Deal.Id),
+            "acceptedAt" => descending
+                ? query.OrderByDescending(x => x.Deal.AcceptedAt).ThenByDescending(x => x.Deal.Id)
+                : query.OrderBy(x => x.Deal.AcceptedAt).ThenBy(x => x.Deal.Id),
+            "createdAt" => descending
+                ? query.OrderByDescending(x => x.Deal.CreatedAt).ThenByDescending(x => x.Deal.Id)
+                : query.OrderBy(x => x.Deal.CreatedAt).ThenBy(x => x.Deal.Id),
+            "updatedAt" => descending
+                ? query.OrderByDescending(x => x.Deal.UpdatedAt).ThenByDescending(x => x.Deal.Id)
+                : query.OrderBy(x => x.Deal.UpdatedAt).ThenBy(x => x.Deal.Id),
+            _ => descending
+                ? query.OrderByDescending(x => x.Deal.Id)
+                : query.OrderBy(x => x.Deal.Id)
+        };
+    }
+
+    private byte[]? ComputeIdentityHash(string keyword)
+    {
+        try
+        {
+            return _crypto.ComputeIdentityHmac(keyword);
+        }
+        catch (ArgumentException)
+        {
+            // 关键字不满足身份值要求时仅按编号/昵称检索。
+            return null;
+        }
+    }
+
+    private string MaskIdentityValue(string providerCode, byte[]? ciphertext)
+    {
+        if (ciphertext is null || ciphertext.Length == 0)
+        {
+            return "(未登记原值)";
+        }
+
+        string value;
+
+        try
+        {
+            value = _crypto.DecryptSensitive(ciphertext);
+        }
+        catch (Exception)
+        {
+            return "(无法解密)";
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "(未登记原值)";
+        }
+
+        var trimmed = value.Trim();
+
+        if (trimmed.Length >= 7
+            && string.Equals(providerCode, "PHONE", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{trimmed[..3]}****{trimmed[^4..]}";
+        }
+
+        var atIndex = trimmed.IndexOf('@');
+
+        if (atIndex > 0 && atIndex < trimmed.Length - 1)
+        {
+            var local = trimmed[..atIndex];
+            var domain = trimmed[(atIndex + 1)..];
+            var visible = local.Length <= 1 ? "*" : local[..1];
+            return $"{visible}***@{domain}";
+        }
+
+        if (trimmed.Length <= 2)
+        {
+            return "***";
+        }
+
+        return $"{trimmed[..1]}***{trimmed[^1..]}";
+    }
+
+    /// <summary>
+    /// 司机列表查询的中间投影（与 EF 查询形状一致，供排序方法复用）。
+    /// </summary>
+    private sealed class DriverProjection
+    {
+        public Driver Driver { get; set; } = null!;
+
+        public string UserNo { get; set; } = string.Empty;
+
+        public string UserNickname { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 订单列表查询的中间投影（与 EF 查询形状一致，供排序方法复用）。
+    /// </summary>
+    private sealed class DealProjection
+    {
+        public FreightDeal Deal { get; set; } = null!;
+
+        public string FreightNo { get; set; } = string.Empty;
+
+        public string PublisherNickname { get; set; } = string.Empty;
+
+        public string DriverName { get; set; } = string.Empty;
+
+        public long DriverUserId { get; set; }
+    }
+}
