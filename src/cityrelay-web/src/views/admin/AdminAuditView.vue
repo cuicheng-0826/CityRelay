@@ -15,9 +15,6 @@
         <el-tab-pane v-if="canDriverAudit" label="司机审核" name="driver">
           <DriverAuditPanel v-if="activeTab === 'driver'" />
         </el-tab-pane>
-        <el-tab-pane v-if="canFreightAudit" label="货源审核" name="freight">
-          <FreightAuditPanel v-if="activeTab === 'freight'" />
-        </el-tab-pane>
       </el-tabs>
     </div>
   </div>
@@ -29,16 +26,14 @@ import { useAuthStore } from '@/stores/auth'
 import { PermissionCodes } from '@/types/enums'
 import VehicleAuditPanel from './VehicleAuditPanel.vue'
 import DriverAuditPanel from './DriverAuditPanel.vue'
-import FreightAuditPanel from './FreightAuditPanel.vue'
 
 const auth = useAuthStore()
 const activeTab = ref('')
 
 const canVehicleAudit = computed(() => auth.hasPermission(PermissionCodes.VehicleAudit))
 const canDriverAudit = computed(() => auth.hasPermission(PermissionCodes.DriverAudit))
-const canFreightAudit = computed(() => auth.hasPermission(PermissionCodes.FreightAudit))
 const hasAnyAuditPermission = computed(
-  () => canVehicleAudit.value || canDriverAudit.value || canFreightAudit.value
+  () => canVehicleAudit.value || canDriverAudit.value
 )
 
 onMounted(async () => {
@@ -47,8 +42,6 @@ onMounted(async () => {
     activeTab.value = 'vehicle'
   } else if (canDriverAudit.value) {
     activeTab.value = 'driver'
-  } else if (canFreightAudit.value) {
-    activeTab.value = 'freight'
   }
 })
 </script>

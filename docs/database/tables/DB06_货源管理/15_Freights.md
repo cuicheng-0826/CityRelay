@@ -5,6 +5,7 @@
 - 文档性质：单表详细设计
 - 数据库：Microsoft SQL Server
 - ORM：EF Core
+- 现行结构变更（2027-01-01 经项目负责人批准，`freight-publishing-adjust`）：`CargoType` 由 `TINYINT NULL` 调整为 `NVARCHAR(50) NULL`，保存选填的货物类型文本（允许为空，字段名不变）；其余列与约束不变，`R3.1` 建库脚本未修改，EF 迁移见 `20261231170712_ChangeFreightCargoTypeToText`。
 
 ## 1. 表用途与边界
 
@@ -20,7 +21,7 @@ PublisherUserId | BIGINT | NO | 无 | 发布货主
 FreightTitle | NVARCHAR(100) | NO | 无 | 货源标题
 CargoName | NVARCHAR(100) | NO | 无 | 货物名称
 CargoDescription | NVARCHAR(1000) | YES | NULL | 货物描述
-CargoType | TINYINT | YES | NULL | 货物分类（分类字典另行确定）
+CargoType | NVARCHAR(50) | YES | NULL | 货物类型（选填文本，最长 50 字符；2027-01-01 经批准由 TINYINT 调整为文本）
 Weight | DECIMAL(10,3) | YES | NULL | 重量
 WeightUnit | TINYINT | YES | NULL | 重量单位
 Volume | DECIMAL(10,3) | YES | NULL | 体积
@@ -99,7 +100,7 @@ CREATE TABLE dbo.Freights (
     FreightTitle NVARCHAR(100) NOT NULL,
     CargoName NVARCHAR(100) NOT NULL,
     CargoDescription NVARCHAR(1000) NULL,
-    CargoType TINYINT NULL,
+    CargoType NVARCHAR(50) NULL,
     Weight DECIMAL(10,3) NULL, WeightUnit TINYINT NULL,
     Volume DECIMAL(10,3) NULL, VolumeUnit TINYINT NULL,
     Quantity DECIMAL(10,3) NULL, QuantityUnit TINYINT NULL,

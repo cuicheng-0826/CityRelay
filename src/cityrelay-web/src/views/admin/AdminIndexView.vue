@@ -27,7 +27,7 @@ const adminEntries: Array<{ path: string; codes: readonly string[] }> = [
   { path: '/admin/deals', codes: [PermissionCodes.DealManage] },
   {
     path: '/admin/audits',
-    codes: [PermissionCodes.VehicleAudit, PermissionCodes.DriverAudit, PermissionCodes.FreightAudit]
+    codes: [PermissionCodes.VehicleAudit, PermissionCodes.DriverAudit]
   },
   { path: '/admin/rbac', codes: [PermissionCodes.RbacManage] },
   { path: '/admin/configs', codes: [PermissionCodes.SystemConfigManage] },

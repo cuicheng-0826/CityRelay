@@ -13,7 +13,7 @@ public sealed class CreateFreightRequest
 
     public string? CargoDescription { get; init; }
 
-    public byte? CargoType { get; init; }
+    public string? CargoType { get; init; }
 
     public decimal? Weight { get; init; }
 
@@ -85,7 +85,7 @@ public sealed class UpdateFreightRequest
 
     public string? CargoDescription { get; init; }
 
-    public byte? CargoType { get; init; }
+    public string? CargoType { get; init; }
 
     public decimal? Weight { get; init; }
 
@@ -169,7 +169,7 @@ public sealed class FreightDto
 
     public string? CargoDescription { get; init; }
 
-    public byte? CargoType { get; init; }
+    public string? CargoType { get; init; }
 
     public decimal? Weight { get; init; }
 

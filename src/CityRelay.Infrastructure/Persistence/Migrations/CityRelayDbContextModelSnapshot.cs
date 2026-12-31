@@ -576,8 +576,9 @@ namespace CityRelay.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<byte?>("CargoType")
-                        .HasColumnType("tinyint");
+                    b.Property<string>("CargoType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()

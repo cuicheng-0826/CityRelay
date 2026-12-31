@@ -82,8 +82,7 @@ const pageTitle = computed(() => {
 const canViewAudits = computed(() =>
   auth.hasAnyPermission([
     PermissionCodes.VehicleAudit,
-    PermissionCodes.DriverAudit,
-    PermissionCodes.FreightAudit
+    PermissionCodes.DriverAudit
   ])
 )
 

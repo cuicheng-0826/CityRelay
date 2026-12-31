@@ -20,6 +20,7 @@ public sealed class FreightManagementService : IFreightManagementService
     private const int MaxTitleLength = 100;
     private const int MaxCargoNameLength = 100;
     private const int MaxCargoDescriptionLength = 1000;
+    private const int MaxCargoTypeLength = 50;
     private const int MaxContactNameLength = 50;
     private const int MaxPageSize = 100;
 
@@ -70,7 +71,7 @@ public sealed class FreightManagementService : IFreightManagementService
             FreightTitle = validated.Title,
             CargoName = validated.CargoName,
             CargoDescription = validated.CargoDescription,
-            CargoType = request.CargoType,
+            CargoType = validated.CargoType,
             Weight = request.Weight,
             WeightUnit = request.WeightUnit,
             Volume = request.Volume,
@@ -201,7 +202,10 @@ public sealed class FreightManagementService : IFreightManagementService
             changedFields.Add(nameof(Freight.CargoDescription));
         }
 
-        if (freight.CargoType != request.CargoType)
+        if (!string.Equals(
+                freight.CargoType,
+                validated.CargoType,
+                StringComparison.Ordinal))
         {
             changedFields.Add(nameof(Freight.CargoType));
         }
@@ -338,7 +342,7 @@ public sealed class FreightManagementService : IFreightManagementService
         freight.FreightTitle = validated.Title;
         freight.CargoName = validated.CargoName;
         freight.CargoDescription = validated.CargoDescription;
-        freight.CargoType = request.CargoType;
+        freight.CargoType = validated.CargoType;
         freight.Weight = request.Weight;
         freight.WeightUnit = request.WeightUnit;
         freight.Volume = request.Volume;
@@ -406,12 +410,8 @@ public sealed class FreightManagementService : IFreightManagementService
                 cancellationToken);
         }
 
-        // 资料发生变更，需要重新提交审核。
-        freight.AuditStatus = FreightAuditStatus.NotSubmitted;
-        freight.LastAuditRemark = null;
-        freight.LastAuditedByUserId = null;
-        freight.LastAuditedAt = null;
-
+        // 已取消管理员审核：修改货源不再重置审核状态，已上架货源保持上架；
+        // 影响报价条件的字段变更仍按版本机制递增版本并失效旧报价。
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         if (requiresVersionIncrement)
@@ -484,6 +484,7 @@ public sealed class FreightManagementService : IFreightManagementService
         }
 
         var now = DateTime.UtcNow;
+        var isPublishing = false;
 
         switch (request.TargetStatus)
         {
@@ -493,7 +494,41 @@ public sealed class FreightManagementService : IFreightManagementService
                 break;
 
             case FreightStatus.Recruiting:
-                EnsureCurrentStatus(freight, FreightStatus.Paused, "恢复");
+                if (freight.FreightStatus == FreightStatus.Paused)
+                {
+                    // 暂停后恢复，不改变审核状态与发布时间。
+                    break;
+                }
+
+                if (freight.FreightStatus is not (FreightStatus.Draft
+                    or FreightStatus.Offline
+                    or FreightStatus.PendingAudit))
+                {
+                    throw new InvalidOperationException(
+                        "当前货源状态不允许上架或恢复。");
+                }
+
+                if (freight.ExpiresAt.HasValue && freight.ExpiresAt.Value <= now)
+                {
+                    throw new InvalidOperationException(
+                        "货源已过期，不能上架。");
+                }
+
+                if (freight.VisibilityType == FreightVisibilityType.AssignedDriversOnly)
+                {
+                    var hasTarget = await _dbContext.FreightTargets
+                        .AnyAsync(
+                            x => x.FreightId == freightId,
+                            cancellationToken);
+
+                    if (!hasTarget)
+                    {
+                        throw new InvalidOperationException(
+                            "指定司机可见的货源必须至少指定一位司机。");
+                    }
+                }
+
+                isPublishing = true;
 
                 break;
 
@@ -528,7 +563,7 @@ public sealed class FreightManagementService : IFreightManagementService
 
             default:
                 throw new InvalidOperationException(
-                    "待审核与招募中状态由审核流程驱动，不能直接设置。");
+                    "仅支持上架、暂停、恢复、下架与置过期状态变更。");
         }
 
         _dbContext.Entry(freight)
@@ -537,6 +572,31 @@ public sealed class FreightManagementService : IFreightManagementService
 
         freight.FreightStatus = request.TargetStatus;
         freight.UpdatedAt = now;
+
+        if (isPublishing)
+        {
+            // 取消管理员审核后由发布人自行上架：
+            // 审核状态直接视为通过，首次上架写入发布时间，并记录一条上架历史。
+            var previousAuditStatus = freight.AuditStatus;
+
+            freight.AuditStatus = FreightAuditStatus.Approved;
+            freight.PublishedAt ??= now;
+
+            _dbContext.FreightAuditRecords.Add(
+                new FreightAuditRecord
+                {
+                    AuditRecordNo = GenerateAuditRecordNo(),
+                    FreightId = freight.Id,
+                    FreightVersion = freight.FreightVersion,
+                    AuditAction = AuditActionType.Approved,
+                    PreviousAuditStatus = previousAuditStatus,
+                    CurrentAuditStatus = FreightAuditStatus.Approved,
+                    AuditRemark = "发布人自行上架。",
+                    OperatorUserId = publisherUserId,
+                    OperatorType = AuditOperatorType.NormalUser,
+                    CreatedAt = now
+                });
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
@@ -681,6 +741,7 @@ public sealed class FreightManagementService : IFreightManagementService
             request.FreightTitle,
             request.CargoName,
             request.CargoDescription,
+            request.CargoType,
             request.LoadingContactName,
             request.UnloadingContactName,
             request.OriginProvinceCode,
@@ -709,6 +770,7 @@ public sealed class FreightManagementService : IFreightManagementService
             request.FreightTitle,
             request.CargoName,
             request.CargoDescription,
+            request.CargoType,
             request.LoadingContactName,
             request.UnloadingContactName,
             request.OriginProvinceCode,
@@ -734,6 +796,7 @@ public sealed class FreightManagementService : IFreightManagementService
         string freightTitle,
         string cargoName,
         string? cargoDescription,
+        string? cargoType,
         string? loadingContactName,
         string? unloadingContactName,
         string originProvinceCode,
@@ -786,6 +849,15 @@ public sealed class FreightManagementService : IFreightManagementService
                 $"货物描述长度不能超过 {MaxCargoDescriptionLength} 个字符。");
         }
 
+        var cargoTypeText = NormalizeOptional(cargoType);
+
+        if (cargoTypeText is not null
+            && cargoTypeText.Length > MaxCargoTypeLength)
+        {
+            throw new ArgumentException(
+                $"货物类型长度不能超过 {MaxCargoTypeLength} 个字符。");
+        }
+
         var loadingName = NormalizeOptional(loadingContactName);
 
         if (loadingName is not null && loadingName.Length > MaxContactNameLength)
@@ -831,6 +903,7 @@ public sealed class FreightManagementService : IFreightManagementService
             title,
             name,
             description,
+            cargoTypeText,
             loadingName,
             unloadingName,
             originProvinceCode.Trim(),
@@ -911,6 +984,12 @@ public sealed class FreightManagementService : IFreightManagementService
                + $"{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
     }
 
+    private static string GenerateAuditRecordNo()
+    {
+        return $"FAR{DateTime.UtcNow:yyyyMMddHHmmss}"
+               + $"{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+    }
+
     internal FreightDto MapToDto(Freight freight, bool includeAllSensitive)
     {
         return FreightDtoMapper.Map(freight, includeAllSensitive, _cryptoService);
@@ -923,6 +1002,7 @@ public sealed class FreightManagementService : IFreightManagementService
         string Title,
         string CargoName,
         string? CargoDescription,
+        string? CargoType,
         string? LoadingContactName,
         string? UnloadingContactName,
         string OriginProvinceCode,

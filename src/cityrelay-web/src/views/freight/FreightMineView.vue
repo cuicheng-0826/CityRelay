@@ -40,7 +40,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="340" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="router.push(`/freights/${row.id}`)">详情</el-button>
             <el-button
@@ -50,6 +50,14 @@
               @click="router.push(`/freights/${row.id}/edit`)"
             >
               修改
+            </el-button>
+            <el-button
+              v-if="canPublish(row.freightStatus)"
+              link
+              type="success"
+              @click="changeStatus(row.id, FreightStatus.Recruiting, '上架')"
+            >
+              上架
             </el-button>
             <el-button
               v-if="row.freightStatus === FreightStatus.Recruiting"
@@ -130,6 +138,14 @@ function auditTag(status: number): 'success' | 'warning' | 'info' | 'danger' {
   if (status === FreightAuditStatus.Pending) return 'warning'
   if (status === FreightAuditStatus.Rejected) return 'danger'
   return 'info'
+}
+
+function canPublish(status: number): boolean {
+  return (
+    status === FreightStatus.Draft ||
+    status === FreightStatus.Offline ||
+    status === FreightStatus.PendingAudit
+  )
 }
 
 function canOffline(status: number): boolean {

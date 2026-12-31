@@ -7,7 +7,6 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Audits;
 using CityRelay.Infrastructure.Services.Drivers;
-using CityRelay.Infrastructure.Services.Freights;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Deals;
 using CityRelay.IntegrationTests.Files;
@@ -97,55 +96,6 @@ public sealed class RbacPermissionEnforcementTests
             Assert.AreEqual(AuditLogCodes.ResourceTypes.Vehicle, failure.ResourceType);
             Assert.AreEqual(AuditOperatorType.NormalUser, failure.ActorType);
             StringAssert.Contains(failure.ActionSummary, "VEHICLE_AUDIT");
-        }
-    }
-
-    [TestMethod]
-    public async Task FreightAuditOperations_ShouldRequireFreightAuditPermission()
-    {
-        EnsureConfigured();
-
-        await using var testDb = await SqlServerTestDatabase.CreateAsync();
-        var dbContext = testDb.DbContext;
-        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext, "货源审核员");
-        var normalId = await RbacTestHelper.CreateUserAsync(dbContext, "普通用户");
-        var service = new FreightAuditService(
-            dbContext,
-            RbacTestHelper.CreateAuditWriter(dbContext));
-
-        var allowed = await service.GetPendingAuditsAsync(auditorId, 1, 10);
-        Assert.AreEqual(0, allowed.TotalCount);
-
-        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
-            () => service.GetPendingAuditsAsync(normalId, 1, 10));
-
-        await RevokePermissionFromRoleAsync(
-            dbContext,
-            PlatformRoleCodes.PlatformAuditor,
-            PlatformPermissionCodes.FreightAudit);
-
-        var exception = await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
-            () => service.GetPendingAuditsAsync(auditorId, 1, 10));
-
-        Assert.AreEqual("无权执行货源审核操作。", exception.Message);
-
-        dbContext.ChangeTracker.Clear();
-
-        var failures = await dbContext.AuditLogs
-            .AsNoTracking()
-            .Where(x => x.ActionResult == AuditActionResult.Failure)
-            .OrderBy(x => x.Id)
-            .ToListAsync();
-
-        Assert.AreEqual(2, failures.Count);
-
-        foreach (var failure in failures)
-        {
-            Assert.AreEqual(AuditLogCodes.Modules.Freight, failure.ModuleCode);
-            Assert.AreEqual(AuditLogCodes.Actions.AccessDenied, failure.ActionCode);
-            Assert.AreEqual(AuditLogCodes.ResourceTypes.Freight, failure.ResourceType);
-            Assert.AreEqual(AuditOperatorType.NormalUser, failure.ActorType);
-            StringAssert.Contains(failure.ActionSummary, "FREIGHT_AUDIT");
         }
     }
 

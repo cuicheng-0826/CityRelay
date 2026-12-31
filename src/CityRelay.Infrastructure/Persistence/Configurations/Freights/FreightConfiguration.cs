@@ -80,6 +80,9 @@ public sealed class FreightConfiguration : IEntityTypeConfiguration<Freight>
         builder.Property(x => x.CargoDescription)
             .HasMaxLength(1000);
 
+        builder.Property(x => x.CargoType)
+            .HasMaxLength(50);
+
         builder.Property(x => x.Weight)
             .HasColumnType("decimal(10,3)");
 

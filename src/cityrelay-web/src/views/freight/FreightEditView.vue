@@ -18,7 +18,7 @@
           type="info"
           :closable="false"
           style="margin-bottom: 16px"
-          title="新建货源为草稿状态，需提交审核通过后才进入招募。修改影响报价条件的字段会递增货源版本并使旧报价失效。"
+          title="新建货源为草稿状态；保存后由发布人本人在货源列表或详情中自行上架，上架后进入招募中。修改影响报价条件的字段会递增货源版本并使旧报价失效。"
         />
 
         <el-form label-width="120px" @submit.prevent>
@@ -38,7 +38,7 @@
           <el-row :gutter="16">
             <el-col :span="12">
               <el-form-item label="货物类型">
-                <el-input-number v-model="form.cargoType" :min="0" :max="255" style="width: 100%" placeholder="选填" />
+                <el-input v-model="form.cargoType" maxlength="50" clearable placeholder="选填，如 普货 / 冷链 / 大件设备" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -86,12 +86,38 @@
           <el-row :gutter="16">
             <el-col :span="8">
               <el-form-item label="起点省编码" required>
-                <el-input v-model="form.originProvinceCode" placeholder="如 310000" clearable />
+                <el-select
+                  v-model="form.originProvinceCode"
+                  filterable
+                  placeholder="请选择起点省份"
+                  style="width: 100%"
+                  @change="onOriginProvinceChange"
+                >
+                  <el-option
+                    v-for="item in ProvinceOptions"
+                    :key="item.code"
+                    :label="`${item.name}（${item.code}）`"
+                    :value="item.code"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="起点市编码" required>
-                <el-input v-model="form.originCityCode" placeholder="如 310100" clearable />
+                <el-select
+                  v-model="form.originCityCode"
+                  filterable
+                  :disabled="!form.originProvinceCode"
+                  :placeholder="form.originProvinceCode ? '请选择起点城市' : '请先选择起点省份'"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in originCityOptions"
+                    :key="item.code"
+                    :label="`${item.name}（${item.code}）`"
+                    :value="item.code"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="8">
@@ -106,12 +132,38 @@
           <el-row :gutter="16">
             <el-col :span="8">
               <el-form-item label="终点省编码" required>
-                <el-input v-model="form.destinationProvinceCode" placeholder="如 330000" clearable />
+                <el-select
+                  v-model="form.destinationProvinceCode"
+                  filterable
+                  placeholder="请选择终点省份"
+                  style="width: 100%"
+                  @change="onDestinationProvinceChange"
+                >
+                  <el-option
+                    v-for="item in ProvinceOptions"
+                    :key="item.code"
+                    :label="`${item.name}（${item.code}）`"
+                    :value="item.code"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="终点市编码" required>
-                <el-input v-model="form.destinationCityCode" placeholder="如 330100" clearable />
+                <el-select
+                  v-model="form.destinationCityCode"
+                  filterable
+                  :disabled="!form.destinationProvinceCode"
+                  :placeholder="form.destinationProvinceCode ? '请选择终点城市' : '请先选择终点省份'"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in destinationCityOptions"
+                    :key="item.code"
+                    :label="`${item.name}（${item.code}）`"
+                    :value="item.code"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="8">
@@ -284,6 +336,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createFreightApi, getFreightApi, updateFreightApi } from '@/api'
+import { CityOptionsByProvince, ProvinceOptions } from '@/data/regions'
 import {
   FreightLoadingTimeType,
   FreightLoadingTimeTypeLabels,
@@ -308,7 +361,7 @@ const form = reactive({
   freightTitle: '',
   cargoName: '',
   cargoDescription: '',
-  cargoType: null as number | null,
+  cargoType: '',
   weight: null as number | null,
   weightUnit: null as number | null,
   volume: null as number | null,
@@ -354,7 +407,7 @@ onMounted(async () => {
     form.freightTitle = detail.freightTitle
     form.cargoName = detail.cargoName
     form.cargoDescription = detail.cargoDescription ?? ''
-    form.cargoType = detail.cargoType
+    form.cargoType = detail.cargoType ?? ''
     form.weight = detail.weight
     form.weightUnit = detail.weightUnit
     form.volume = detail.volume
@@ -391,6 +444,25 @@ onMounted(async () => {
   }
 })
 
+const originCityOptions = computed(
+  () => CityOptionsByProvince[form.originProvinceCode] ?? []
+)
+const destinationCityOptions = computed(
+  () => CityOptionsByProvince[form.destinationProvinceCode] ?? []
+)
+
+function onOriginProvinceChange(): void {
+  if (!originCityOptions.value.some((item) => item.code === form.originCityCode)) {
+    form.originCityCode = ''
+  }
+}
+
+function onDestinationProvinceChange(): void {
+  if (!destinationCityOptions.value.some((item) => item.code === form.destinationCityCode)) {
+    form.destinationCityCode = ''
+  }
+}
+
 function onLoadingTimeTypeChange(): void {
   if (form.loadingTimeType !== FreightLoadingTimeType.SpecifiedRange) {
     form.loadingStartAt = ''
@@ -416,11 +488,11 @@ function validate(): string | null {
   if (!form.cargoName.trim()) {
     return '请输入货物名称'
   }
-  if (!form.originProvinceCode.trim() || !form.originCityCode.trim()) {
-    return '请填写起点省编码与市编码'
+  if (!form.originProvinceCode || !form.originCityCode) {
+    return '请选择起点省份与城市'
   }
-  if (!form.destinationProvinceCode.trim() || !form.destinationCityCode.trim()) {
-    return '请填写终点省编码与市编码'
+  if (!form.destinationProvinceCode || !form.destinationCityCode) {
+    return '请选择终点省份与城市'
   }
 
   const pairs: Array<[string, number | null, number | null]> = [
@@ -469,7 +541,7 @@ function buildPayload(): Record<string, unknown> {
     freightTitle: form.freightTitle.trim(),
     cargoName: form.cargoName.trim(),
     cargoDescription: optionalText(form.cargoDescription),
-    cargoType: form.cargoType,
+    cargoType: optionalText(form.cargoType),
     weight: form.weight,
     weightUnit: form.weightUnit,
     volume: form.volume,

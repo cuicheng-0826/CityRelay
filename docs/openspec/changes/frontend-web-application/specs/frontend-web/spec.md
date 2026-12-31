@@ -67,7 +67,7 @@
 #### Scenario: 货主主流程可完成
 
 - **GIVEN** 用户已登录
-- **WHEN** 用户发布货源草稿、提交审核、查看收到的报价并接受报价
+- **WHEN** 用户发布货源草稿、自行上架、查看收到的报价并接受报价
 - **THEN** 货源状态与报价状态按后端返回更新
 - **AND** 接受报价后可查看成交记录
 
@@ -105,7 +105,7 @@
 
 ### Requirement: REQ-FE-007 司机审核提交与历史接口
 
-后端 MUST 为司机资料审核补齐 `POST /api/driver-audits/{driverId}/submit` 与 `GET /api/driver-audits/{driverId}/history` 两个端点，分别调用既有服务完成本人提交审核与审核历史查询，权限口径与车辆、货源审核接口保持一致。
+后端 MUST 为司机资料审核补齐 `POST /api/driver-audits/{driverId}/submit` 与 `GET /api/driver-audits/{driverId}/history` 两个端点，分别调用既有服务完成本人提交审核与审核历史查询，权限口径与车辆审核接口保持一致。
 
 #### Scenario: 本人提交司机审核
 

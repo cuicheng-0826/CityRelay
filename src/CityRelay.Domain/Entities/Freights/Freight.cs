@@ -21,7 +21,10 @@ public class Freight
 
     public string? CargoDescription { get; set; }
 
-    public byte? CargoType { get; set; }
+    /// <summary>
+    /// 货物类型（选填文本）。
+    /// </summary>
+    public string? CargoType { get; set; }
 
     public decimal? Weight { get; set; }
 

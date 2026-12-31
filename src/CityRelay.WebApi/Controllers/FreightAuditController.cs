@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CityRelay.WebApi.Controllers;
 
 /// <summary>
-/// 货源资料审核接口（DB06）。
+/// 货源上架与审核历史接口（DB06）。
+/// 取消管理员审核后，仅保留本人货源的历史记录查询；上架由发布人通过货源状态变更接口自行完成。
 /// </summary>
 [ApiController]
 [Route("api/freight-audits")]
@@ -24,85 +25,7 @@ public sealed class FreightAuditController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 提交货源审核。
-    /// </summary>
-    [HttpPost("{freightId:long}/submit")]
-    public async Task<ActionResult> Submit(
-        long freightId,
-        [FromBody] SubmitFreightAuditRequest request,
-        CancellationToken cancellationToken)
-    {
-        var userId = RequireUserId();
-
-        return await ExecuteAsync(() =>
-            _auditService.SubmitAsync(
-                userId,
-                freightId,
-                request,
-                cancellationToken));
-    }
-
-    /// <summary>
-    /// 审核通过货源。货源进入招募中。
-    /// </summary>
-    [HttpPost("{freightId:long}/approve")]
-    public async Task<ActionResult> Approve(
-        long freightId,
-        [FromBody] ReviewFreightRequest request,
-        CancellationToken cancellationToken)
-    {
-        var userId = RequireUserId();
-
-        return await ExecuteAsync(() =>
-            _auditService.ApproveAsync(
-                userId,
-                freightId,
-                request,
-                cancellationToken));
-    }
-
-    /// <summary>
-    /// 审核拒绝货源，必须填写审核意见。
-    /// </summary>
-    [HttpPost("{freightId:long}/reject")]
-    public async Task<ActionResult> Reject(
-        long freightId,
-        [FromBody] ReviewFreightRequest request,
-        CancellationToken cancellationToken)
-    {
-        var userId = RequireUserId();
-
-        return await ExecuteAsync(() =>
-            _auditService.RejectAsync(
-                userId,
-                freightId,
-                request,
-                cancellationToken));
-    }
-
-    /// <summary>
-    /// 查询待审核货源分页列表。要求操作人持有 FREIGHT_AUDIT 权限。
-    /// </summary>
-    [HttpGet("pending")]
-    public async Task<ActionResult<FreightAuditPageDto>> GetPending(
-        [FromQuery] int pageIndex = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
-    {
-        var auditorUserId = RequireUserId();
-
-        var result = await ExecuteAsync(() =>
-            _auditService.GetPendingAuditsAsync(
-                auditorUserId,
-                pageIndex,
-                pageSize,
-                cancellationToken));
-
-        return result;
-    }
-
-    /// <summary>
-    /// 查询本人货源的审核历史。
+    /// 查询本人货源的上架与审核历史。
     /// </summary>
     [HttpGet("{freightId:long}/history")]
     public async Task<ActionResult<IReadOnlyList<FreightAuditRecordDto>>>
@@ -110,7 +33,8 @@ public sealed class FreightAuditController : CityRelayControllerBase
             long freightId,
             CancellationToken cancellationToken)
     {
-        var userId = RequireUserId();
+        var userId = _currentUser.UserId
+            ?? throw new InvalidOperationException("调用者身份无效。");
 
         var result = await _auditService.GetAuditHistoryAsync(
             userId,
@@ -118,17 +42,5 @@ public sealed class FreightAuditController : CityRelayControllerBase
             cancellationToken);
 
         return Ok(result);
-    }
-
-    private long RequireUserId()
-    {
-        var userId = _currentUser.UserId;
-
-        if (userId is null)
-        {
-            throw new InvalidOperationException("调用者身份无效。");
-        }
-
-        return userId.Value;
     }
 }

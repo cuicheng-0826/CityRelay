@@ -2,7 +2,7 @@
 
 ### Requirement: REQ-ADMIN-FE-001 后台管理入口按权限码可见
 
-前端 MUST 在登录后加载当前用户的有效后台权限码集合（`GET /api/rbac/me/permissions`），并据此控制后台管理菜单与子菜单的可见性：审核管理需任一 `VEHICLE_AUDIT`、`DRIVER_AUDIT`、`FREIGHT_AUDIT`；角色权限需 `RBAC_MANAGE`；系统配置需 `SYSTEM_CONFIG_MANAGE`；审计日志需 `AUDIT_LOG_VIEW`。无任何后台权限时 MUST NOT 展示后台管理菜单。前端隐藏入口 MUST NOT 替代后端授权判定。
+前端 MUST 在登录后加载当前用户的有效后台权限码集合（`GET /api/rbac/me/permissions`），并据此控制后台管理菜单与子菜单的可见性：审核管理需任一 `VEHICLE_AUDIT`、`DRIVER_AUDIT`（2027-01-01 起移除货源审核入口，见 `changes/freight-publishing-adjust/`）；角色权限需 `RBAC_MANAGE`；系统配置需 `SYSTEM_CONFIG_MANAGE`；审计日志需 `AUDIT_LOG_VIEW`。无任何后台权限时 MUST NOT 展示后台管理菜单。前端隐藏入口 MUST NOT 替代后端授权判定。
 
 #### Scenario: 普通用户不展示后台菜单
 
@@ -12,7 +12,7 @@
 
 #### Scenario: 审核员仅展示授权子菜单
 
-- **GIVEN** 当前用户持有平台审核员角色（含三类审核、成交、审计日志、文件权限，不含角色权限与系统配置）
+- **GIVEN** 当前用户持有平台审核员角色（含车辆审核、司机审核、成交、审计日志、文件权限，不含角色权限与系统配置）
 - **WHEN** 登录后打开后台管理子菜单
 - **THEN** 展示「审核管理」与「审计日志」，不展示「角色权限」与「系统配置」
 
@@ -24,7 +24,7 @@
 
 ### Requirement: REQ-ADMIN-FE-002 审核管理页面
 
-前端 MUST 提供审核管理页面，按权限码展示车辆审核、司机审核、货源审核标签页。每个标签页 MUST 分页展示待审核列表，并支持审核通过与审核拒绝；拒绝 MUST 要求填写审核意见；审核处理 MUST 原样回传列表项的 `rowVersion`。司机审核面板 MUST 支持对司机执行平台侧禁用与恢复正常。
+前端 MUST 提供审核管理页面，按权限码展示车辆审核、司机审核标签页（2027-01-01 起不再包含货源审核标签页）。每个标签页 MUST 分页展示待审核列表，并支持审核通过与审核拒绝；拒绝 MUST 要求填写审核意见；审核处理 MUST 原样回传列表项的 `rowVersion`。司机审核面板 MUST 支持对司机执行平台侧禁用与恢复正常。
 
 #### Scenario: 审核通过车辆
 

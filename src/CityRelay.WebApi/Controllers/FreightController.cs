@@ -24,7 +24,7 @@ public sealed class FreightController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 发布货源。新建货源为草稿状态，需提交审核后才进入招募。
+    /// 发布货源。新建货源为草稿状态，由发布人自行上架后进入招募。
     /// </summary>
     [HttpPost]
     public async Task<ActionResult<long>> Create(
@@ -82,8 +82,8 @@ public sealed class FreightController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 变更本人货源业务状态（暂停、恢复、下架、置过期）。
-    /// 待审核与招募中由审核流程驱动，不能直接设置。
+    /// 变更本人货源业务状态（上架、暂停、恢复、下架、置过期）。
+    /// 上架仅限货源发布人本人操作，无需管理员审核。
     /// </summary>
     [HttpPut("{freightId:long}/status")]
     public async Task<ActionResult> ChangeStatus(

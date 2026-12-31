@@ -11,8 +11,8 @@
             <el-button v-if="canEdit" @click="router.push(`/freights/${freight.id}/edit`)">
               修改
             </el-button>
-            <el-button v-if="canSubmitAudit" type="primary" :loading="submittingAudit" @click="submitAudit">
-              提交审核
+            <el-button v-if="canPublish" type="primary" @click="changeStatus(FreightStatus.Recruiting, '上架')">
+              上架
             </el-button>
             <el-button
               v-if="freight.freightStatus === FreightStatus.Recruiting"
@@ -44,7 +44,7 @@
           <el-descriptions-item label="货物描述" :span="2">
             {{ freight.cargoDescription || '-' }}
           </el-descriptions-item>
-          <el-descriptions-item label="货物类型">{{ freight.cargoType ?? '-' }}</el-descriptions-item>
+          <el-descriptions-item label="货物类型">{{ freight.cargoType || '-' }}</el-descriptions-item>
           <el-descriptions-item label="重量">
             {{ freight.weight !== null ? `${freight.weight} ${unitLabel(WeightUnitOptions, freight.weightUnit)}` : '-' }}
           </el-descriptions-item>
@@ -365,8 +365,7 @@ import {
   proposeNegotiationApi,
   rejectQuotationApi,
   removeFreightAttachmentApi,
-  removeFreightTargetApi,
-  submitFreightAuditApi
+  removeFreightTargetApi
 } from '@/api'
 import { downloadBlob } from '@/api/http'
 import FileUploadField from '@/components/FileUploadField.vue'
@@ -424,7 +423,6 @@ const loadingTargets = ref(false)
 const auditHistory = ref<FreightAuditRecordDto[]>([])
 const loadingAuditHistory = ref(false)
 
-const submittingAudit = ref(false)
 const quotationActionLoading = ref(false)
 const rejectDialogVisible = ref(false)
 const rejectReason = ref('')
@@ -444,13 +442,12 @@ const addingTarget = ref(false)
 
 const canEdit = computed(() => freight.value !== null && freight.value.freightStatus !== FreightStatus.Dealed)
 
-const canSubmitAudit = computed(() => {
-  const current = freight.value
-  if (!current) return false
+const canPublish = computed(() => {
+  const status = freight.value?.freightStatus
   return (
-    current.freightStatus !== FreightStatus.Dealed &&
-    (current.auditStatus === FreightAuditStatus.NotSubmitted ||
-      current.auditStatus === FreightAuditStatus.Rejected)
+    status === FreightStatus.Draft ||
+    status === FreightStatus.Offline ||
+    status === FreightStatus.PendingAudit
   )
 })
 
@@ -619,29 +616,6 @@ async function loadAuditHistory(): Promise<void> {
   }
 }
 
-async function submitAudit(): Promise<void> {
-  const current = freight.value
-  if (!current) return
-  try {
-    await ElMessageBox.confirm('确认提交货源审核吗？审核通过后货源进入招募中。', '提交审核', {
-      type: 'info'
-    })
-  } catch {
-    return
-  }
-  submittingAudit.value = true
-  try {
-    await submitFreightAuditApi(current.id, current.rowVersion)
-    await loadFreight()
-    await loadAuditHistory()
-    ElMessage.success('已提交审核')
-  } catch {
-    // 已统一提示。
-  } finally {
-    submittingAudit.value = false
-  }
-}
-
 async function changeStatus(targetStatus: number, label: string): Promise<void> {
   const current = freight.value
   if (!current) return
@@ -653,7 +627,7 @@ async function changeStatus(targetStatus: number, label: string): Promise<void> 
   try {
     await changeFreightStatusApi(current.id, targetStatus, current.rowVersion)
     ElMessage.success(`已${label}`)
-    await loadFreight()
+    await Promise.all([loadFreight(), loadAuditHistory()])
   } catch {
     // 已统一提示。
   }

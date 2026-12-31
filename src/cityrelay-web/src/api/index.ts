@@ -15,7 +15,6 @@ import type {
   FileMetadataDto,
   FilePageDto,
   FreightAttachmentDto,
-  FreightAuditPageDto,
   FreightAuditRecordDto,
   FreightDealDto,
   FreightDealRecordDto,
@@ -290,10 +289,6 @@ export function getBrowseFreightDetailApi(freightId: number): Promise<FreightDto
   return get<FreightDto>(`/api/freight-browse/${freightId}`)
 }
 
-export function submitFreightAuditApi(freightId: number, rowVersion: string): Promise<void> {
-  return post<void>(`/api/freight-audits/${freightId}/submit`, { rowVersion })
-}
-
 export function getFreightAuditHistoryApi(freightId: number): Promise<FreightAuditRecordDto[]> {
   return get<FreightAuditRecordDto[]>(`/api/freight-audits/${freightId}/history`)
 }
@@ -497,21 +492,6 @@ export function approveDriverAuditApi(driverId: number, payload: ReviewRequest):
 
 export function rejectDriverAuditApi(driverId: number, payload: ReviewRequest): Promise<void> {
   return post<void>(`/api/driver-audits/${driverId}/reject`, payload)
-}
-
-export function getPendingFreightAuditsApi(
-  pageIndex: number,
-  pageSize: number
-): Promise<FreightAuditPageDto> {
-  return get<FreightAuditPageDto>('/api/freight-audits/pending', { pageIndex, pageSize })
-}
-
-export function approveFreightAuditApi(freightId: number, payload: ReviewRequest): Promise<void> {
-  return post<void>(`/api/freight-audits/${freightId}/approve`, payload)
-}
-
-export function rejectFreightAuditApi(freightId: number, payload: ReviewRequest): Promise<void> {
-  return post<void>(`/api/freight-audits/${freightId}/reject`, payload)
 }
 
 // ===== 后台角色权限（RBAC） =====

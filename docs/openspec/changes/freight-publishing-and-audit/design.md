@@ -49,7 +49,7 @@
 | 契约 | 职责 |
 | --- | --- |
 | `IFreightManagementService` | 发布货源、查询本人货源、修改货源、变更货源状态、本人货源分页 |
-| `IFreightAuditService` | 提交审核、审核通过、审核拒绝、待审核分页、审核历史 |
+| `IFreightAuditService` | 本人货源上架与审核历史查询（取消管理员审核后不再提供提交与审核处理） |
 | `IFreightTargetService` | 添加指定司机、移除指定司机、查询指定司机名单 |
 | `IFreightAttachmentService` | 添加附件、移除附件、查询附件列表 |
 | `IFreightBrowseService` | 司机侧货源分页浏览、货源详情与可见性判定 |
@@ -74,7 +74,7 @@ DTO 遵循既有约定：请求使用 `init` 只读属性，不直接暴露 EF �
 | 控制器 | 路由 | 职责 |
 | --- | --- | --- |
 | `FreightController` | `api/freights` | 发布、修改、详情、状态变更、本人货源分页 |
-| `FreightAuditController` | `api/freight-audits` | 待审核分页、通过、拒绝 |
+| `FreightAuditController` | `api/freight-audits` | 本人货架上架与审核历史查询 |
 | `FreightTargetController` | `api/freight-targets` | 指定司机添加与移除 |
 | `FreightAttachmentController` | `api/freight-attachments` | 附件添加与移除 |
 | `FreightBrowseController` | `api/freight-browse` | 司机侧货源浏览与详情 |
@@ -151,8 +151,7 @@ DTO 遵循既有约定：请求使用 `init` 只读属性，不直接暴露 EF �
 - 修改影响报价条件的字段时递增 `FreightVersion`，
   并在同一事务内失效旧版本未完成报价（见 4.8）。
 - 修改不触发版本递增的字段时，`FreightVersion` 保持不变。
-- 修改后 `AuditStatus` 重置为未提交，并清除最近审核意见、审核人与审核时间，
-  使资料变更必须重新经过审核。
+- 修改后不重置 `AuditStatus`（2027-01-01 取消管理员审核后调整），已上架货源保持招募中与审核通过。
 - 使用 `RowVersion` 做并发检查。
 - 采用全量替换语义：请求中携带的非敏感字段整体覆盖原值，
   未携带的可空字段按清空处理，并计为字段变化。
@@ -195,49 +194,51 @@ DTO 遵循既有约定：请求使用 `init` 只读属性，不直接暴露 EF �
 
 `RowVersion` 只用于乐观并发控制，不替代 `FreightVersion`。
 
-## 5. 货源资料审核
+## 5. 货源自行上架与上架历史
+
+> 2027-01-01 调整：取消管理员审核，由发布人自行上架，见 `changes/freight-publishing-adjust/`。
 
 ### 5.1 状态流转
 
 ```
-未提交 ──提交──> 待审核 ──通过──> 通过
-   ^                 │
-   │                 └──拒绝──> 拒绝 ──重新提交──> 待审核
-   └──────────────────────────────┘
+草稿 ──自行上架──> 招募中 ──暂停──> 暂停 ──恢复──> 招募中
+  │                  │  │
+  │                  │  ├──下架──> 下架 ──重新上架──> 招募中
+  │                  │  └──过期──> 过期（仅到期后）
+  └──下架──> 下架
 ```
 
-- 仅未提交或已拒绝状态允许提交审核。
-- 仅待审核状态允许执行审核动作。
-- 拒绝必须填写审核意见，通过时意见可选。
-- 审核通过时货源状态置为招募中，并写入 `PublishedAt`（首次通过时）。
+- 仅货源发布人本人可变更状态；非发布人（含平台后台账号）上架他人货源返回 404。
+- 上架允许的当前状态为草稿、待审核、下架；暂停状态的目标状态招募中表示恢复。
+- 上架时审核状态置为通过（3），首次上架写入 `PublishedAt`，重新上架保持 `PublishedAt` 不变。
+- 上架校验有效期未过（已过期拒绝）；可见性为指定司机时必须至少存在一条指定司机记录。
+- 已过期、已成交的货源不再允许变更状态；目标状态与当前状态一致时幂等返回。
 
 ### 5.2 事务与并发
 
 - `Freights` 主表状态更新与 `FreightAuditRecords` 新增必须在同一事务内提交。
-- 提交与审核都使用 `RowVersion` 乐观并发，不一致时抛出
+- 状态变更使用 `RowVersion` 乐观并发，不一致时抛出
   `DbUpdateConcurrencyException`，由控制器基类映射为 HTTP 409。
 
-### 5.3 审核留痕
+### 5.3 上架留痕
 
-每次审核动作新增一条 `FreightAuditRecords`：
+每次自行上架新增一条 `FreightAuditRecords`：
 
 - `AuditRecordNo` 唯一，采用 `FAR` 前缀 + 时间戳 + 随机后缀。
-- `FreightVersion` 记录动作发生时的货源版本。
-- `AuditAction`：首次提交记 `Submitted`，被拒后重新提交记 `Resubmitted`，
-  通过记 `Approved`，拒绝记 `Rejected`。
-- `PreviousAuditStatus` / `CurrentAuditStatus` 记录前后状态。
-- `OperatorType`：货主本人提交记普通用户，平台审核记平台后台管理员。
+- `FreightVersion` 记录上架时的货源版本。
+- `AuditAction` 固定为 `Approved`（通过）。
+- `PreviousAuditStatus` 为上架前审核状态，`CurrentAuditStatus` 为通过。
+- `OperatorUserId` 为发布人，`OperatorType` 为普通用户（`NormalUser`）。
+- `AuditRemark` 为「发布人自行上架。」。
 
-### 5.4 审核人校验
+暂停、恢复、下架、置过期与修改资料不新增记录；
+系统已不再写入提交、拒绝与重新提交动作。
 
-审核人必须是存在的用户且 `Users.UserStatus` 为正常。
-后台 RBAC 权限判定属于后续工作项，本期不实现。
+### 5.4 上架历史查询
 
-### 5.5 旧版本审核结果不适用
-
-审核必须针对当前 `FreightVersion` 进行。
-货源版本递增后旧版本的审核结果不适用于新版本，
-新版本按未提交处理，必须重新完成审核。
+`GET /api/freight-audits/{freightId}/history` 仅返回当前用户本人货源的记录，
+按记录时间升序；非本人货源返回空列表。原提交审核、审核通过、审核拒绝、
+待审核分页端点已移除。
 
 ## 6. 指定司机名单
 
@@ -246,7 +247,7 @@ DTO 遵循既有约定：请求使用 `init` 只读属性，不直接暴露 EF �
 - 添加的司机必须存在，且不是已注销档案。
 - 同一货源同一司机只能存在一条指定关系，
   由 `UQ_FreightTargets_Freight_Driver` 兜底，服务层在添加前显式检查。
-- 可见性为指定司机时，名单为空不允许提交审核或发布。
+- 可见性为指定司机时，名单为空不允许上架。
 - `CreatedByUserId` 取当前操作者。
 
 ## 7. 货源附件
@@ -323,9 +324,8 @@ DTO 遵循既有约定：请求使用 `init` 只读属性，不直接暴露 EF �
 - 修改本人货源成功、修改他人货源被拒绝。
 - 修改影响报价条件字段后版本递增，旧版本报价被失效且写入报价历史。
 - 修改不影响报价条件字段后版本不变。
-- 提交、通过、拒绝、重新提交的历史留痕与动作区分。
-- 审核人账户无效时被拒绝。
-- 可见性为公开时不允许维护指定名单；指定司机模式名单为空时拒绝提交。
+- 发布人自行上架新增上架历史（动作通过、操作人为发布人、包含版本）；重新上架追加记录；非本人查询返回空。
+- 可见性为公开时不允许维护指定名单；指定司机模式名单为空时拒绝上架。
 - 指定司机重复添加被唯一约束拦截。
 - 附件添加时文件归属校验失败被拒绝。
 - 浏览只返回招募中且审核通过的货源，可见性判定正确。

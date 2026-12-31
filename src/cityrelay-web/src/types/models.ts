@@ -228,7 +228,7 @@ export interface FreightDto {
   freightTitle: string
   cargoName: string
   cargoDescription: string | null
-  cargoType: number | null
+  cargoType: string | null
   weight: number | null
   weightUnit: number | null
   volume: number | null
@@ -303,7 +303,7 @@ export interface FreightFormModel {
   freightTitle: string
   cargoName: string
   cargoDescription?: string | null
-  cargoType?: number | null
+  cargoType?: string | null
   weight?: number | null
   weightUnit?: number | null
   volume?: number | null
@@ -568,29 +568,7 @@ export interface PendingDriverAuditPageDto {
   totalCount: number
 }
 
-export interface FreightAuditPendingItemDto {
-  id: number
-  freightNo: string
-  publisherUserId: number
-  freightTitle: string
-  cargoName: string
-  visibilityType: number
-  freightStatus: number
-  auditStatus: number
-  freightVersion: number
-  createdAt: string
-  updatedAt: string
-  rowVersion: string
-}
-
-export interface FreightAuditPageDto {
-  items: FreightAuditPendingItemDto[]
-  totalCount: number
-  pageIndex: number
-  pageSize: number
-}
-
-/** 车辆/司机/货源审核处理请求（审核拒绝时 auditRemark 必填）。 */
+/** 车辆/司机审核处理请求（审核拒绝时 auditRemark 必填）。 */
 export interface ReviewRequest {
   rowVersion: string
   auditRemark?: string | null

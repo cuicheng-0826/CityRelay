@@ -120,7 +120,8 @@ internal static class FreightTestHelper
         FreightVisibilityType visibilityType = FreightVisibilityType.Public,
         int freightVersion = 1,
         DateTime? expiresAt = null,
-        DateTime? publishedAt = null)
+        DateTime? publishedAt = null,
+        string? cargoType = null)
     {
         var now = DateTime.UtcNow;
 
@@ -130,6 +131,7 @@ internal static class FreightTestHelper
             PublisherUserId = publisherUserId,
             FreightTitle = "测试货源",
             CargoName = "钢材",
+            CargoType = cargoType,
             OriginProvinceCode = "11",
             OriginCityCode = "1101",
             DestinationProvinceCode = "31",
@@ -162,13 +164,15 @@ internal static class FreightTestHelper
             FreightLoadingTimeType.Negotiable,
         DateTime? loadingStartAt = null,
         DateTime? loadingEndAt = null,
-        FreightVisibilityType visibilityType = FreightVisibilityType.Public)
+        FreightVisibilityType visibilityType = FreightVisibilityType.Public,
+        string? cargoType = null)
     {
         return new CreateFreightRequest
         {
             FreightTitle = "上海到北京钢材运输",
             CargoName = "钢材",
             CargoDescription = "10 吨钢材，需带吊装",
+            CargoType = cargoType,
             OriginProvinceCode = "11",
             OriginCityCode = "1101",
             OriginDistrictCode = "110105",
