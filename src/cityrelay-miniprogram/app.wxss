@@ -187,3 +187,78 @@ page {
   background: #fff3e0;
   color: #d47b00;
 }
+
+/* 通用键值行与分组标题 */
+.section-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.empty-hint {
+  color: #8a919f;
+  font-size: 26rpx;
+  text-align: center;
+  padding: 40rpx 0;
+}
+
+.kv-row {
+  display: flex;
+  padding: 14rpx 0;
+  font-size: 26rpx;
+}
+
+.kv-label {
+  width: 240rpx;
+  color: #8a919f;
+  flex-shrink: 0;
+}
+
+.kv-value {
+  flex: 1;
+  color: #1f2329;
+  word-break: break-all;
+}
+
+.kv-value.amount {
+  color: #d47b00;
+  font-weight: 700;
+  font-size: 30rpx;
+}
+
+.retry-btn,
+.login-btn {
+  margin-top: 40rpx;
+  width: 320rpx;
+}
+
+/* 通用底部弹层 */
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 16rpx;
+}
+
+.sheet-submit {
+  margin-top: 24rpx;
+}

@@ -16,6 +16,7 @@
 
 .form-row .half {
   flex: 1;
+  min-width: 0;
 }
 
 .picker-disabled {
@@ -28,5 +29,54 @@
 }
 
 .submit-area {
-  margin: 20rpx 24rpx;
+  margin: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.attachment-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 8rpx;
+}
+
+.attachment-item {
+  position: relative;
+  width: 160rpx;
+  height: 160rpx;
+}
+
+.attachment-img {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 10rpx;
+}
+
+.attachment-remove {
+  position: absolute;
+  right: -10rpx;
+  top: -10rpx;
+  width: 36rpx;
+  height: 36rpx;
+  line-height: 32rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 28rpx;
+}
+
+.attachment-add {
+  width: 160rpx;
+  height: 160rpx;
+  border: 2rpx dashed #c7d0dd;
+  border-radius: 10rpx;
+  color: #8a919f;
+  font-size: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }

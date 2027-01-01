@@ -62,7 +62,20 @@
       <view class="form-hint tip-center">报价前请确认已完善司机档案并通过审核</view>
     </view>
 
-    <!-- 货主侧：报价列表 -->
+    <!-- 货主侧：附件与指定司机名单 -->
+    <view class="card" wx:if="{{isPublisher && (attachments.length > 0 || targets.length > 0)}}">
+      <view class="section-title">货源附件与指定司机</view>
+      <view class="kv-row" wx:for="{{attachments}}" wx:key="id">
+        <text class="kv-label">{{item.typeLabel}}</text>
+        <text class="kv-value">{{item.fileName}}</text>
+      </view>
+      <view class="kv-row" wx:for="{{targets}}" wx:key="id">
+        <text class="kv-label">指定司机</text>
+        <text class="kv-value">{{item.driverName}}</text>
+      </view>
+    </view>
+
+    <!-- 货主侧：报价列表与议价态 -->
     <view class="card" wx:if="{{isPublisher}}">
       <view class="section-title">收到的报价</view>
       <view class="empty-hint" wx:if="{{quotations.length === 0 && quotationsLoaded}}">暂无报价</view>
@@ -74,13 +87,28 @@
         </view>
         <view class="quotation-meta text-secondary">车辆：{{item.vehiclePlate}}（{{item.vehicleTypeLabel}}）</view>
         <view class="quotation-meta text-secondary">时间：{{item.submittedText}}</view>
+        <view class="quotation-meta text-secondary">议价轮次：{{item.negotiationRound}}</view>
         <view class="quotation-meta text-secondary" wx:if="{{item.remark}}">备注：{{item.remark}}</view>
-        <view class="quotation-actions" wx:if="{{item.isActive}}">
-          <button class="btn-primary action-btn" size="mini" data-id="{{item.id}}" bindtap="acceptQuotation">接受</button>
-          <button class="btn-plain action-btn" size="mini" data-id="{{item.id}}" bindtap="negotiateQuotation">还价</button>
-          <button class="btn-danger-plain action-btn" size="mini" data-id="{{item.id}}" bindtap="rejectQuotation">拒绝</button>
+        <view class="quote-wait" wx:if="{{item.stateText}}">{{item.stateText}}</view>
+        <view class="quotation-actions" wx:if="{{item.canAccept || item.canNegotiate || item.canReject}}">
+          <button class="btn-primary action-btn" size="mini" data-id="{{item.id}}" bindtap="acceptQuotation">
+            {{item.statusValue === 2 ? '接受议价' : '接受报价'}}
+          </button>
+          <button class="btn-plain action-btn" size="mini" wx:if="{{item.canNegotiate}}" data-id="{{item.id}}" bindtap="negotiateQuotation">发起议价</button>
+          <button class="btn-danger-plain action-btn" size="mini" wx:if="{{item.canReject}}" data-id="{{item.id}}" bindtap="rejectQuotation">拒绝</button>
         </view>
       </view>
+    </view>
+
+    <!-- 货主侧：底部货源操作 -->
+    <view class="card" wx:if="{{isPublisher && freight.freightStatus === 3}}">
+      <button class="btn-plain" open-type="share">货源分享</button>
+      <button class="btn-plain" loading="{{operatingId === freight.id}}" data-target="4" bindtap="operateFreight">暂停招募</button>
+      <button class="btn-danger-plain" loading="{{operatingId === freight.id}}" data-target="5" bindtap="operateFreight">下架货源</button>
+    </view>
+    <view class="card" wx:if="{{isPublisher && freight.freightStatus === 4}}">
+      <button class="btn-plain" open-type="share">货源分享</button>
+      <button class="btn-danger-plain" loading="{{operatingId === freight.id}}" data-target="5" bindtap="operateFreight">下架货源</button>
     </view>
   </block>
 
@@ -109,6 +137,22 @@
       </view>
 
       <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitQuotation">提交报价</button>
+    </view>
+  </view>
+
+  <!-- 货主议价弹层 -->
+  <view class="mask" wx:if="{{showNegotiateForm}}" bindtap="closeNegotiateForm">
+    <view class="sheet" catchtap="">
+      <view class="sheet-title">向司机发起议价</view>
+      <view class="form-item">
+        <label class="form-label form-label-required">议价金额（元）</label>
+        <input class="form-input" type="digit" placeholder="请输入议价金额" value="{{negotiateAmount}}" bindinput="onNegotiateAmountInput" />
+      </view>
+      <view class="form-item">
+        <label class="form-label">备注</label>
+        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{negotiateRemark}}" bindinput="onNegotiateRemarkInput" />
+      </view>
+      <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitNegotiate">发送议价</button>
     </view>
   </view>
 </view>

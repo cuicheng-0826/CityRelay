@@ -140,3 +140,17 @@
   margin-top: 40rpx;
   width: 320rpx;
 }
+
+.quote-wait {
+  font-size: 24rpx;
+  color: #d48806;
+  background: #fff7e6;
+  border-radius: 8rpx;
+  padding: 10rpx 14rpx;
+  margin-top: 12rpx;
+}
+
+.card .btn-plain + .btn-plain,
+.card .btn-plain + .btn-danger-plain {
+  margin-top: 16rpx;
+}

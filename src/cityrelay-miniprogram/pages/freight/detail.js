@@ -33,6 +33,9 @@ Page({
     // 报价列表（货主视图）
     quotations: [],
     quotationsLoaded: false,
+    attachments: [],
+    targets: [],
+    operatingId: 0,
     // 司机侧
     myVehicles: [],
     driverQualification: null,
@@ -41,6 +44,11 @@ Page({
     vehicleIndex: -1,
     quotationAmount: '',
     quotationRemark: '',
+    // 货主议价弹层
+    showNegotiateForm: false,
+    negotiateId: 0,
+    negotiateAmount: '',
+    negotiateRemark: '',
     submitting: false
   },
 
@@ -88,6 +96,7 @@ Page({
 
         if (isPublisher) {
           this.loadQuotations()
+          this.loadFreightExtras()
           if (freight.freightStatus === 7) {
             this.loadDeal()
           }
@@ -205,26 +214,128 @@ Page({
 
   // ===== 货主侧 =====
 
+  // 货主视角：附件与指定司机名单（仅既有接口，不新增后端能力）。
+  loadFreightExtras() {
+    api.getFreightAttachmentsApi(this.data.freightId)
+      .then((list) => {
+        this.setData({
+          attachments: (list || []).map((a) => ({
+            id: a.id,
+            typeLabel: enums.labelOf(enums.FreightAttachmentTypeLabels, a.attachmentType),
+            fileName: a.originalFileName,
+            fileSize: a.fileSize
+          }))
+        })
+      })
+      .catch(() => {})
+    api.getFreightTargetsApi(this.data.freightId)
+      .then((list) => {
+        this.setData({
+          targets: (list || []).map((t) => ({
+            id: t.id,
+            driverName: t.targetDriverName || ('司机档案 #' + t.targetDriverId),
+            driverId: t.targetDriverId
+          }))
+        })
+      })
+      .catch(() => {})
+  },
+
   loadQuotations() {
     api.getQuotationsByFreightApi(this.data.freightId)
       .then((list) => {
-        const mapped = list.map((q) => ({
-          id: q.id,
-          amountText: fmt.formatAmount(q.quotationAmount, q.currencyCode),
-          statusLabel: enums.labelOf(enums.QuotationStatusLabels, q.quotationStatus),
-          statusValue: q.quotationStatus,
-          negotiationRound: q.negotiationRound,
-          vehiclePlate: q.vehiclePlateNumberSnapshot,
-          vehicleTypeLabel: enums.labelOf(enums.VehicleTypeLabels, q.vehicleTypeSnapshot),
-          remark: q.quotationRemark,
-          submittedText: fmt.formatDateTime(q.submittedAt),
-          isActive: q.quotationStatus === 1 || q.quotationStatus === 2
-        }))
+        const mapped = (list || []).map((q) => {
+          const status = q.quotationStatus
+          const active = q.isActive === true || status === 1 || status === 2
+          return {
+            id: q.id,
+            amountText: fmt.formatAmount(q.quotationAmount, q.currencyCode),
+            statusLabel: enums.labelOf(enums.QuotationStatusLabels, status),
+            statusValue: status,
+            negotiationRound: q.negotiationRound,
+            vehiclePlate: q.vehiclePlateNumberSnapshot,
+            vehicleTypeLabel: enums.labelOf(enums.VehicleTypeLabels, q.vehicleTypeSnapshot),
+            remark: q.quotationRemark,
+            submittedText: fmt.formatDateTime(q.submittedAt),
+            isActive: active,
+            waitingDriver: false,
+            stateText: '',
+            // 后端规则：待货主确认可发起议价；议价中仅接受/拒绝（司机侧才可还价）。
+            canAccept: active && (status === 1 || status === 2),
+            canNegotiate: active && status === 1,
+            canReject: active && (status === 1 || status === 2)
+          }
+        })
         this.setData({ quotations: mapped, quotationsLoaded: true })
+
+        // 议价中报价需结合最新历史判断出价归属（ActionType 3 = 货主发起议价）。
+        const negotiating = mapped.filter((q) => q.statusValue === 2)
+        return Promise.all(negotiating.map((q) => {
+          return api.getQuotationHistoryApi(q.id)
+            .then((history) => {
+              const last = this.latestQuotationRecord(history)
+              const patch = {}
+              if (last && last.actionType === 3) {
+                patch.waitingDriver = true
+                patch.stateText = '货主已出价，等待司机确认'
+                patch.canAccept = false
+                patch.canReject = false
+              } else if (last) {
+                patch.stateText = '司机已还价：' + enums.labelOf(enums.QuotationActionTypeLabels, last.actionType)
+              }
+              this.patchQuotation(q.id, patch)
+            })
+            .catch(() => {})
+        }))
       })
       .catch(() => {
         this.setData({ quotationsLoaded: true })
       })
+  },
+
+  latestQuotationRecord(history) {
+    if (!history || !history.length) return null
+    return history.slice().sort((a, b) => {
+      const seq = (b.sequenceNumber || 0) - (a.sequenceNumber || 0)
+      if (seq !== 0) return seq
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+    })[0]
+  },
+
+  patchQuotation(id, patch) {
+    const list = this.data.quotations.map((q) => (q.id === id ? Object.assign({}, q, patch) : q))
+    this.setData({ quotations: list })
+  },
+
+  // 货主底部货源操作：暂停招募（3→4）/ 下架（3、4→5）。
+  operateFreight(e) {
+    const target = Number(e.currentTarget.dataset.target)
+    const freight = this.data.freight
+    if (!freight) return
+    const actionText = target === 4 ? '暂停招募' : '下架'
+    wx.showModal({
+      title: '确认' + actionText,
+      content: '确定要将「' + freight.freightTitle + '」' + actionText + '吗？',
+      success: (res) => {
+        if (!res.confirm) return
+        this.setData({ operatingId: freight.id })
+        api.updateFreightStatusApi(freight.id, target, freight.rowVersion)
+          .then(() => {
+            wx.showToast({ title: actionText + '成功', icon: 'success' })
+            this.loadDetail()
+          })
+          .catch(() => {})
+          .then(() => this.setData({ operatingId: 0 }))
+      }
+    })
+  },
+
+  onShareAppMessage() {
+    const freight = this.data.freight
+    return {
+      title: freight ? freight.freightTitle : '城际物流货源',
+      path: '/pages/freight/detail?id=' + this.data.freightId
+    }
   },
 
   loadDeal() {
@@ -257,31 +368,45 @@ Page({
     })
   },
 
-  // 货主还价。
+  // 货主发起议价（自定义出价弹层）。
   negotiateQuotation(e) {
     const id = e.currentTarget.dataset.id
     const quotation = this.data.quotations.filter((q) => q.id === id)[0]
     if (!quotation) return
+    this.setData({ showNegotiateForm: true, negotiateId: id, negotiateAmount: '', negotiateRemark: '' })
+  },
 
-    wx.showModal({
-      title: '向司机还价',
-      editable: true,
-      placeholderText: '请输入还价金额（元）',
-      success: (res) => {
-        if (!res.confirm) return
-        const amount = Number(res.content)
-        if (!res.content || isNaN(amount) || amount <= 0) {
-          wx.showToast({ title: '请输入有效的还价金额', icon: 'none' })
-          return
-        }
-        api.proposeNegotiationApi(id, { proposedAmount: amount })
-          .then(() => {
-            wx.showToast({ title: '还价已发出', icon: 'success' })
-            this.loadQuotations()
-          })
-          .catch(() => {})
-      }
+  closeNegotiateForm() {
+    this.setData({ showNegotiateForm: false })
+  },
+
+  onNegotiateAmountInput(e) {
+    this.setData({ negotiateAmount: e.detail.value })
+  },
+
+  onNegotiateRemarkInput(e) {
+    this.setData({ negotiateRemark: e.detail.value })
+  },
+
+  submitNegotiate() {
+    if (this.data.submitting) return
+    const amount = Number(this.data.negotiateAmount)
+    if (!this.data.negotiateAmount || isNaN(amount) || amount <= 0) {
+      wx.showToast({ title: '请输入有效的议价金额', icon: 'none' })
+      return
+    }
+    this.setData({ submitting: true })
+    api.proposeNegotiationApi(this.data.negotiateId, {
+      proposedAmount: amount,
+      remark: this.data.negotiateRemark.trim() || null
     })
+      .then(() => {
+        wx.showToast({ title: '议价已发出', icon: 'success' })
+        this.setData({ showNegotiateForm: false })
+        this.loadQuotations()
+      })
+      .catch(() => {})
+      .then(() => this.setData({ submitting: false }))
   },
 
   // 货主拒绝报价。

@@ -89,6 +89,37 @@ function getMyFreightsApi(pageIndex) {
   return request({ path: '/api/freights/mine', data: { pageIndex: pageIndex || 1, pageSize: 10 } })
 }
 
+// ===== 货源附件 =====
+
+// 查询本人货源的附件列表。
+function getFreightAttachmentsApi(freightId) {
+  return request({ path: '/api/freight-attachments/' + freightId })
+}
+
+// 添加货源附件（fileId 来自 POST /api/files，分类 4 货源图片 / 5 货源其他资料）。
+function addFreightAttachmentApi(freightId, data) {
+  return request({ path: '/api/freight-attachments/' + freightId, method: 'POST', data })
+}
+
+// 移除货源附件关联（不删除文件记录）。
+function removeFreightAttachmentApi(freightId, attachmentId) {
+  return request({ path: '/api/freight-attachments/' + freightId + '/' + attachmentId, method: 'DELETE' })
+}
+
+// ===== 指定司机名单 =====
+
+function getFreightTargetsApi(freightId) {
+  return request({ path: '/api/freight-targets/' + freightId })
+}
+
+function addFreightTargetApi(freightId, targetDriverId) {
+  return request({ path: '/api/freight-targets/' + freightId, method: 'POST', data: { targetDriverId } })
+}
+
+function removeFreightTargetApi(freightId, targetDriverId) {
+  return request({ path: '/api/freight-targets/' + freightId, method: 'DELETE', data: { targetDriverId } })
+}
+
 // ===== 报价 =====
 
 // 司机提交报价。
@@ -129,6 +160,15 @@ function withdrawQuotationApi(quotationId) {
 // 司机：修改报价金额。
 function modifyQuotationAmountApi(quotationId, data) {
   return request({ path: '/api/quotations/' + quotationId + '/amount', method: 'POST', data })
+}
+
+// 报价详情与议价历史（用于判断最新议价归属）。
+function getQuotationDetailApi(quotationId) {
+  return request({ path: '/api/quotations/' + quotationId })
+}
+
+function getQuotationHistoryApi(quotationId) {
+  return request({ path: '/api/quotations/' + quotationId + '/history' })
 }
 
 // ===== 成交 =====
@@ -243,6 +283,12 @@ module.exports = {
   updateFreightApi,
   updateFreightStatusApi,
   getMyFreightsApi,
+  getFreightAttachmentsApi,
+  addFreightAttachmentApi,
+  removeFreightAttachmentApi,
+  getFreightTargetsApi,
+  addFreightTargetApi,
+  removeFreightTargetApi,
   submitQuotationApi,
   getQuotationsByFreightApi,
   proposeNegotiationApi,
@@ -251,6 +297,8 @@ module.exports = {
   rejectQuotationApi,
   withdrawQuotationApi,
   modifyQuotationAmountApi,
+  getQuotationDetailApi,
+  getQuotationHistoryApi,
   getMyDealsApi,
   getDealDetailApi,
   getDealByFreightApi,

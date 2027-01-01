@@ -139,3 +139,132 @@
   margin-top: 40rpx;
   width: 320rpx;
 }
+
+/* 成交单据横幅 */
+.deal-banner {
+  background: linear-gradient(135deg, #1f6feb, #3b8bf5);
+  color: #fff;
+  padding: 28rpx 28rpx 24rpx;
+  border-radius: 0 0 24rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.banner-title {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.banner-no,
+.banner-time {
+  font-size: 22rpx;
+  opacity: 0.85;
+  margin-top: 10rpx;
+}
+
+.banner-amount {
+  font-size: 48rpx;
+  font-weight: 700;
+  margin-top: 14rpx;
+}
+
+.banner-route {
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-top: 10rpx;
+}
+
+.tip-center {
+  text-align: center;
+}
+
+/* 撮合流程时间线 */
+.timeline {
+  display: flex;
+  padding: 16rpx 0;
+  border-left: 2rpx solid #e5eaf2;
+  margin-left: 12rpx;
+  position: relative;
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -9rpx;
+  top: 24rpx;
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: #1f6feb;
+}
+
+.timeline-body {
+  flex: 1;
+  padding-left: 24rpx;
+}
+
+.timeline-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.timeline-action {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2329;
+}
+
+.timeline-meta {
+  font-size: 24rpx;
+  margin-top: 6rpx;
+}
+
+/* 解除原因多选 */
+.reason-item {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 20rpx;
+  border: 1rpx solid #e5eaf2;
+  border-radius: 10rpx;
+  margin-bottom: 12rpx;
+  font-size: 26rpx;
+}
+
+.reason-checked {
+  border-color: #1f6feb;
+  background: #eef5ff;
+  color: #1f6feb;
+}
+
+.reason-box {
+  width: 34rpx;
+  height: 34rpx;
+  line-height: 32rpx;
+  text-align: center;
+  border: 2rpx solid #c7d0dd;
+  border-radius: 6rpx;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+
+.reason-checked .reason-box {
+  border-color: #1f6feb;
+  background: #1f6feb;
+  color: #fff;
+}
+
+.form-textarea {
+  background: #f5f7fa;
+  border-radius: 10rpx;
+  padding: 18rpx 20rpx;
+  font-size: 28rpx;
+  width: 100%;
+  min-height: 160rpx;
+  box-sizing: border-box;
+}

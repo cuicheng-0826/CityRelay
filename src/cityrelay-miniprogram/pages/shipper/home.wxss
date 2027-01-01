@@ -1,0 +1,185 @@
+/* 货主工作台 */
+
+.stats-card {
+  background: linear-gradient(135deg, #1f6feb, #3b8bf5);
+  color: #fff;
+  padding: 28rpx 28rpx 24rpx;
+  border-radius: 0 0 24rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.stats-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  margin-bottom: 24rpx;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 24rpx;
+}
+
+.stat-cell {
+  flex: 1;
+  text-align: center;
+  border-right: 1rpx solid rgba(255, 255, 255, 0.24);
+}
+
+.stat-cell:last-child {
+  border-right: none;
+}
+
+.stat-num {
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat-label {
+  font-size: 22rpx;
+  opacity: 0.85;
+  margin-top: 6rpx;
+}
+
+.publish-btn {
+  background: #fff;
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+.tabs {
+  display: flex;
+  background: #fff;
+  border-radius: 12rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  font-size: 26rpx;
+  color: #5a6678;
+  padding: 24rpx 8rpx;
+  position: relative;
+}
+
+.tab-active {
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+.tab-active::after {
+  content: '';
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  bottom: 0;
+  height: 4rpx;
+  border-radius: 4rpx;
+  background: #1f6feb;
+}
+
+.tab-badge {
+  display: inline-block;
+  min-width: 30rpx;
+  height: 30rpx;
+  line-height: 30rpx;
+  padding: 0 6rpx;
+  margin-left: 6rpx;
+  border-radius: 15rpx;
+  background: #e34d59;
+  color: #fff;
+  font-size: 20rpx;
+}
+
+.freight-card {
+  border: 1rpx solid #e8edf5;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin-top: 18rpx;
+}
+
+.freight-top,
+.quote-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.freight-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1c2438;
+  flex: 1;
+}
+
+.freight-no {
+  font-size: 22rpx;
+  margin: 6rpx 0 10rpx;
+}
+
+.route-line {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f6feb;
+  margin: 8rpx 0 14rpx;
+}
+
+.card-link {
+  font-size: 24rpx;
+  color: #1f6feb;
+  margin-top: 12rpx;
+  text-align: right;
+}
+
+.more-btn {
+  margin-top: 20rpx;
+}
+
+.route-sub {
+  font-size: 22rpx;
+  margin-bottom: 12rpx;
+}
+
+.quote-item {
+  border-top: 1rpx solid #eef1f6;
+  padding: 18rpx 0 6rpx;
+}
+
+.quote-item:first-of-type {
+  border-top: none;
+}
+
+.quote-amount {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #e34d59;
+}
+
+.quote-meta {
+  font-size: 24rpx;
+  margin-top: 8rpx;
+}
+
+.quote-wait {
+  font-size: 24rpx;
+  color: #d48806;
+  background: #fff7e6;
+  border-radius: 8rpx;
+  padding: 10rpx 14rpx;
+  margin-top: 12rpx;
+}
+
+.quote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+
+.action-btn {
+  margin: 0;
+}

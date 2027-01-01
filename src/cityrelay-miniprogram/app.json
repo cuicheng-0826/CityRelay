@@ -4,6 +4,7 @@
     "pages/home/home",
     "pages/index/index",
     "pages/publish/publish",
+    "pages/shipper/home",
     "pages/profile/profile",
     "pages/auth/login",
     "pages/freight/detail",

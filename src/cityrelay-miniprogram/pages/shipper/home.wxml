@@ -1,0 +1,123 @@
+<view class="page has-tabbar">
+  <!-- 未登录 -->
+  <view class="state-box" wx:if="{{!isLoggedIn}}">
+    <view class="state-title">登录后进入货主工作台</view>
+    <view class="text-hint">管理货源、处理司机报价与成交单据</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <block wx:elif="{{viewState === 'loading'}}">
+    <view class="state-box"><view class="state-title">正在载入工作台…</view></view>
+  </block>
+
+  <block wx:elif="{{viewState === 'error'}}">
+    <view class="state-box">
+      <view class="state-title">工作台载入失败</view>
+      <button class="btn-plain retry-btn" bindtap="handleRetry">重新加载</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <!-- 统计头部 -->
+    <view class="stats-card">
+      <view class="stats-title">货主工作台</view>
+      <view class="stats-row">
+        <view class="stat-cell">
+          <view class="stat-num">{{stats.published}}</view>
+          <view class="stat-label">已发布</view>
+        </view>
+        <view class="stat-cell">
+          <view class="stat-num">{{stats.quotations}}</view>
+          <view class="stat-label">收到报价</view>
+        </view>
+        <view class="stat-cell">
+          <view class="stat-num">{{stats.deals}}</view>
+          <view class="stat-label">已撮合</view>
+        </view>
+      </view>
+      <button class="btn-primary publish-btn" bindtap="goPublish">+ 发布新货源</button>
+    </view>
+
+    <!-- 页签 -->
+    <view class="tabs">
+      <view class="tab {{activeTab === 'freights' ? 'tab-active' : ''}}" data-tab="freights" bindtap="switchTab">我的货源</view>
+      <view class="tab {{activeTab === 'quotations' ? 'tab-active' : ''}}" data-tab="quotations" bindtap="switchTab">
+        收到的报价<text class="tab-badge" wx:if="{{pendingCount > 0}}">{{pendingCount}}</text>
+      </view>
+      <view class="tab" bindtap="goDeals">成交记录</view>
+    </view>
+
+    <!-- 我的货源：招募中卡片 -->
+    <block wx:if="{{activeTab === 'freights'}}">
+      <view class="card">
+        <view class="section-title">招募中货源</view>
+        <view class="empty-hint" wx:if="{{recruiting.length === 0}}">暂无招募中货源，可发布新货源或前往「我的货源」管理</view>
+
+        <view class="freight-card" wx:for="{{recruiting}}" wx:key="id" data-id="{{item.id}}" bindtap="goFreightDetail">
+          <view class="freight-top">
+            <text class="freight-title">{{item.title}}</text>
+            <text class="tag tag-green">招募中·自行上架</text>
+          </view>
+          <view class="freight-no text-hint">编号：{{item.freightNo}}</view>
+          <view class="route-line">{{item.route}}</view>
+          <view class="kv-row"><text class="kv-label">货物</text><text class="kv-value">{{item.cargoName}}</text></view>
+          <view class="kv-row"><text class="kv-label">装货时间</text><text class="kv-value">{{item.loadingTimeLabel}}</text></view>
+          <view class="kv-row"><text class="kv-label">可见性</text><text class="kv-value">{{item.visibilityLabel}}</text></view>
+          <view class="kv-row"><text class="kv-label">期望运费</text><text class="kv-value amount">{{item.amountText}}</text></view>
+          <view class="card-link">查看详情与装卸信息 →</view>
+        </view>
+
+        <button class="btn-plain more-btn" bindtap="goMyFreights">查看全部货源</button>
+      </view>
+    </block>
+
+    <!-- 收到的报价：按货源分组，待处理优先 -->
+    <block wx:else>
+      <view class="notice-bar notice-info" wx:if="{{pendingCount > 0}}">共 {{pendingCount}} 条待处理报价（待货主确认 / 议价中）</view>
+
+      <view class="empty-hint" wx:if="{{groupedQuotations.length === 0}}">暂无报价记录</view>
+
+      <view class="card" wx:for="{{groupedQuotations}}" wx:for-item="group" wx:key="freightId">
+        <view class="section-title">{{group.freightTitle}}</view>
+        <view class="route-sub text-hint">{{group.route}}</view>
+
+        <view class="quote-item" wx:for="{{group.items}}" wx:for-item="q" wx:key="id">
+          <view class="quote-top">
+            <text class="quote-amount">{{q.amountText}}</text>
+            <text class="tag {{q.statusValue === 1 ? 'tag-blue' : q.statusValue === 2 ? 'tag-orange' : 'tag-gray'}}">{{q.statusLabel}}</text>
+          </view>
+          <view class="quote-meta text-secondary">车辆：{{q.vehiclePlate}}（{{q.vehicleTypeLabel}}）</view>
+          <view class="quote-meta text-secondary">报价时间：{{q.submittedText}}</view>
+          <view class="quote-meta text-secondary" wx:if="{{q.remark}}">备注：{{q.remark}}</view>
+          <view class="quote-wait" wx:if="{{q.stateText}}">{{q.stateText}}</view>
+
+          <view class="quote-actions" wx:if="{{q.canAccept || q.canNegotiate || q.canReject}}">
+            <button class="btn-primary action-btn" size="mini" loading="{{operatingId === q.id}}" data-id="{{q.id}}" bindtap="acceptQuotation">
+              {{q.statusValue === 2 ? '接受议价' : '接受报价'}}
+            </button>
+            <button class="btn-plain action-btn" size="mini" wx:if="{{q.canNegotiate}}" data-id="{{q.id}}" bindtap="openNegotiateForm">发起议价</button>
+            <button class="btn-danger-plain action-btn" size="mini" wx:if="{{q.canReject}}" data-id="{{q.id}}" bindtap="rejectQuotation">拒绝</button>
+          </view>
+        </view>
+      </view>
+    </block>
+  </block>
+
+  <!-- 议价弹层 -->
+  <view class="mask" wx:if="{{showNegotiateForm}}" bindtap="closeNegotiateForm">
+    <view class="sheet" catchtap="">
+      <view class="sheet-title">向司机发起议价</view>
+      <view class="form-item">
+        <label class="form-label form-label-required">议价金额（元）</label>
+        <input class="form-input" type="digit" placeholder="请输入议价金额" value="{{negotiateAmount}}" bindinput="onNegotiateAmountInput" />
+      </view>
+      <view class="form-item">
+        <label class="form-label">备注</label>
+        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{negotiateRemark}}" bindinput="onNegotiateRemarkInput" />
+      </view>
+      <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitNegotiate">发送议价</button>
+    </view>
+  </view>
+
+  <custom-tabbar id="tabbar" active="shipper-home" />
+</view>

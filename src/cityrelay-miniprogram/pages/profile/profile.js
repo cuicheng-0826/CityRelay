@@ -71,7 +71,8 @@ Page({
         {
           key: 'shipper',
           items: [
-            { key: 'publish', text: '发布货源', path: 'tab:/pages/publish/publish' },
+            { key: 'shipper-home', text: '货主工作台', path: 'tab:/pages/shipper/home' },
+            { key: 'publish', text: '发布货源', path: '/pages/publish/publish' },
             { key: 'my-freights', text: '我的货源', path: '/pages/freight/mine' }
           ]
         },

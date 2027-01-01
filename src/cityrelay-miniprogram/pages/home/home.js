@@ -22,7 +22,7 @@ Page({
       const driverAvailable = role.getDriverAvailable()
       const target = role.getRole() === 'driver' && driverAvailable !== false
         ? '/pages/index/index'
-        : '/pages/publish/publish'
+        : '/pages/shipper/home'
       wx.redirectTo({ url: target })
       return
     }

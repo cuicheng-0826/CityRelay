@@ -7,72 +7,64 @@
   </view>
 
   <block wx:else>
-    <view class="notice-bar notice-info">货源发布后将进入审核流程，审核通过并上架后司机可见</view>
+    <view class="notice-bar notice-info">发布后进入审核流程，审核通过并上架后司机可见；也可保存草稿稍后上架</view>
 
+    <!-- 分组 1：路线信息 -->
     <view class="card">
-      <view class="form-item">
-        <label class="form-label form-label-required">货源标题</label>
-        <input class="form-input" maxlength="50" placeholder="如：广州→长沙 普货整车运输" value="{{freightTitle}}" bindinput="onTitleInput" />
-      </view>
-
-      <view class="form-item">
-        <label class="form-label form-label-required">货物名称</label>
-        <input class="form-input" maxlength="50" placeholder="如：日用百货" value="{{cargoName}}" bindinput="onCargoNameInput" />
-      </view>
-
-      <view class="form-item">
-        <label class="form-label">货物描述</label>
-        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{cargoDescription}}" bindinput="onDescriptionInput" />
-      </view>
-
-      <view class="form-row">
-        <view class="form-item half">
-          <label class="form-label">重量（吨）</label>
-          <input class="form-input" type="digit" placeholder="可选" value="{{weight}}" bindinput="onWeightInput" />
-        </view>
-        <view class="form-item half">
-          <label class="form-label">体积（方）</label>
-          <input class="form-input" type="digit" placeholder="可选" value="{{volume}}" bindinput="onVolumeInput" />
-        </view>
-      </view>
-
-      <view class="form-item">
-        <label class="form-label">件数</label>
-        <input class="form-input" type="number" placeholder="可选" value="{{quantity}}" bindinput="onQuantityInput" />
-      </view>
-    </view>
-
-    <view class="card">
-      <view class="section-title">路线信息</view>
+      <view class="section-title">1. 路线信息</view>
       <view class="form-item">
         <label class="form-label form-label-required">起点</label>
         <view class="form-row">
-          <picker class="half" mode="selector" range="{{provinces}}" bindchange="onOriginProvinceChange">
-            <view class="form-input">
-              {{originProvinceIndex >= 0 ? provinces[originProvinceIndex] : '选择省份'}}
-            </view>
+          <picker class="half" mode="selector" range="{{provinces}}" value="{{originProvinceIndex}}" bindchange="onOriginProvinceChange">
+            <view class="form-input">{{originProvinceIndex >= 0 ? provinces[originProvinceIndex] : '选择省份'}}</view>
           </picker>
-          <picker class="half" mode="selector" range="{{originCities}}" range-key="name" disabled="{{originProvinceIndex < 0}}" bindchange="onOriginCityChange">
+          <picker class="half" mode="selector" range="{{originCities}}" range-key="name" value="{{originCityIndex}}" disabled="{{originProvinceIndex < 0}}" bindchange="onOriginCityChange">
             <view class="form-input {{originProvinceIndex < 0 ? 'picker-disabled' : ''}}">
               {{originCityIndex >= 0 ? originCities[originCityIndex].name : '选择城市'}}
             </view>
           </picker>
         </view>
       </view>
+      <view class="form-item">
+        <label class="form-label">起点详细地址</label>
+        <input class="form-input" maxlength="200" placeholder="可选，如：白云区物流园" value="{{originAddress}}" bindinput="onOriginAddressInput" />
+      </view>
+      <view class="form-row">
+        <view class="form-item half">
+          <label class="form-label">装货联系人</label>
+          <input class="form-input" maxlength="30" placeholder="可选" value="{{loadingContactName}}" bindinput="onLoadingContactNameInput" />
+        </view>
+        <view class="form-item half">
+          <label class="form-label">装货联系电话</label>
+          <input class="form-input" type="number" maxlength="20" placeholder="可选" value="{{loadingContactPhone}}" bindinput="onLoadingContactPhoneInput" />
+        </view>
+      </view>
 
       <view class="form-item">
         <label class="form-label form-label-required">终点</label>
         <view class="form-row">
-          <picker class="half" mode="selector" range="{{provinces}}" bindchange="onDestProvinceChange">
-            <view class="form-input">
-              {{destProvinceIndex >= 0 ? provinces[destProvinceIndex] : '选择省份'}}
-            </view>
+          <picker class="half" mode="selector" range="{{provinces}}" value="{{destProvinceIndex}}" bindchange="onDestProvinceChange">
+            <view class="form-input">{{destProvinceIndex >= 0 ? provinces[destProvinceIndex] : '选择省份'}}</view>
           </picker>
-          <picker class="half" mode="selector" range="{{destCities}}" range-key="name" disabled="{{destProvinceIndex < 0}}" bindchange="onDestCityChange">
+          <picker class="half" mode="selector" range="{{destCities}}" range-key="name" value="{{destCityIndex}}" disabled="{{destProvinceIndex < 0}}" bindchange="onDestCityChange">
             <view class="form-input {{destProvinceIndex < 0 ? 'picker-disabled' : ''}}">
               {{destCityIndex >= 0 ? destCities[destCityIndex].name : '选择城市'}}
             </view>
           </picker>
+        </view>
+      </view>
+      <view class="form-item">
+        <label class="form-label">终点详细地址</label>
+        <input class="form-input" maxlength="200" placeholder="可选，如：长沙县配送中心" value="{{destAddress}}" bindinput="onDestAddressInput" />
+      </view>
+      <view class="form-row">
+        <view class="form-item half">
+          <label class="form-label">卸货联系人</label>
+          <input class="form-input" maxlength="30" placeholder="可选" value="{{unloadingContactName}}" bindinput="onUnloadingContactNameInput" />
+        </view>
+        <view class="form-item half">
+          <label class="form-label">卸货联系电话</label>
+          <input class="form-input" type="number" maxlength="20" placeholder="可选" value="{{unloadingContactPhone}}" bindinput="onUnloadingContactPhoneInput" />
         </view>
       </view>
 
@@ -84,34 +76,97 @@
       </view>
     </view>
 
+    <!-- 分组 2：货物与车型要求 -->
     <view class="card">
-      <view class="section-title">定价信息</view>
+      <view class="section-title">2. 货物与车型要求</view>
       <view class="form-item">
-        <label class="form-label form-label-required">定价方式</label>
-        <picker mode="selector" range="{{pricingTypes}}" value="{{pricingTypeIndex}}" bindchange="onPricingTypeChange">
-          <view class="form-input">{{pricingTypes[pricingTypeIndex]}}</view>
-        </picker>
+        <label class="form-label form-label-required">货源标题</label>
+        <input class="form-input" maxlength="50" placeholder="如：广州→长沙 普货整车运输" value="{{freightTitle}}" bindinput="onTitleInput" />
       </view>
-
-      <view class="form-item" wx:if="{{pricingTypeIndex !== 1}}">
-        <label class="form-label form-label-required">期望价格（元）</label>
-        <input class="form-input" type="digit" placeholder="一口价需填写" value="{{expectedPrice}}" bindinput="onExpectedPriceInput" />
+      <view class="form-item">
+        <label class="form-label form-label-required">货物名称</label>
+        <input class="form-input" maxlength="50" placeholder="如：日用百货" value="{{cargoName}}" bindinput="onCargoNameInput" />
       </view>
+      <view class="form-item">
+        <label class="form-label">货物描述与备注</label>
+        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{cargoDescription}}" bindinput="onDescriptionInput" />
+      </view>
+      <view class="form-row">
+        <view class="form-item half">
+          <label class="form-label">重量（吨）</label>
+          <input class="form-input" type="digit" placeholder="可选" value="{{weight}}" bindinput="onWeightInput" />
+        </view>
+        <view class="form-item half">
+          <label class="form-label">体积（方）</label>
+          <input class="form-input" type="digit" placeholder="可选" value="{{volume}}" bindinput="onVolumeInput" />
+        </view>
+      </view>
+      <view class="form-row">
+        <view class="form-item half">
+          <label class="form-label">件数</label>
+          <input class="form-input" type="number" placeholder="可选" value="{{quantity}}" bindinput="onQuantityInput" />
+        </view>
+        <view class="form-item half">
+          <label class="form-label">要求车型</label>
+          <picker mode="selector" range="{{vehicleTypes}}" value="{{requiredVehicleTypeIndex + 1}}" bindchange="onRequiredVehicleTypeChange">
+            <view class="form-input">{{requiredVehicleTypeText}}</view>
+          </picker>
+        </view>
+      </view>
+      <view class="form-item">
+        <label class="form-label">要求车长（米）</label>
+        <input class="form-input" type="digit" placeholder="可选，如：9.6" value="{{requiredVehicleLength}}" bindinput="onRequiredVehicleLengthInput" />
+      </view>
+    </view>
 
+    <!-- 分组 3：运费与备注 -->
+    <view class="card">
+      <view class="section-title">3. 运费与备注</view>
+      <view class="form-item">
+        <label class="form-label form-label-required">期望运费（元）</label>
+        <input class="form-input" type="digit" placeholder="请输入期望运费" value="{{expectedPrice}}" bindinput="onExpectedPriceInput" />
+      </view>
+      <view class="form-hint">可议价：司机可自由报价，期望运费作为参考</view>
       <view class="form-item">
         <label class="form-label">有效期至</label>
         <picker mode="date" value="{{expiryDate}}" bindchange="onExpiryDateChange">
           <view class="form-input">{{expiryDate ? expiryDate : '可选，默认长期有效'}}</view>
         </picker>
       </view>
+    </view>
 
-      <view class="form-hint">定价方式为「司机报价」时无需填写期望价格</view>
+    <!-- 分组 4：可见性与附件 -->
+    <view class="card">
+      <view class="section-title">4. 可见性与附件</view>
+      <view class="form-item">
+        <label class="form-label form-label-required">可见范围</label>
+        <picker mode="selector" range="{{visibilityTypes}}" value="{{visibilityIndex}}" bindchange="onVisibilityChange">
+          <view class="form-input">{{visibilityTypes[visibilityIndex]}}</view>
+        </picker>
+      </view>
+      <view class="form-item" wx:if="{{visibilityIndex > 0}}">
+        <label class="form-label form-label-required">指定司机档案 ID</label>
+        <input class="form-input" placeholder="多个 ID 用逗号分隔（与 Web 端一致）" value="{{targetDriverIds}}" bindinput="onTargetDriverIdsInput" />
+        <view class="form-hint">发布成功后按填写的司机档案 ID 添加指定名单</view>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label">货物图片（最多 {{3}} 张）</label>
+        <view class="attachment-grid">
+          <view class="attachment-item" wx:for="{{attachments}}" wx:key="path">
+            <image class="attachment-img" src="{{item.path}}" mode="aspectFill" />
+            <view class="attachment-remove" data-index="{{index}}" bindtap="removeAttachment">×</view>
+          </view>
+          <view class="attachment-add" wx:if="{{attachments.length < 3}}" bindtap="chooseAttachments">+ 添加图片</view>
+        </view>
+      </view>
     </view>
 
     <view class="submit-area">
-      <button class="btn-primary" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">发布货源</button>
+      <button class="btn-plain" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSaveDraft">保存草稿</button>
+      <button class="btn-primary" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">确认并自行上架</button>
     </view>
   </block>
 
-  <custom-tabbar id="tabbar" active="publish" />
+  <custom-tabbar id="tabbar" active="shipper-home" />
 </view>

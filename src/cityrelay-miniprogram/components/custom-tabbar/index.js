@@ -1,15 +1,14 @@
 // 自绘底部导航：双端 Tab 集合按登录态与身份动态渲染。
 // 货主端 / 司机端 / 未登录态三套集合；Tab 切换用 redirectTo 保持层级。
 // 说明：司机端「我的报价」Tab 由变更 miniprogram-driver-pages 提供独立页面，
-// 当前临时指向货源大厅；货主端「发货」Tab 由变更 miniprogram-shipper-pages
-// 提供工作台页面，当前临时指向发布货源页。
+// 当前临时指向货源大厅。
 
 const role = require('../../utils/role')
 const token = require('../../utils/token')
 
 const TAB_SETS = {
   shipper: [
-    { key: 'publish', text: '发货', path: '/pages/publish/publish' },
+    { key: 'shipper-home', text: '发货', path: '/pages/shipper/home' },
     { key: 'mine-freights', text: '我的货源', path: '/pages/freight/mine' },
     { key: 'deals', text: '撮合成交', path: '/pages/deal/mine' },
     { key: 'profile', text: '我的', path: '/pages/profile/profile' }

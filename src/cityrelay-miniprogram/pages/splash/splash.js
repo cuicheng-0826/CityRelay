@@ -22,11 +22,11 @@ Page({
     if (loggedIn) {
       const currentRole = role.getRole()
       const driverAvailable = role.getDriverAvailable()
-      // 司机端首页 = 货源大厅（Tab 1）；货主端首页 = 发货（Tab 1，临时由发布货源页承载）。
+      // 司机端首页 = 货源大厅（Tab 1）；货主端首页 = 发货（Tab 1，货主工作台）。
       if (currentRole === 'driver' && driverAvailable !== false) {
         target = '/pages/index/index'
       } else {
-        target = '/pages/publish/publish'
+        target = '/pages/shipper/home'
       }
     }
 

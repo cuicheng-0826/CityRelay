@@ -19,6 +19,23 @@ const VisibilityTypeLabels = { 1: '公开可见', 2: '仅指定司机可见', 3:
 const QuotationStatus = { PendingShipperConfirmation: 1, Negotiating: 2, Accepted: 3, Rejected: 4, Withdrawn: 5, Invalidated: 6, Dealed: 7 }
 const QuotationStatusLabels = { 1: '待货主确认', 2: '议价中', 3: '已接受', 4: '已拒绝', 5: '已撤回', 6: '已失效', 7: '已成交' }
 
+// 报价历史动作类型（1/2/4 为司机方出价，3 为货主方出价）。
+const QuotationActionTypeLabels = {
+  1: '司机提交报价',
+  2: '司机修改报价',
+  3: '货主发起议价',
+  4: '司机提出新金额',
+  5: '货主接受报价',
+  6: '货主拒绝报价',
+  7: '司机撤回报价',
+  8: '系统使报价失效',
+  9: '系统完成成交',
+  10: '司机接受货主议价'
+}
+
+const FreightAttachmentType = { CargoImage: 1, OtherAttachment: 2 }
+const FreightAttachmentTypeLabels = { 1: '货物图片', 2: '其他资料' }
+
 const DealStatus = { Active: 1, ClosePending: 2, Cancelled: 3, Closed: 4 }
 const DealStatusLabels = { 1: '生效中', 2: '解除待确认', 3: '已取消', 4: '已关闭' }
 
@@ -67,6 +84,9 @@ module.exports = {
   VisibilityTypeLabels,
   QuotationStatus,
   QuotationStatusLabels,
+  QuotationActionTypeLabels,
+  FreightAttachmentType,
+  FreightAttachmentTypeLabels,
   DealStatus,
   DealStatusLabels,
   DriverAuditStatus,

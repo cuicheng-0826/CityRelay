@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "货主工作台",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "custom-tabbar": "/components/custom-tabbar/index"
+  }
+}

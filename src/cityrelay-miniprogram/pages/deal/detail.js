@@ -1,9 +1,17 @@
-// 成交详情：快照信息、历史记录、解除申请（生效中）与解除申请撤销处理。
+// 成交详情单据化：成交横幅、固化快照、撮合流程时间线、解除申请原因多选映射。
+// 后端成交详情不含明文联系方式与装卸地址解密端点，电话一键拨打按降级处理（不展示）。
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const enums = require('../../utils/enums')
 const regions = require('../../utils/regions')
 const fmt = require('../../utils/format')
+
+const CLOSE_REASON_OPTIONS = [
+  '司机电话未接通无法对接',
+  '双方行程变更取消发货',
+  '货物与描述不一致',
+  '其他原因'
+]
 
 Page({
   data: {
@@ -20,14 +28,18 @@ Page({
     volumeText: '',
     quantityText: '',
     loadingTimeText: '',
+    vehicleTypeLabel: '',
+    vehicleLengthText: '',
+    requiredVehicleTypeLabel: '',
     acceptedText: '',
     closeRequestText: '',
     closedText: '',
-    // 历史记录
+    // 撮合流程时间线（按创建时间正序）
     records: [],
     // 解除申请弹层
     showCloseForm: false,
-    closeReason: '',
+    closeReasonOptions: [],
+    closeRemark: '',
     submitting: false
   },
 
@@ -59,6 +71,11 @@ Page({
           volumeText: deal.volumeSnapshot == null ? '-' : deal.volumeSnapshot + ' 方',
           quantityText: deal.quantitySnapshot == null ? '-' : String(deal.quantitySnapshot),
           loadingTimeText: this.buildLoadingTimeText(deal),
+          vehicleTypeLabel: enums.labelOf(enums.VehicleTypeLabels, deal.vehicleTypeSnapshot),
+          vehicleLengthText: deal.vehicleLengthSnapshot == null ? '-' : deal.vehicleLengthSnapshot + ' 米',
+          requiredVehicleTypeLabel: deal.requiredVehicleTypeSnapshot
+            ? enums.labelOf(enums.VehicleTypeLabels, deal.requiredVehicleTypeSnapshot)
+            : '不限',
           acceptedText: fmt.formatDateTime(deal.acceptedAt),
           closeRequestText: deal.closeRequestedAt ? fmt.formatDateTime(deal.closeRequestedAt) : '',
           closedText: deal.closedAt ? fmt.formatDateTime(deal.closedAt) : '',
@@ -68,7 +85,7 @@ Page({
       })
       .catch((err) => {
         this.setData({ loading: false, loadError: true })
-        if (err && err.status === 401) {
+        if (err && err.status === 401 && !token.isLoggedIn()) {
           wx.navigateTo({ url: '/pages/auth/login' })
         }
       })
@@ -84,57 +101,78 @@ Page({
   loadRecords() {
     api.getDealRecordsApi(this.data.dealId)
       .then((records) => {
-        const mapped = records.map((r) => ({
+        const mapped = (records || []).map((r) => ({
           id: r.id,
           actionLabel: enums.labelOf(RECORD_ACTION_LABELS, r.actionType),
           statusLabel: r.currentDealStatus ? enums.labelOf(enums.DealStatusLabels, r.currentDealStatus) : '',
           remark: r.remark,
           reason: r.reason,
           timeText: fmt.formatDateTime(r.createdAt)
-        }))
+        })).sort((a, b) => String(a.timeText).localeCompare(String(b.timeText)))
         this.setData({ records: mapped })
       })
       .catch(() => {})
   },
 
-  // 申请解除成交（仅生效中允许）。
+  // ===== 解除申请表单（原因多选映射为文本） =====
+
   openCloseForm() {
-    this.setData({ showCloseForm: true, closeReason: '' })
+    this.setData({
+      showCloseForm: true,
+      closeReasonOptions: CLOSE_REASON_OPTIONS.map((text) => ({ text, checked: false })),
+      closeRemark: ''
+    })
   },
 
   closeCloseForm() {
     this.setData({ showCloseForm: false })
   },
 
-  onCloseReasonInput(e) {
-    this.setData({ closeReason: e.detail.value })
+  toggleCloseReason(e) {
+    const index = Number(e.currentTarget.dataset.index)
+    const options = this.data.closeReasonOptions.slice()
+    options[index].checked = !options[index].checked
+    this.setData({ closeReasonOptions: options })
+  },
+
+  onCloseRemarkInput(e) {
+    this.setData({ closeRemark: e.detail.value })
   },
 
   submitCloseRequest() {
-    if (this.data.submitting) {
+    if (this.data.submitting) return
+    const selected = this.data.closeReasonOptions.filter((o) => o.checked).map((o) => o.text)
+    if (selected.length === 0) {
+      wx.showToast({ title: '请至少选择一项解除原因', icon: 'none' })
       return
     }
-    const reason = this.data.closeReason.trim()
-    if (!reason) {
-      wx.showToast({ title: '请填写解除原因', icon: 'none' })
+    const reason = selected.join('；')
+    const remark = this.data.closeRemark.trim()
+    if (reason.length > 500) {
+      wx.showToast({ title: '解除原因不能超过 500 字', icon: 'none' })
       return
     }
-    if (reason.length > 200) {
-      wx.showToast({ title: '解除原因不能超过 200 字', icon: 'none' })
+    if (remark.length > 500) {
+      wx.showToast({ title: '详细说明不能超过 500 字', icon: 'none' })
       return
     }
 
-    this.setData({ submitting: true })
-    api.requestDealCloseApi(this.data.dealId, { reason: reason })
-      .then(() => {
-        wx.showToast({ title: '解除申请已提交', icon: 'success' })
-        this.setData({ showCloseForm: false })
-        this.loadDetail()
-      })
-      .catch(() => {})
-      .then(() => {
-        this.setData({ submitting: false })
-      })
+    wx.showModal({
+      title: '确认提交解除申请',
+      content: '提交后进入待确认状态或按平台规则自动确认，是否继续？',
+      success: (res) => {
+        if (!res.confirm) return
+        this.setData({ submitting: true })
+        api.requestDealCloseApi(this.data.dealId, { reason, remark: remark || null })
+          .then(() => {
+            wx.showToast({ title: '解除申请已提交', icon: 'success' })
+            this.setData({ showCloseForm: false })
+            this.loadDetail()
+          })
+          .catch(() => {})
+          .then(() => this.setData({ submitting: false }))
+      }
+    })
   },
 
   goFreightDetail() {
