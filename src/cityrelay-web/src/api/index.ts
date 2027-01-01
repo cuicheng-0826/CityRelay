@@ -27,6 +27,8 @@ import type {
   PendingDriverAuditPageDto,
   DriverAuditToggleStateDto,
   AutoApprovePendingResultDto,
+  DriverCertificateToggleStateDto,
+  AutoApprovePendingCertificatesResultDto,
   PendingVehicleAuditPageDto,
   PendingVehicleCertificateAuditPageDto,
   VehicleCertificateDto,
@@ -217,6 +219,16 @@ export function getDriverCertificateApi(certificateId: number): Promise<DriverCe
 
 export function getDriverCertificatesApi(driverId: number): Promise<DriverCertificateListDto> {
   return get<DriverCertificateListDto>(`/api/driver-certificates/drivers/${driverId}`)
+}
+
+export function getDriverCertificateAuditToggleApi(): Promise<DriverCertificateToggleStateDto> {
+  return get<DriverCertificateToggleStateDto>('/api/driver-certificates/toggle')
+}
+
+export function autoApprovePendingDriverCertificatesApi(): Promise<AutoApprovePendingCertificatesResultDto> {
+  return post<AutoApprovePendingCertificatesResultDto>(
+    '/api/driver-certificates/auto-approve-pending'
+  )
 }
 
 // ===== 车辆 =====

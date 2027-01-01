@@ -6,6 +6,25 @@
     </div>
 
     <el-alert
+      v-if="manualAuditEnabled === false"
+      type="info"
+      :closable="false"
+      style="margin-bottom: 12px"
+      title="司机证件无需人工审核：新提交的司机证件将自动审核通过"
+    >
+      <el-button
+        v-if="pendingCount > 0"
+        type="warning"
+        size="small"
+        :loading="autoApproving"
+        style="margin-left: 12px"
+        @click="autoApproveAll"
+      >
+        一键自动通过全部待审核（{{ pendingCount }}）
+      </el-button>
+    </el-alert>
+
+    <el-alert
       type="info"
       :closable="false"
       title="证件号码为密文存储，手机号仅支持完整号码精确查询；列表包含历史版本，仅当前版本且待审核的证件可执行审核。"
@@ -244,10 +263,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   approveDriverCertificateAuditApi,
+  autoApprovePendingDriverCertificatesApi,
   getAdminDriverCertificatesApi,
+  getDriverCertificateAuditToggleApi,
   rejectDriverCertificateAuditApi
 } from '@/api'
 import type { AdminDriverCertificateListItemDto } from '@/types/models'
@@ -266,6 +287,9 @@ const pageSize = ref(20)
 const total = ref(0)
 const sortBy = ref('')
 const sortOrder = ref<'asc' | 'desc' | ''>('')
+const manualAuditEnabled = ref<boolean | null>(null)
+const pendingCount = ref(0)
+const autoApproving = ref(false)
 
 const filters = reactive({
   driverName: '',
@@ -287,7 +311,47 @@ const reviewTitle = computed(() =>
   reviewApproving.value ? '审核通过司机证件' : '审核拒绝司机证件'
 )
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadToggle()
+})
+
+async function loadToggle(): Promise<void> {
+  try {
+    const state = await getDriverCertificateAuditToggleApi()
+    manualAuditEnabled.value = state.manualAuditEnabled
+    pendingCount.value = state.pendingCount
+  } catch {
+    manualAuditEnabled.value = null
+    pendingCount.value = 0
+  }
+}
+
+async function autoApproveAll(): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      '确认将当前全部待审核司机证件自动通过吗？该操作不可撤销。',
+      '一键自动通过',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  autoApproving.value = true
+  try {
+    const result = await autoApprovePendingDriverCertificatesApi()
+    if (result.approvedCount === 0) {
+      ElMessage.info('当前没有待审核的司机证件')
+    } else {
+      ElMessage.success(`已自动通过 ${result.approvedCount} 条待审核司机证件`)
+    }
+    await load()
+  } catch {
+    // 已统一提示。
+  } finally {
+    autoApproving.value = false
+  }
+}
 
 async function load(): Promise<void> {
   loading.value = true
@@ -317,6 +381,7 @@ async function load(): Promise<void> {
   } finally {
     loading.value = false
   }
+  await loadToggle()
 }
 
 function search(): void {

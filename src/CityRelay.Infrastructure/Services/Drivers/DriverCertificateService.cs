@@ -8,6 +8,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Audits;
+using CityRelay.Infrastructure.Services.Configs;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Drivers;
@@ -15,6 +16,8 @@ namespace CityRelay.Infrastructure.Services.Drivers;
 /// <summary>
 /// 司机证件管理服务实现（DB04）。
 /// 证件审核要求操作人持有 DRIVER_AUDIT 权限。
+/// 人工审核开关（DRIVER_CERTIFICATE_MANUAL_AUDIT_ENABLED）未启用时（默认状态），
+/// 提交审核免人工审核自动审核通过。
 /// </summary>
 public sealed class DriverCertificateService : IDriverCertificateService
 {
@@ -29,18 +32,26 @@ public sealed class DriverCertificateService : IDriverCertificateService
     /// </summary>
     public const string AutoVoidAuditRemark = "提交新版本，老版本自动作废";
 
+    /// <summary>
+    /// 人工审核未启用时自动通过的固定审核意见。
+    /// </summary>
+    public const string AutoApproveAuditRemark = "无需人工审核，系统自动通过";
+
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _cryptoService;
     private readonly AuditLogWriter _auditLogWriter;
+    private readonly SystemConfigurationReader _configurationReader;
 
     public DriverCertificateService(
         CityRelayDbContext dbContext,
         SecurityCryptoService cryptoService,
-        AuditLogWriter auditLogWriter)
+        AuditLogWriter auditLogWriter,
+        SystemConfigurationReader configurationReader)
     {
         _dbContext = dbContext;
         _cryptoService = cryptoService;
         _auditLogWriter = auditLogWriter;
+        _configurationReader = configurationReader;
     }
 
     public async Task<long> CreateAsync(
@@ -441,6 +452,11 @@ public sealed class DriverCertificateService : IDriverCertificateService
                 nameof(rowVersion));
         }
 
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
         var certificate = await _dbContext.DriverCertificates
             .Include(x => x.Driver)
             .SingleOrDefaultAsync(
@@ -472,11 +488,29 @@ public sealed class DriverCertificateService : IDriverCertificateService
                 "司机证件已被其他操作修改，请刷新后重试。");
         }
 
-        certificate.CertificateStatus = DriverCertificateStatus.Pending;
-        certificate.AuditedByUserId = null;
-        certificate.AuditedAt = null;
-        certificate.AuditRemark = null;
-        certificate.UpdatedAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        var manualAuditEnabled =
+            await _configurationReader.IsDriverCertificateManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (!manualAuditEnabled)
+        {
+            // 人工审核未启用（默认状态）：提交即自动审核通过，
+            // 不经过待审核态，主表更新在同一事务内完成。
+            certificate.CertificateStatus = DriverCertificateStatus.Approved;
+            certificate.AuditRemark = AutoApproveAuditRemark;
+            certificate.AuditedByUserId = null;
+            certificate.AuditedAt = now;
+            certificate.UpdatedAt = now;
+        }
+        else
+        {
+            certificate.CertificateStatus = DriverCertificateStatus.Pending;
+            certificate.AuditedByUserId = null;
+            certificate.AuditedAt = null;
+            certificate.AuditRemark = null;
+            certificate.UpdatedAt = now;
+        }
 
         try
         {
@@ -487,6 +521,8 @@ public sealed class DriverCertificateService : IDriverCertificateService
             throw new DbUpdateConcurrencyException(
                 "司机证件已被其他操作修改，请刷新后重试。");
         }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task ApproveAsync(
@@ -594,6 +630,99 @@ public sealed class DriverCertificateService : IDriverCertificateService
             Items = certificates
                 .Select(MapToDto)
                 .ToList()
+        };
+    }
+
+    public async Task<DriverCertificateToggleStateDto> GetToggleStateAsync(
+        long auditorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureDriverAuditPermissionAsync(
+            auditorUserId,
+            "查询司机证件审核开关状态",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsDriverCertificateManualAuditEnabledAsync(
+                cancellationToken);
+
+        var pendingCount = await _dbContext.DriverCertificates
+            .AsNoTracking()
+            .CountAsync(
+                x =>
+                    x.IsCurrent &&
+                    x.CertificateStatus == DriverCertificateStatus.Pending,
+                cancellationToken);
+
+        return new DriverCertificateToggleStateDto
+        {
+            ManualAuditEnabled = manualAuditEnabled,
+            PendingCount = pendingCount
+        };
+    }
+
+    public async Task<AutoApprovePendingCertificatesResultDto> AutoApprovePendingAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureDriverAuditPermissionAsync(
+            operatorUserId,
+            "一键自动通过待审核司机证件",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsDriverCertificateManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (manualAuditEnabled)
+        {
+            throw new InvalidOperationException(
+                "人工审核开关开启时不能批量自动通过。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        // 仅处理当前版本待审核证件；历史版本不允许审核，保持不变。
+        var pendingCertificates = await _dbContext.DriverCertificates
+            .Where(x =>
+                x.IsCurrent &&
+                x.CertificateStatus == DriverCertificateStatus.Pending)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+
+        foreach (var certificate in pendingCertificates)
+        {
+            certificate.CertificateStatus = DriverCertificateStatus.Approved;
+            certificate.AuditRemark = AutoApproveAuditRemark;
+            certificate.AuditedByUserId = null;
+            certificate.AuditedAt = now;
+            certificate.UpdatedAt = now;
+        }
+
+        _auditLogWriter.Add(new AuditLogEntry
+        {
+            ActorUserId = operatorUserId,
+            ActorType = AuditOperatorType.PlatformAdmin,
+            ModuleCode = AuditLogCodes.Modules.Driver,
+            ActionCode = AuditLogCodes.Actions.DriverCertificateAuditAutoApprove,
+            ResourceType = AuditLogCodes.ResourceTypes.Driver,
+            ResourceId = null,
+            ActionResult = AuditActionResult.Success,
+            ActionSummary = $"人工审核未启用，一键自动通过 {pendingCertificates.Count} 条待审核司机证件。"
+        });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new AutoApprovePendingCertificatesResultDto
+        {
+            ApprovedCount = pendingCertificates.Count
         };
     }
 

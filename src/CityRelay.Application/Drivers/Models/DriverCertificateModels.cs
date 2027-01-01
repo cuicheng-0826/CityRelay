@@ -148,3 +148,31 @@ public sealed class DriverCertificateListDto
     public IReadOnlyList<DriverCertificateDto> Items { get; init; }
         = Array.Empty<DriverCertificateDto>();
 }
+
+/// <summary>
+/// 司机证件人工审核开关状态。
+/// </summary>
+public sealed class DriverCertificateToggleStateDto
+{
+    /// <summary>
+    /// 人工审核是否开启。
+    /// false 表示自动审核通过（默认状态）。
+    /// </summary>
+    public bool ManualAuditEnabled { get; init; }
+
+    /// <summary>
+    /// 当前版本且处于待审核状态的证件数量。
+    /// </summary>
+    public int PendingCount { get; init; }
+}
+
+/// <summary>
+/// 一键自动通过存量待审核司机证件结果。
+/// </summary>
+public sealed class AutoApprovePendingCertificatesResultDto
+{
+    /// <summary>
+    /// 本次自动通过的证件数量。
+    /// </summary>
+    public int ApprovedCount { get; init; }
+}

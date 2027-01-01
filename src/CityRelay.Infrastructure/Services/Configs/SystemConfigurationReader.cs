@@ -18,6 +18,13 @@ public sealed class SystemConfigurationReader
     public const string DriverProfileManualAuditKey =
         "DRIVER_PROFILE_MANUAL_AUDIT_ENABLED";
 
+    /// <summary>
+    /// 司机证件人工审核开关键的配置键。
+    /// true=提交后需人工审核；false 或未配置=提交后系统自动审核通过（默认）。
+    /// </summary>
+    public const string DriverCertificateManualAuditKey =
+        "DRIVER_CERTIFICATE_MANUAL_AUDIT_ENABLED";
+
     private readonly CityRelayDbContext _dbContext;
 
     public SystemConfigurationReader(CityRelayDbContext dbContext)
@@ -30,13 +37,35 @@ public sealed class SystemConfigurationReader
     /// 默认状态为关闭（自动审核通过）：配置行不存在、IsEnabled 为 false、
     /// 取值为 false/0 或无法解析时返回 false；仅取值为 true/1 且启用时返回 true。
     /// </summary>
-    public async Task<bool> IsDriverProfileManualAuditEnabledAsync(
+    public Task<bool> IsDriverProfileManualAuditEnabledAsync(
         CancellationToken cancellationToken = default)
+    {
+        return IsBooleanSwitchEnabledAsync(
+            DriverProfileManualAuditKey,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 读取司机证件人工审核开关。
+    /// 默认状态为关闭（自动审核通过）：配置行不存在、IsEnabled 为 false、
+    /// 取值为 false/0 或无法解析时返回 false；仅取值为 true/1 且启用时返回 true。
+    /// </summary>
+    public Task<bool> IsDriverCertificateManualAuditEnabledAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return IsBooleanSwitchEnabledAsync(
+            DriverCertificateManualAuditKey,
+            cancellationToken);
+    }
+
+    private async Task<bool> IsBooleanSwitchEnabledAsync(
+        string configKey,
+        CancellationToken cancellationToken)
     {
         var value = await _dbContext.SystemConfigurations
             .AsNoTracking()
             .Where(x =>
-                x.ConfigKey == DriverProfileManualAuditKey
+                x.ConfigKey == configKey
                 && x.IsEnabled)
             .Select(x => x.ConfigValue)
             .SingleOrDefaultAsync(cancellationToken);

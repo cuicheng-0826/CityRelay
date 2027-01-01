@@ -78,4 +78,20 @@ public interface IDriverCertificateService
         long userId,
         long driverId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询司机证件人工审核开关状态与当前待审核数量。
+    /// 要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    Task<DriverCertificateToggleStateDto> GetToggleStateAsync(
+        long auditorUserId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 一键自动通过全部存量待审核司机证件（仅当前版本）。
+    /// 仅当人工审核开关未启用时允许执行；要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    Task<AutoApprovePendingCertificatesResultDto> AutoApprovePendingAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default);
 }

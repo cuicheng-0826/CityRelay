@@ -404,7 +404,16 @@ async function submitAudit(row: DriverCertificateDto): Promise<void> {
   try {
     await submitDriverCertificateAuditApi(row.id, row.rowVersion)
     await loadCertificates()
-    ElMessage.success('已提交审核')
+    const updated = certificates.value.find((item) => item.id === row.id)
+    if (
+      updated &&
+      updated.certificateStatus === DriverCertificateStatus.Approved &&
+      updated.auditedByUserId === null
+    ) {
+      ElMessage.success('已提交，证件已自动审核通过')
+    } else {
+      ElMessage.success('已提交审核')
+    }
   } catch {
     // 已统一提示。
   }

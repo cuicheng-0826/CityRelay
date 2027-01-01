@@ -1,9 +1,12 @@
 using CityRelay.Application.Drivers.Models;
+using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Infrastructure;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.IntegrationTests.Infrastructure;
 using CityRelay.IntegrationTests.Rbac;
@@ -28,7 +31,33 @@ public sealed class DriverCertificateServiceTests
             dbContext,
             new SecurityCryptoService(
                 Options.Create(new SecurityOptions())),
-            RbacTestHelper.CreateAuditWriter(dbContext));
+            RbacTestHelper.CreateAuditWriter(dbContext),
+            new SystemConfigurationReader(dbContext));
+    }
+
+    /// <summary>
+    /// 播种司机证件人工审核开关键（true=按人工审核流程）。
+    /// </summary>
+    private static async Task SeedManualAuditAsync(
+        CityRelayDbContext dbContext,
+        string configValue = "true",
+        bool isEnabled = true)
+    {
+        var now = DateTime.UtcNow;
+
+        dbContext.SystemConfigurations.Add(new SystemConfiguration
+        {
+            ConfigKey = SystemConfigurationReader.DriverCertificateManualAuditKey,
+            ConfigValue = configValue,
+            ConfigGroup = "AUDIT",
+            ConfigDescription = "司机证件人工审核开关",
+            IsEnabled = isEnabled,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
     }
 
     private static async Task<long> CreateUserAsync(
@@ -487,6 +516,8 @@ public sealed class DriverCertificateServiceTests
 
         dbContext.ChangeTracker.Clear();
 
+        await SeedManualAuditAsync(dbContext);
+
         // 提交审核。
         await service.SubmitAuditAsync(
             userId,
@@ -552,6 +583,8 @@ public sealed class DriverCertificateServiceTests
             });
 
         dbContext.ChangeTracker.Clear();
+
+        await SeedManualAuditAsync(dbContext);
 
         await service.SubmitAuditAsync(
             userId,
@@ -811,6 +844,8 @@ public sealed class DriverCertificateServiceTests
                 CertificateNumber = "110101199001018888"
             });
 
+        await SeedManualAuditAsync(dbContext);
+
         // 提交审核使原版本进入待审核。
         await service.SubmitAuditAsync(
             userId,
@@ -899,6 +934,8 @@ public sealed class DriverCertificateServiceTests
                 CertificateNumber = "110101199001011234"
             });
 
+        await SeedManualAuditAsync(dbContext);
+
         await service.SubmitAuditAsync(
             userId,
             certificateId,
@@ -938,5 +975,465 @@ public sealed class DriverCertificateServiceTests
             oldVersion.CertificateStatus);
         Assert.AreEqual("材料齐全", oldVersion.AuditRemark);
         Assert.AreEqual(auditorUserId, oldVersion.AuditedByUserId);
+    }
+
+    private static async Task<long> CreateCertificateDirectAsync(
+        CityRelayDbContext dbContext,
+        long driverId,
+        DriverCertificateType certificateType,
+        DriverCertificateStatus status,
+        bool isCurrent = true,
+        string? auditRemark = null,
+        long? auditedByUserId = null)
+    {
+        var now = DateTime.UtcNow;
+
+        var certificate = new Domain.Entities.Drivers.DriverCertificate
+        {
+            CertificateNo = Guid.NewGuid().ToString("N"),
+            DriverId = driverId,
+            CertificateType = certificateType,
+            IsCurrent = isCurrent,
+            CertificateStatus = status,
+            AuditRemark = auditRemark,
+            AuditedByUserId = auditedByUserId,
+            AuditedAt = auditedByUserId.HasValue || auditRemark is not null
+                ? now
+                : null,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        dbContext.DriverCertificates.Add(certificate);
+        await dbContext.SaveChangesAsync();
+
+        return certificate.Id;
+    }
+
+    /// <summary>
+    /// 人工审核开关默认关闭（无配置）：提交审核直接自动通过，
+    /// 写入固定意见与空审核人，且有效证件即时满足证件有效判定。
+    /// </summary>
+    [TestMethod]
+    public async Task SubmitAudit_WhenManualAuditDisabledByDefault_ShouldAutoApproveImmediately()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, userId);
+
+        var certificateId = await service.CreateAsync(
+            userId,
+            driverId,
+            new CreateDriverCertificateRequest
+            {
+                CertificateType = DriverCertificateType.IdentityCard,
+                CertificateNumber = "110101199001011234",
+                ExpiryDate = new DateOnly(2030, 1, 1)
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.SubmitAuditAsync(
+            userId,
+            certificateId,
+            await GetCertificateRowVersionAsync(dbContext, certificateId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var certificate = await dbContext.DriverCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.AreEqual(
+            DriverCertificateStatus.Approved,
+            certificate.CertificateStatus);
+        Assert.AreEqual(
+            DriverCertificateService.AutoApproveAuditRemark,
+            certificate.AuditRemark);
+        Assert.IsNull(certificate.AuditedByUserId);
+        Assert.IsNotNull(certificate.AuditedAt);
+
+        // 自动通过且未过期的证件即时满足证件有效性判定。
+        Assert.IsTrue(DriverQualificationRules.IsCertificateEffective(
+            certificate.CertificateStatus,
+            certificate.ExpiryDate,
+            DateOnly.FromDateTime(DateTime.UtcNow)));
+    }
+
+    /// <summary>
+    /// 人工审核未启用时，被拒绝证件重新提交同样自动通过并覆盖为固定意见。
+    /// </summary>
+    [TestMethod]
+    public async Task SubmitAudit_WhenRejectedAndManualAuditDisabled_ShouldAutoApprove()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, userId);
+
+        var certificateId = await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.DrivingLicense,
+            DriverCertificateStatus.Rejected,
+            auditRemark: "照片模糊",
+            auditedByUserId: auditorUserId);
+
+        await service.SubmitAuditAsync(
+            userId,
+            certificateId,
+            await GetCertificateRowVersionAsync(dbContext, certificateId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var certificate = await dbContext.DriverCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.AreEqual(
+            DriverCertificateStatus.Approved,
+            certificate.CertificateStatus);
+        Assert.AreEqual(
+            DriverCertificateService.AutoApproveAuditRemark,
+            certificate.AuditRemark);
+        Assert.IsNull(certificate.AuditedByUserId);
+        Assert.IsNotNull(certificate.AuditedAt);
+    }
+
+    /// <summary>
+    /// 人工审核开关显式开启：提交审核进入待审核，等待人工审核。
+    /// </summary>
+    [TestMethod]
+    public async Task SubmitAudit_WhenManualAuditEnabled_ShouldEnterPending()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+        await SeedManualAuditAsync(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, userId);
+
+        var certificateId = await service.CreateAsync(
+            userId,
+            driverId,
+            new CreateDriverCertificateRequest
+            {
+                CertificateType = DriverCertificateType.IdentityCard,
+                CertificateNumber = "110101199001011234"
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        await service.SubmitAuditAsync(
+            userId,
+            certificateId,
+            await GetCertificateRowVersionAsync(dbContext, certificateId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var certificate = await dbContext.DriverCertificates
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.AreEqual(
+            DriverCertificateStatus.Pending,
+            certificate.CertificateStatus);
+        Assert.IsNull(certificate.AuditRemark);
+        Assert.IsNull(certificate.AuditedByUserId);
+        Assert.IsNull(certificate.AuditedAt);
+    }
+
+    /// <summary>
+    /// 开关状态查询：默认关闭；true 开启；非法值与禁用配置按默认关闭处理；
+    /// 待审核数量仅统计当前版本待审核证件。
+    /// </summary>
+    [TestMethod]
+    public async Task GetToggleState_ShouldReflectConfigurationAndPendingCount()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var otherOwnerUserId = await CreateUserAsync(dbContext, "另一司机");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, ownerUserId);
+        var otherDriverId = await CreateDriverAsync(dbContext, otherOwnerUserId);
+
+        // 当前版本待审核 ×2；历史版本待审核 ×1；未提交 ×1。
+        await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Pending);
+        await CreateCertificateDirectAsync(
+            dbContext,
+            otherDriverId,
+            DriverCertificateType.DrivingLicense,
+            DriverCertificateStatus.Pending);
+        await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.DrivingLicense,
+            DriverCertificateStatus.Pending,
+            isCurrent: false);
+        await CreateCertificateDirectAsync(
+            dbContext,
+            otherDriverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.NotSubmitted);
+
+        dbContext.ChangeTracker.Clear();
+
+        // 默认：无配置 → 人工审核关闭，待审核数量 2。
+        var state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+        Assert.AreEqual(2, state.PendingCount);
+
+        // 配置为 true → 人工审核开启。
+        await SeedManualAuditAsync(dbContext, "true");
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsTrue(state.ManualAuditEnabled);
+        Assert.AreEqual(2, state.PendingCount);
+
+        // 配置值非法 → 按默认关闭处理。
+        var config = await dbContext.SystemConfigurations.SingleAsync();
+        config.ConfigValue = "abc";
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+
+        // 配置禁用 → 按默认关闭处理。
+        config = await dbContext.SystemConfigurations.SingleAsync();
+        config.ConfigValue = "true";
+        config.IsEnabled = false;
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+    }
+
+    /// <summary>
+    /// 一键自动通过：仅处理当前版本待审核证件，历史版本与其他状态保持不变，
+    /// 返回处理数量并写入审计日志。
+    /// </summary>
+    [TestMethod]
+    public async Task AutoApprovePending_ShouldApproveCurrentPendingAndWriteAuditLog()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var otherOwnerUserId = await CreateUserAsync(dbContext, "另一司机");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, ownerUserId);
+        var otherDriverId = await CreateDriverAsync(dbContext, otherOwnerUserId);
+
+        var pendingId1 = await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Pending);
+        var pendingId2 = await CreateCertificateDirectAsync(
+            dbContext,
+            otherDriverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Pending);
+        var historicalPendingId = await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.DrivingLicense,
+            DriverCertificateStatus.Pending,
+            isCurrent: false);
+        var notSubmittedId = await CreateCertificateDirectAsync(
+            dbContext,
+            otherDriverId,
+            DriverCertificateType.DrivingLicense,
+            DriverCertificateStatus.NotSubmitted);
+        var rejectedId = await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.QualificationCertificate,
+            DriverCertificateStatus.Rejected,
+            auditRemark: "材料不清晰");
+
+        var result = await service.AutoApprovePendingAsync(auditorUserId);
+
+        Assert.AreEqual(2, result.ApprovedCount);
+
+        dbContext.ChangeTracker.Clear();
+
+        var approved = await dbContext.DriverCertificates
+            .Where(x => x.Id == pendingId1 || x.Id == pendingId2)
+            .ToListAsync();
+
+        Assert.IsTrue(approved.All(
+            x => x.CertificateStatus == DriverCertificateStatus.Approved
+                && x.AuditRemark == DriverCertificateService.AutoApproveAuditRemark
+                && x.AuditedByUserId == null
+                && x.AuditedAt != null));
+
+        var historicalPending = await dbContext.DriverCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == historicalPendingId);
+        Assert.AreEqual(
+            DriverCertificateStatus.Pending,
+            historicalPending.CertificateStatus);
+        Assert.IsNull(historicalPending.AuditRemark);
+
+        var notSubmitted = await dbContext.DriverCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == notSubmittedId);
+        Assert.AreEqual(
+            DriverCertificateStatus.NotSubmitted,
+            notSubmitted.CertificateStatus);
+
+        var rejected = await dbContext.DriverCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == rejectedId);
+        Assert.AreEqual(
+            DriverCertificateStatus.Rejected,
+            rejected.CertificateStatus);
+        Assert.AreEqual("材料不清晰", rejected.AuditRemark);
+
+        var auditLog = await dbContext.AuditLogs
+            .SingleAsync(x => x.ActionCode
+                == AuditLogCodes.Actions.DriverCertificateAuditAutoApprove);
+
+        Assert.AreEqual(AuditActionResult.Success, auditLog.ActionResult);
+        Assert.AreEqual(auditorUserId, auditLog.ActorUserId);
+        Assert.AreEqual(AuditLogCodes.Modules.Driver, auditLog.ModuleCode);
+        StringAssert.Contains(auditLog.ActionSummary, "2");
+    }
+
+    /// <summary>
+    /// 人工审核开关开启时，一键自动通过被拒绝且不改写任何证件。
+    /// </summary>
+    [TestMethod]
+    public async Task AutoApprovePending_WhenManualAuditEnabled_ShouldThrow()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+        await SeedManualAuditAsync(dbContext, "true");
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, ownerUserId);
+
+        var pendingId = await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Pending);
+
+        var exception = await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.AutoApprovePendingAsync(auditorUserId));
+
+        Assert.AreEqual("人工审核开关开启时不能批量自动通过。", exception.Message);
+
+        dbContext.ChangeTracker.Clear();
+
+        var certificate = await dbContext.DriverCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == pendingId);
+        Assert.AreEqual(
+            DriverCertificateStatus.Pending,
+            certificate.CertificateStatus);
+
+        Assert.AreEqual(
+            0,
+            await dbContext.AuditLogs.CountAsync(x => x.ActionCode
+                == AuditLogCodes.Actions.DriverCertificateAuditAutoApprove));
+    }
+
+    /// <summary>
+    /// 无 DRIVER_AUDIT 权限执行一键自动通过：拒绝并写入失败审计。
+    /// </summary>
+    [TestMethod]
+    public async Task AutoApprovePending_WithoutPermission_ShouldDenyAndWriteFailureAudit()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var normalUserId = await CreateUserAsync(dbContext, "普通用户");
+        var ownerUserId = await CreateUserAsync(dbContext, "司机");
+        var driverId = await CreateDriverAsync(dbContext, ownerUserId);
+
+        var pendingId = await CreateCertificateDirectAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Pending);
+
+        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
+            () => service.AutoApprovePendingAsync(normalUserId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var failureAudit = await dbContext.AuditLogs
+            .SingleAsync(x => x.ActionCode == AuditLogCodes.Actions.AccessDenied);
+
+        Assert.AreEqual(AuditActionResult.Failure, failureAudit.ActionResult);
+        Assert.AreEqual(normalUserId, failureAudit.ActorUserId);
+        StringAssert.Contains(failureAudit.ActionSummary, "DRIVER_AUDIT");
+
+        var certificate = await dbContext.DriverCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == pendingId);
+        Assert.AreEqual(
+            DriverCertificateStatus.Pending,
+            certificate.CertificateStatus);
     }
 }
