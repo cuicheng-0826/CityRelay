@@ -714,6 +714,9 @@ public sealed class RbacServiceTests
         CollectionAssert.AreEquivalent(
             PlatformPermissionCodes.All.ToList(),
             adminPermissions.PermissionCodes.ToList());
+        CollectionAssert.AreEqual(
+            new[] { PlatformRoleCodes.PlatformAdmin },
+            adminPermissions.RoleCodes.ToList());
 
         // 平台审核员：6 个权限码，不含 RBAC_MANAGE 与 SYSTEM_CONFIG_MANAGE；
         // 查询自身权限不要求 RBAC_MANAGE。
@@ -732,10 +735,14 @@ public sealed class RbacServiceTests
         Assert.IsFalse(auditorPermissions.PermissionCodes.Contains(PlatformPermissionCodes.RbacManage));
         Assert.IsFalse(
             auditorPermissions.PermissionCodes.Contains(PlatformPermissionCodes.SystemConfigManage));
+        CollectionAssert.AreEqual(
+            new[] { PlatformRoleCodes.PlatformAuditor },
+            auditorPermissions.RoleCodes.ToList());
 
-        // 普通用户无后台角色：空集合。
+        // 普通用户无后台角色：权限码与角色码均为空集合。
         var normalPermissions = await service.GetMyPermissionsAsync(normalId);
         Assert.AreEqual(0, normalPermissions.PermissionCodes.Count);
+        Assert.AreEqual(0, normalPermissions.RoleCodes.Count);
 
         // 禁用角色后不再贡献权限。
         await dbContext.Roles
@@ -747,6 +754,7 @@ public sealed class RbacServiceTests
 
         var afterRoleDisabled = await service.GetMyPermissionsAsync(auditorId);
         Assert.AreEqual(0, afterRoleDisabled.PermissionCodes.Count);
+        Assert.AreEqual(0, afterRoleDisabled.RoleCodes.Count);
 
         // 恢复角色但禁用单个权限：该权限从结果中移除。
         await dbContext.Roles

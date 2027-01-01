@@ -903,9 +903,21 @@ public sealed class RbacService : IRbacService
             .OrderBy(x => x)
             .ToListAsync(cancellationToken);
 
+        var roleCodes = await (
+                from userRole in _dbContext.UserRoles.AsNoTracking()
+                join role in _dbContext.Roles.AsNoTracking()
+                    on userRole.RoleId equals role.Id
+                where userRole.UserId == userId
+                      && role.IsEnabled == BackendRoleStatus.Enabled
+                select role.RoleCode)
+            .Distinct()
+            .OrderBy(x => x)
+            .ToListAsync(cancellationToken);
+
         return new MyPermissionsDto
         {
-            PermissionCodes = permissionCodes
+            PermissionCodes = permissionCodes,
+            RoleCodes = roleCodes
         };
     }
 

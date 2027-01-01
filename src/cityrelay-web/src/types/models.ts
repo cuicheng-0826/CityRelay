@@ -794,6 +794,7 @@ export interface UserRoleDto {
 
 export interface MyPermissionsDto {
   permissionCodes: string[]
+  roleCodes: string[]
 }
 
 // ===== 系统配置 =====
@@ -1008,6 +1009,7 @@ export interface AdminFreightListItemDto {
   expiresAt: string | null
   createdAt: string
   updatedAt: string
+  rowVersion: string
 }
 
 export interface AdminFreightPageDto {

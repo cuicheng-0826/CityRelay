@@ -42,8 +42,9 @@ export const useAuthStore = defineStore('auth', () => {
   const profile = ref<UserProfileDto | null>(null)
   const driver = ref<DriverDto | null>(null)
   const driverChecked = ref(false)
-  // 当前用户的有效后台权限码。仅用于控制菜单与操作入口可见性，真实授权由后端接口判定。
+  // 当前用户的有效后台权限码与角色码。仅用于控制菜单与操作入口的可见性/可用性，真实授权由后端接口判定。
   const permissions = ref<string[]>([])
+  const roles = ref<string[]>([])
   const permissionsLoaded = ref(false)
   let permissionsPromise: Promise<void> | null = null
 
@@ -65,6 +66,7 @@ export const useAuthStore = defineStore('auth', () => {
     driver.value = null
     profile.value = null
     permissions.value = []
+    roles.value = []
     permissionsLoaded.value = false
     permissionsPromise = null
   }
@@ -78,6 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
     driver.value = null
     driverChecked.value = false
     permissions.value = []
+    roles.value = []
     permissionsLoaded.value = false
     permissionsPromise = null
   }
@@ -149,11 +152,13 @@ export const useAuthStore = defineStore('auth', () => {
     permissionsPromise = getMyPermissionsApi()
       .then((result) => {
         permissions.value = result.permissionCodes
+        roles.value = result.roleCodes ?? []
         permissionsLoaded.value = true
       })
       .catch(() => {
         // 权限码仅影响入口可见性，加载失败按无后台权限处理，不阻断页面浏览。
         permissions.value = []
+        roles.value = []
         permissionsLoaded.value = true
       })
       .finally(() => {
@@ -168,6 +173,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   function hasAnyPermission(codes: readonly string[]): boolean {
     return codes.some((code) => permissions.value.includes(code))
+  }
+
+  function hasRole(code: string): boolean {
+    return roles.value.includes(code)
   }
 
   // 是否可进入后台管理（持有任一后台权限码）。仅控制前端入口，真实授权由后端接口判定。
@@ -186,6 +195,7 @@ export const useAuthStore = defineStore('auth', () => {
     driver,
     driverChecked,
     permissions,
+    roles,
     permissionsLoaded,
     isAuthenticated,
     isDriver,
@@ -201,6 +211,7 @@ export const useAuthStore = defineStore('auth', () => {
     loadPermissions,
     hasPermission,
     hasAnyPermission,
+    hasRole,
     updateNickname
   }
 })

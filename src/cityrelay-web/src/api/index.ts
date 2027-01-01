@@ -878,3 +878,14 @@ export function getAdminFreightsApi(params: {
     sortOrder: params.sortOrder || undefined
   })
 }
+
+export function changeAdminFreightStatusApi(
+  freightId: number,
+  targetStatus: number,
+  rowVersion: string
+): Promise<void> {
+  return put<void>(`/api/admin/freights/${freightId}/status`, undefined, {
+    targetStatus,
+    rowVersion
+  })
+}

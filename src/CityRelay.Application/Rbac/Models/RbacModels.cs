@@ -169,11 +169,14 @@ public sealed class UserRoleDto
 }
 
 /// <summary>
-/// 当前用户的有效后台权限码集合。
-/// 仅包含经启用状态后台角色获得的启用状态权限。
+/// 当前用户的有效后台权限码与角色码集合。
+/// 仅包含经启用状态后台角色获得的启用状态权限，以及用户持有的启用状态后台角色编码。
 /// </summary>
 public sealed class MyPermissionsDto
 {
     public IReadOnlyList<string> PermissionCodes { get; init; }
+        = Array.Empty<string>();
+
+    public IReadOnlyList<string> RoleCodes { get; init; }
         = Array.Empty<string>();
 }

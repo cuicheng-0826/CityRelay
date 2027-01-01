@@ -122,6 +122,7 @@ builder.Services.AddScoped<FreightDealWriter>();
 builder.Services.AddScoped<IFreightDealService, FreightDealService>();
 builder.Services.AddScoped<IAdminQueryService, AdminQueryService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+builder.Services.AddScoped<IAdminFreightService, AdminFreightService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 

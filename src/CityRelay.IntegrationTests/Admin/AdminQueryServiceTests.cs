@@ -976,6 +976,8 @@ public sealed class AdminQueryServiceTests
         Assert.AreEqual(baseTime.AddHours(6), item.PublishedAt);
         Assert.AreEqual(baseTime.AddHours(1), item.CreatedAt);
         Assert.AreEqual(baseTime.AddHours(1), item.UpdatedAt);
+        Assert.IsTrue(item.RowVersion.Length > 0);
+        CollectionAssert.AreEqual(storedFreight1.RowVersion, item.RowVersion);
 
         // 列表项类型不暴露地址、联系人、联系电话等敏感字段。
         var propertyNames = typeof(AdminFreightListItemDto)

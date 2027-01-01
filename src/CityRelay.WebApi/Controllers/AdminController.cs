@@ -7,8 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace CityRelay.WebApi.Controllers;
 
 /// <summary>
-/// 平台后台数据接口：全部用户、全部司机（含详情与关联证件）、全部货源、全部订单（撮合成交记录）。
-/// 各接口按模块权限码判定访问资格：用户列表 RBAC_MANAGE、司机列表与详情 DRIVER_AUDIT、货源列表 FREIGHT_AUDIT（沿用既有货源权限码）、订单列表 DEAL_MANAGE。
+/// 平台后台数据接口：全部用户、全部司机（含详情与关联证件）、全部货源（含状态变更）、全部订单（撮合成交记录）。
+/// 各接口按模块权限码判定访问资格：用户列表与状态变更 RBAC_MANAGE、司机列表与详情 DRIVER_AUDIT、
+/// 货源列表查询 FREIGHT_AUDIT、货源状态变更需 PLATFORM_ADMIN 角色 + FREIGHT_AUDIT 权限、订单列表 DEAL_MANAGE。
 /// 司机状态变更复用 PUT api/drivers/{driverId}/platform-status。
 /// </summary>
 [ApiController]
@@ -17,15 +18,18 @@ public sealed class AdminController : CityRelayControllerBase
 {
     private readonly IAdminQueryService _adminQueryService;
     private readonly IAdminUserService _adminUserService;
+    private readonly IAdminFreightService _adminFreightService;
     private readonly CurrentUserContext _currentUser;
 
     public AdminController(
         IAdminQueryService adminQueryService,
         IAdminUserService adminUserService,
+        IAdminFreightService adminFreightService,
         CurrentUserContext currentUser)
     {
         _adminQueryService = adminQueryService;
         _adminUserService = adminUserService;
+        _adminFreightService = adminFreightService;
         _currentUser = currentUser;
     }
 
@@ -84,8 +88,8 @@ public sealed class AdminController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 分页查询全部货源（只读；支持关键字、货源状态与审核状态筛选及基础排序）。
-    /// 要求操作人持有 FREIGHT_AUDIT 权限。
+    /// 分页查询全部货源（支持关键字、货源状态与审核状态筛选及基础排序）。
+    /// 要求操作人持有 FREIGHT_AUDIT 权限；返回项含并发令牌 rowVersion。
     /// </summary>
     [HttpGet("freights")]
     public Task<ActionResult<AdminFreightPageDto>> GetFreights(
@@ -98,6 +102,29 @@ public sealed class AdminController : CityRelayControllerBase
             _adminQueryService.GetFreightsPageAsync(
                 operatorUserId,
                 request,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 后台变更货源业务状态（仅支持上架/恢复上架与下架）。
+    /// 要求操作人同时具备 PLATFORM_ADMIN 角色与 FREIGHT_AUDIT 权限；
+    /// 请求须携带并发令牌 rowVersion。
+    /// </summary>
+    [HttpPut("freights/{freightId:long}/status")]
+    public Task<ActionResult> ChangeFreightStatus(
+        long freightId,
+        [FromQuery] FreightStatus targetStatus,
+        [FromQuery] byte[] rowVersion,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _adminFreightService.ChangeStatusAsync(
+                operatorUserId,
+                freightId,
+                targetStatus,
+                rowVersion,
                 cancellationToken));
     }
 

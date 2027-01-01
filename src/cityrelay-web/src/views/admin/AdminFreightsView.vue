@@ -51,7 +51,7 @@
         </el-form>
 
         <div class="muted list-tip">
-          取消管理员审核后，货源由发布人自行上架；本页仅提供只读查询，不提供审核或修改操作。
+          取消管理员审核后，货源默认由发布人自行上架；平台管理员（PLATFORM_ADMIN + FREIGHT_AUDIT）可在操作列执行上架、恢复上架或下架并记录审计，平台审核员仅可查看。
         </div>
 
         <el-table v-loading="loading" :data="items" border @sort-change="onSortChange">
@@ -115,6 +115,52 @@
           <el-table-column prop="updatedAt" label="更新时间" width="160" sortable="custom">
             <template #default="{ row }">{{ formatDateTime(row.updatedAt) }}</template>
           </el-table-column>
+          <el-table-column label="操作" width="190" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" size="small" @click="openDetail(row)">查看</el-button>
+              <template v-if="isTerminalStatus(row.freightStatus)">
+                <span class="muted" title="已过期或已成交货源不可上下架">不可操作</span>
+              </template>
+              <template v-else>
+                <el-button
+                  v-if="canPublishRow(row)"
+                  link
+                  type="success"
+                  size="small"
+                  :loading="changingId === row.id"
+                  :disabled="!canOperate || isExpired(row)"
+                  :title="publishTitle(row)"
+                  @click="changeStatus(row, FreightStatus.Recruiting)"
+                >
+                  上架
+                </el-button>
+                <el-button
+                  v-if="row.freightStatus === FreightStatus.Paused"
+                  link
+                  type="primary"
+                  size="small"
+                  :loading="changingId === row.id"
+                  :disabled="!canOperate"
+                  :title="operateDeniedTitle"
+                  @click="changeStatus(row, FreightStatus.Recruiting)"
+                >
+                  恢复上架
+                </el-button>
+                <el-button
+                  v-if="canOfflineRow(row)"
+                  link
+                  type="danger"
+                  size="small"
+                  :loading="changingId === row.id"
+                  :disabled="!canOperate"
+                  :title="operateDeniedTitle"
+                  @click="changeStatus(row, FreightStatus.Offline)"
+                >
+                  下架
+                </el-button>
+              </template>
+            </template>
+          </el-table-column>
         </el-table>
 
         <div class="pagination-bar">
@@ -130,22 +176,84 @@
         </div>
       </template>
     </div>
+
+    <el-dialog v-model="detailVisible" title="货源详情" width="860px" @closed="detailRow = null">
+      <template v-if="detailRow">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="货源 ID">{{ detailRow.id }}</el-descriptions-item>
+          <el-descriptions-item label="货源编号">{{ detailRow.freightNo }}</el-descriptions-item>
+          <el-descriptions-item label="货源标题" :span="2">{{ detailRow.freightTitle }}</el-descriptions-item>
+          <el-descriptions-item label="货主">
+            {{ detailRow.publisherNickname }}（用户 ID {{ detailRow.publisherUserId }}）
+          </el-descriptions-item>
+          <el-descriptions-item label="货物名称">{{ detailRow.cargoName }}</el-descriptions-item>
+          <el-descriptions-item label="货物类型">{{ detailRow.cargoType || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="货源版本">V{{ detailRow.freightVersion }}</el-descriptions-item>
+          <el-descriptions-item label="重量">{{ quantityText(detailRow.weight, detailRow.weightUnit, WeightUnitOptions) }}</el-descriptions-item>
+          <el-descriptions-item label="体积">{{ quantityText(detailRow.volume, detailRow.volumeUnit, VolumeUnitOptions) }}</el-descriptions-item>
+          <el-descriptions-item label="数量">{{ quantityText(detailRow.quantity, detailRow.quantityUnit, QuantityUnitOptions) }}</el-descriptions-item>
+          <el-descriptions-item label="可见范围">
+            {{ labelOf(FreightVisibilityTypeLabels, detailRow.visibilityType) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="起点">
+            {{ regionText(detailRow.originProvinceCode, detailRow.originCityCode, detailRow.originDistrictCode) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="终点">
+            {{ regionText(detailRow.destinationProvinceCode, detailRow.destinationCityCode, detailRow.destinationDistrictCode) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="装货时间" :span="2">{{ loadingTimeText(detailRow) }}</el-descriptions-item>
+          <el-descriptions-item label="计价方式">
+            {{ labelOf(FreightPricingTypeLabels, detailRow.pricingType) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="期望价">{{ priceText(detailRow) }}</el-descriptions-item>
+          <el-descriptions-item label="货源状态">
+            <el-tag :type="statusTag(detailRow.freightStatus)" size="small">
+              {{ labelOf(FreightStatusLabels, detailRow.freightStatus) }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="审核状态">
+            <el-tag :type="auditTag(detailRow.auditStatus)" size="small">
+              {{ labelOf(FreightAuditStatusLabels, detailRow.auditStatus) }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="最近审核意见" :span="2">
+            {{ detailRow.lastAuditRemark || '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="最近审核时间">{{ formatDateTime(detailRow.lastAuditedAt) }}</el-descriptions-item>
+          <el-descriptions-item label="发布时间">{{ formatDateTime(detailRow.publishedAt) }}</el-descriptions-item>
+          <el-descriptions-item label="过期时间">{{ formatDateTime(detailRow.expiresAt) }}</el-descriptions-item>
+          <el-descriptions-item label="创建时间">{{ formatDateTime(detailRow.createdAt) }}</el-descriptions-item>
+          <el-descriptions-item label="更新时间" :span="2">{{ formatDateTime(detailRow.updatedAt) }}</el-descriptions-item>
+        </el-descriptions>
+      </template>
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { getAdminFreightsApi } from '@/api'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { changeAdminFreightStatusApi, getAdminFreightsApi } from '@/api'
 import { CityOptionsByProvince, ProvinceOptions } from '@/data/regions'
 import { useAuthStore } from '@/stores/auth'
 import {
   FreightAuditStatus,
   FreightAuditStatusLabels,
+  FreightLoadingTimeType,
+  FreightLoadingTimeTypeLabels,
   FreightPricingType,
+  FreightPricingTypeLabels,
   FreightStatus,
   FreightStatusLabels,
   FreightVisibilityTypeLabels,
   PermissionCodes,
+  QuantityUnitOptions,
+  RoleCodes,
+  VolumeUnitOptions,
+  WeightUnitOptions,
   labelOf
 } from '@/types/enums'
 import type { AdminFreightListItemDto } from '@/types/models'
@@ -153,6 +261,12 @@ import { formatDateTime, formatMoney } from '@/utils/format'
 
 const auth = useAuthStore()
 const allowed = computed(() => auth.hasPermission(PermissionCodes.FreightAudit))
+const canOperate = computed(
+  () => allowed.value && auth.hasRole(RoleCodes.PlatformAdmin)
+)
+const operateDeniedTitle = computed(() =>
+  canOperate.value ? '' : '需要平台管理员角色（PLATFORM_ADMIN）与 FREIGHT_AUDIT 权限'
+)
 
 const loading = ref(false)
 const items = ref<AdminFreightListItemDto[]>([])
@@ -161,6 +275,9 @@ const pageSize = ref(20)
 const total = ref(0)
 const sortBy = ref('id')
 const sortOrder = ref<'asc' | 'desc'>('desc')
+const changingId = ref<number | null>(null)
+const detailVisible = ref(false)
+const detailRow = ref<AdminFreightListItemDto | null>(null)
 
 const filters = reactive({
   keyword: '',
@@ -177,6 +294,29 @@ function formatRegion(provinceCode: string, cityCode: string): string {
     return province
   }
   return `${province} ${city}`
+}
+
+function regionText(provinceCode: string, cityCode: string, districtCode: string | null): string {
+  const base = formatRegion(provinceCode, cityCode)
+  return districtCode ? `${base} ${districtCode}` : base
+}
+
+function quantityText(
+  value: number | null,
+  unit: number | null,
+  options: Array<{ value: number; label: string }>
+): string {
+  if (value === null) return '-'
+  const unitLabel = unit === null ? '' : options.find((x) => x.value === unit)?.label ?? String(unit)
+  return unitLabel ? `${value} ${unitLabel}` : String(value)
+}
+
+function loadingTimeText(row: AdminFreightListItemDto): string {
+  const label = labelOf(FreightLoadingTimeTypeLabels, row.loadingTimeType)
+  if (row.loadingTimeType === FreightLoadingTimeType.SpecifiedRange) {
+    return `${label}（${formatDateTime(row.loadingStartAt)} ~ ${formatDateTime(row.loadingEndAt)}）`
+  }
+  return label
 }
 
 function priceText(row: AdminFreightListItemDto): string {
@@ -198,6 +338,81 @@ function auditTag(status: number): 'success' | 'warning' | 'danger' | 'info' {
   if (status === FreightAuditStatus.Pending) return 'warning'
   if (status === FreightAuditStatus.Rejected) return 'danger'
   return 'info'
+}
+
+function isTerminalStatus(status: number): boolean {
+  return status === FreightStatus.Expired || status === FreightStatus.Dealed
+}
+
+function isExpired(row: AdminFreightListItemDto): boolean {
+  return !!row.expiresAt && new Date(row.expiresAt).getTime() <= Date.now()
+}
+
+function canPublishRow(row: AdminFreightListItemDto): boolean {
+  return (
+    row.freightStatus === FreightStatus.Draft ||
+    row.freightStatus === FreightStatus.PendingAudit ||
+    row.freightStatus === FreightStatus.Offline
+  )
+}
+
+function canOfflineRow(row: AdminFreightListItemDto): boolean {
+  return row.freightStatus === FreightStatus.Recruiting || row.freightStatus === FreightStatus.Paused
+}
+
+function publishTitle(row: AdminFreightListItemDto): string {
+  if (!canOperate.value) return operateDeniedTitle.value
+  if (isExpired(row)) return '货源已过期，不能上架'
+  return ''
+}
+
+function openDetail(row: AdminFreightListItemDto): void {
+  detailRow.value = row
+  detailVisible.value = true
+}
+
+function actionLabel(row: AdminFreightListItemDto, targetStatus: number): string {
+  if (targetStatus === FreightStatus.Offline) return '下架'
+  return row.freightStatus === FreightStatus.Paused ? '恢复上架' : '上架'
+}
+
+async function changeStatus(row: AdminFreightListItemDto, targetStatus: number): Promise<void> {
+  if (!canOperate.value) {
+    return
+  }
+  const actionText = actionLabel(row, targetStatus)
+  const tip =
+    targetStatus === FreightStatus.Offline
+      ? '下架后司机端将不再可见该货源。'
+      : row.freightStatus === FreightStatus.Paused
+        ? '恢复后货源重新进入招募中，发布时间保持不变。'
+        : '上架后货源进入招募中，审核状态置为通过并记录上架历史。'
+  try {
+    await ElMessageBox.confirm(
+      `确认${actionText}货源「${row.freightTitle}」（${row.freightNo}）吗？${tip}`,
+      `货源状态变更：${actionText}`,
+      {
+        type: 'warning',
+        confirmButtonText: `确认${actionText}`,
+        cancelButtonText: '取消',
+        confirmButtonClass: targetStatus === FreightStatus.Offline ? 'el-button--danger' : ''
+      }
+    )
+  } catch {
+    return
+  }
+
+  changingId.value = row.id
+  try {
+    await changeAdminFreightStatusApi(row.id, targetStatus, row.rowVersion)
+    ElMessage.success(`已${actionText}货源「${row.freightTitle}」`)
+    await load()
+  } catch {
+    // 错误提示由接口拦截器统一给出，刷新列表以同步最新状态与 RowVersion。
+    await load()
+  } finally {
+    changingId.value = null
+  }
 }
 
 onMounted(async () => {

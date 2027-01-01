@@ -189,6 +189,11 @@ public static class AuditLogCodes
         public const string DriverStatusChange = "DRIVER_STATUS_CHANGE";
 
         /// <summary>
+        /// 平台后台变更货源业务状态（上架、恢复上架或下架）。
+        /// </summary>
+        public const string FreightStatusChange = "FREIGHT_STATUS_CHANGE";
+
+        /// <summary>
         /// 人工审核未启用时一键自动通过存量待审核司机档案。
         /// </summary>
         public const string DriverAuditAutoApprove = "DRIVER_AUDIT_AUTO_APPROVE";

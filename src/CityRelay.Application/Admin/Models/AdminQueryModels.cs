@@ -635,7 +635,7 @@ public sealed class AdminFreightQueryRequest
 }
 
 /// <summary>
-/// 后台货源列表项（只读；不返回地址、联系人、联系电话等敏感信息）。
+/// 后台货源列表项（不返回地址、联系人、联系电话等敏感信息；RowVersion 仅用于状态变更并发控制）。
 /// </summary>
 public sealed class AdminFreightListItemDto
 {
@@ -735,6 +735,11 @@ public sealed class AdminFreightListItemDto
     public DateTime CreatedAt { get; init; }
 
     public DateTime UpdatedAt { get; init; }
+
+    /// <summary>
+    /// 并发令牌：后台执行上架/下架时须原样携带。
+    /// </summary>
+    public byte[] RowVersion { get; init; } = [];
 }
 
 /// <summary>

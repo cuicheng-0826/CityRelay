@@ -306,6 +306,15 @@ export const PermissionCodes = {
   RbacManage: 'RBAC_MANAGE'
 } as const
 
+/**
+ * 平台后台角色编码（对应后端 PlatformRoleCodes）。
+ * 前端仅用于控制操作入口的可用状态，真实授权始终由后端接口判定。
+ */
+export const RoleCodes = {
+  PlatformAdmin: 'PLATFORM_ADMIN',
+  PlatformAuditor: 'PLATFORM_AUDITOR'
+} as const
+
 // 单位编码字典（后端尚未裁定字典取值，前端暂按常见约定展示；确认后在此统一调整）。
 export const WeightUnitOptions = [
   { value: 1, label: '吨' },

@@ -525,7 +525,8 @@ public sealed class AdminQueryService : IAdminQueryService
                 PublishedAt = x.Freight.PublishedAt,
                 ExpiresAt = x.Freight.ExpiresAt,
                 CreatedAt = x.Freight.CreatedAt,
-                UpdatedAt = x.Freight.UpdatedAt
+                UpdatedAt = x.Freight.UpdatedAt,
+                RowVersion = x.Freight.RowVersion
             })
             .ToListAsync(cancellationToken);
 
