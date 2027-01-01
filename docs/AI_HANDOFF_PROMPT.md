@@ -2,7 +2,7 @@
 
 你现在正式接手《城际物流平台 V1.0》项目。
 
-这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）、后台角色权限（DB03 RBAC）九个后端模块的业务服务与 Web API，前端工程（`src/cityrelay-web`，核心业务主流程 + 后台独立登录与独立布局的后台管理页面 + 按权限码展示入口），以及前后端本地 Docker 容器化部署（前端 Nginx 反向代理 + 后端 API，`Dockerfile` + `docker-compose.yml`）已落地并通过验证；后台用户列表、司机列表（状态筛选与变更）与订单列表页面已补齐，后台管理员写操作（用户禁用/恢复、订单取消/解除处置）、后台司机证件审核模块与司机档案/证件审核开关已落地；剩余待做的是前端测试与工具链、后台独立页面补齐（成交解除审核、文件管理）与联调收尾。
+这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）、后台角色权限（DB03 RBAC）九个后端模块的业务服务与 Web API，前端工程（`src/cityrelay-web`，核心业务主流程 + 后台独立登录与独立布局的后台管理页面 + 按权限码展示入口），以及前后端本地 Docker 容器化部署（前端 Nginx 反向代理 + 后端 API，`Dockerfile` + `docker-compose.yml`）已落地并通过验证；后台用户列表、司机列表（状态筛选与变更）与订单列表页面已补齐，后台管理员写操作（用户禁用/恢复、订单取消/解除处置）、后台司机证件审核模块与司机档案/证件审核开关已落地；剩余待做的是前端测试与工具链、后台文件管理独立页面补齐与联调收尾（成交解除审核已由订单管理页承载，是否另设独立页面待确认）。
 
 你的任务是在不改变既定业务范围和数据库设计原则的前提下，继续完成一期剩余工作的开发与验证。
 
@@ -211,7 +211,7 @@
 - `FileRecords.FileCategory` 6—9、`FileRecords.FileStatus = 3` 的业务语义已于 2026-12-31 确认（见上）。
 - 成交解除或取消后货源是否允许货主重新上架（当前一律保持已成交，`REQ-DEAL-011` 禁止自动重新开放）；成交后是否递增 `FreightVersion`（当前保持不变）。
 
-**尚未实现：** 前端单元测试/E2E 测试与 ESLint、Prettier 工具链；后台管理中的成交解除审核与文件管理独立页面（接口与权限码已具备）；compose 内置 SQL Server、镜像仓库与 CI 流水线、HTTPS/TLS 终止（前后端本地 Docker 容器化与 Nginx 反向代理已完成）。后端业务服务与 Web API（含后台 RBAC 权限判定与管理接口、当前用户权限码查询、后台专用登录接口）及前端首期、后台管理页面与后台独立登录入口均已全部落地。
+**尚未实现：** 前端单元测试/E2E 测试与 ESLint、Prettier 工具链；后台文件管理独立页面（接口与权限码已具备；成交解除审核已由订单管理页承载，是否另设独立页面待确认）；compose 内置 SQL Server、镜像仓库与 CI 流水线、HTTPS/TLS 终止（前后端本地 Docker 容器化与 Nginx 反向代理已完成）。后端业务服务与 Web API（含后台 RBAC 权限判定与管理接口、当前用户权限码查询、后台专用登录接口）及前端首期、后台管理页面与后台独立登录入口均已全部落地。
 
 > 说明：`PlatformRoleCodes`（`PLATFORM_ADMIN` / `PLATFORM_AUDITOR`）、`PlatformPermissionCodes`（8 个权限码）与 `DomainValidationLimits`（最小议价轮次、车辆类型编码上下限）常量类已存在并接入业务代码（`PlatformRoleAuthorization`、`RbacRules`、`RbacSeeder`、`QuotationManagementService`、`VehicleManagementService`）；`RbacRules` 定义默认角色与权限映射；同目录另有 `AuditLogCodes`（审计模块/动作/资源类型编码）、`FileRules`、`SystemConfigurationRules`、`AuditLogRules`。
 
@@ -259,7 +259,7 @@
 
 **已完成：司机证件审核开关（2027-01-01，`driver-certificate-audit-auto-approve-toggle`）。** 详见 `changes/driver-certificate-audit-auto-approve-toggle/`（proposal / design / tasks / spec delta，ADDED `REQ-DV-037`、`REQ-INFRA-020`）。已落地：`DRIVER_CERTIFICATE_MANUAL_AUDIT_ENABLED`，**默认关闭（自动审核通过）**、固定意见「无需人工审核，系统自动通过」、审核人空；`GET api/driver-certificates/toggle`（含当前待审核数量）与 `POST api/driver-certificates/auto-approve-pending`（仅处理当前版本待审核、开关开启 400、写审计）；后台面板提示条与一键按钮、司机端提交后自动通过提示；新增集成测试 7 项；无新迁移。**部署注意同上。** 已通过容器端到端验证（51 项断言通过）。
 
-**下一项工作：前端测试与工具链补齐（单元测试/E2E、ESLint、Prettier），以及按需补齐后台独立页面（成交解除审核、文件管理）与 OpenSpec 变更归档（当前 24 个活跃变更，含 2027-01-01 的 `admin-driver-certificate-audit`、`quotation-guidance-and-cert-auto-void`、`driver-audit-auto-approve-toggle`、`driver-certificate-audit-auto-approve-toggle`）。**
+**下一项工作：前端测试与工具链补齐（单元测试/E2E、ESLint、Prettier），以及按需补齐后台独立页面（文件管理独立页面；成交解除审核已由订单管理页承载，是否另设独立页面待确认）与 OpenSpec 变更归档（当前 24 个活跃变更，含 2027-01-01 的 `admin-driver-certificate-audit`、`quotation-guidance-and-cert-auto-void`、`driver-audit-auto-approve-toggle`、`driver-certificate-audit-auto-approve-toggle`）。**
 
 ## 九、必须重点保证的业务规则
 
@@ -340,7 +340,7 @@
 | 前端 `npx vue-tsc --noEmit -p tsconfig.json`（`src/cityrelay-web`） | 0 错误（2027-01-01 司机证件审核开关阶段复验，12s） |
 | 前端 `npm run build`（`src/cityrelay-web`） | 成功（类型检查 + Vite 构建，产物 `dist/`，含后台司机证件审核面板开关提示条与一键自动通过按钮、司机端证件提交自动通过提示；2027-01-01 司机证件审核开关阶段复跑，12.30s） |
 | 前端开发代理冒烟（后端 http 5237 + Vite 5173） | 首页 200；`/health` 经代理返回 `Healthy`；未认证接口 401；空登录请求 400 |
-| 后端 Docker 镜像与容器（`cityrelay-api`，5237→8080，Production） | 司机证件审核开关阶段重新发布并重建镜像成功（须先 `dotnet publish src/CityRelay.WebApi/CityRelay.WebApi.csproj -c Release -o publish`）；容器 `healthy`；启动日志「No migrations were applied. The database is already up to date.」（既有三条迁移已应用，本轮无结构变更）；`GET /health` 200、未认证 `GET /api/vehicle-certificates/pending` 401；RBAC 种子与存量账号初始密码种子无错误；`/api/driver-certificates/toggle` 与 `/api/driver-audits/toggle` 可用；普通用户 `/api/rbac/roles` 403；bootstrap 管理员 200（`PLATFORM_ADMIN`、`PLATFORM_AUDITOR`） |
+| 后端 Docker 镜像与容器（`cityrelay-api`，5237→8080，Production） | 司机证件审核开关阶段重新发布并重建镜像成功（须先 `dotnet publish src/CityRelay.WebApi/CityRelay.WebApi.csproj -c Release -o publish`）；容器 `healthy`；启动日志「No migrations were applied. The database is already up to date.」（既有四条迁移已应用，本轮无结构变更）；`GET /health` 200、未认证 `GET /api/vehicle-certificates/pending` 401；RBAC 种子与存量账号初始密码种子无错误；`/api/driver-certificates/toggle` 与 `/api/driver-audits/toggle` 可用；普通用户 `/api/rbac/roles` 403；bootstrap 管理员 200（`PLATFORM_ADMIN`、`PLATFORM_AUDITOR`） |
 | 前端 Docker 镜像与容器（`cityrelay-web`，8080→80，统一入口 `http://localhost:8080`） | 司机证件审核开关阶段镜像 `cityrelay-web:local` 重建成功（`nginx:1.27-alpine`，仅 `dist/` 与 `nginx/default.conf`）；容器 `healthy`；`/` 200、`/admin/audits` 200、产物含「车辆证件审核」「司机证件审核」「无需人工审核」「一键自动通过」「已提交，证件已自动审核通过」与 `vehicle-certificates/pending`；`/login`、`/vehicles/1` 回落 200；`/assets/*` 200（`Cache-Control: max-age=604800`、gzip、安全头）；`/health` 经代理 200；未认证 401；经代理注册登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403；经代理 multipart 上传 PNG 200 且下载一致；13 MB 上传 413 |
 | 后台管理联调（统一入口，2026-12-31） | 管理员（`13800138000`）`/api/rbac/me/permissions` 返回 8 个权限码；`/api/rbac/roles`、`/api/rbac/permissions`、三类 `/pending`、`/api/system-configs`、`/api/audit-logs`、`/api/rbac/roles/1/permissions`、`/api/rbac/users/5/roles` 均 200；普通用户（`13800138001`，userId=6）权限码为空且 `/api/rbac/roles`、`/api/audit-logs`、`/api/vehicle-audits/pending` 403；未认证 `/api/rbac/me/permissions` 401；`/admin`、`/admin/audits`、`/admin/rbac`、`/admin/configs`、`/admin/audit-logs` 回落 200 |
 | 后台独立登录联调（统一入口，2026-12-31） | `POST /api/auth/admin/login`：管理员（`13800138000`，userId=5）200、普通用户（`13800138001`）403（「当前账号不具备后台管理权限，无法登录后台。」）、未知身份 400；管理员令牌 `GET /api/rbac/me/permissions` 200（8 个权限码）、`GET /api/rbac/roles` 200；`POST /api/auth/login` 对普通用户与管理员均 200；`/admin`、`/admin/login`、`/admin/audits`、`/admin/rbac`、`/admin/configs`、`/admin/audit-logs` 回落 200；入口 JS 含 `/api/auth/admin/login` 与后台登录路由 |
@@ -361,4 +361,4 @@
 
 最终目标：
 
-在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成一期信息撮合平台的开发与验证（后端业务服务与 Web API、前端核心主流程与后台管理页面、本地容器化部署均已落地，剩余前端测试与工具链及后台独立页面（成交解除审核、文件管理）补齐）。
+在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成一期信息撮合平台的开发与验证（后端业务服务与 Web API、前端核心主流程与后台管理页面、本地容器化部署均已落地，剩余前端测试与工具链及后台文件管理独立页面补齐（成交解除审核已由订单管理页承载））。
