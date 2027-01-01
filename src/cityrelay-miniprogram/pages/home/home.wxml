@@ -1,0 +1,60 @@
+<view class="page has-tabbar">
+  <!-- 欢迎区 -->
+  <view class="welcome-card">
+    <view class="welcome-title">您好，欢迎进入城际物流平台</view>
+    <view class="welcome-sub">未登录，开启顺畅运力通道</view>
+    <view class="welcome-action" bindtap="goLogin">点击登录/注册 →</view>
+  </view>
+
+  <!-- 双身份引导卡片 -->
+  <view class="role-cards">
+    <view class="role-card role-card-shipper" bindtap="goLoginAsShipper">
+      <view class="role-icon">📦</view>
+      <view class="role-name">我是个体货主</view>
+      <view class="role-desc">发布选车、自行上架、摘要报价明细</view>
+      <view class="role-cta">立即发布货源 →</view>
+    </view>
+    <view class="role-card role-card-driver" bindtap="goLoginAsDriver">
+      <view class="role-icon">🚚</view>
+      <view class="role-name">我是个体司机</view>
+      <view class="role-desc">浏览货源、摘要报价、撮合成交</view>
+      <view class="role-cta">查看货源大厅 →</view>
+    </view>
+  </view>
+
+  <!-- 热门货源推荐（脱敏展示） -->
+  <view class="hot-section">
+    <view class="hot-header">
+      <text class="hot-title">热门货源推荐</text>
+      <text class="text-hint">脱敏上架·仅概览精选</text>
+    </view>
+
+    <view class="hot-loading" wx:if="{{hotState === 'loading'}}">正在加载热门货源…</view>
+
+    <block wx:elif="{{hotState === 'ready'}}">
+      <view class="hot-card" wx:for="{{hotItems}}" wx:key="id" bindtap="goHotDetail">
+        <view class="hot-route">
+          <text class="hot-city">{{item.originCity}}</text>
+          <text class="hot-arrow">→</text>
+          <text class="hot-city">{{item.destCity}}</text>
+        </view>
+        <view class="hot-meta">
+          <text>{{item.cargoName}}</text>
+          <text wx:if="{{item.weightText}}"> · {{item.weightText}}</text>
+        </view>
+        <view class="hot-bottom">
+          <text class="hot-amount">{{item.amountText}}</text>
+          <text class="text-hint">登录后可查看详情</text>
+        </view>
+      </view>
+    </block>
+
+    <view class="hot-empty" wx:elif="{{hotState === 'empty'}}">
+      登录后查看热门货源推荐与可报价货源
+    </view>
+  </view>
+
+  <view class="home-tip text-hint">一期仅提供货运信息撮合，成交记录仅代表撮合达成</view>
+
+  <custom-tabbar id="tabbar" active="home" />
+</view>

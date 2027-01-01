@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "CityRelay 城际物流",
+  "usingComponents": {
+    "custom-tabbar": "/components/custom-tabbar/index"
+  }
+}

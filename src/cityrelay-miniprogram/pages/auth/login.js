@@ -1,5 +1,6 @@
 const api = require('../../utils/api')
 const token = require('../../utils/token')
+const role = require('../../utils/role')
 
 Page({
   data: {
@@ -7,13 +8,24 @@ Page({
     phone: '',
     nickname: '',
     password: '',
+    // 使用身份偏好：个人货主 / 个人司机（登录后可自由切换）。
+    preferredRole: 'shipper',
+    // 服务协议勾选：未勾选不可登录或注册。
+    agreed: false,
     submitting: false,
     wechatLoading: false
   },
 
   onLoad(query) {
-    // 记录来源页，登录成功后返回；无来源页时回首页。
+    // 记录来源页，登录成功后返回；无来源页时进入对应端首页。
     this.redirectTo = query && query.redirect ? decodeURIComponent(query.redirect) : ''
+
+    // 双身份引导卡预置偏好（home 页传入 preferred 参数）。
+    const preferred = query && (query.preferred === 'driver' || query.preferred === 'shipper')
+      ? query.preferred
+      : role.getPreferredRole()
+    role.setPreferredRole(preferred)
+    this.setData({ preferredRole: preferred })
   },
 
   switchMode() {
@@ -34,22 +46,50 @@ Page({
     this.setData({ password: e.detail.value })
   },
 
-  // 登录成功后的跳转：优先返回来源页。
+  selectRole(e) {
+    const value = e.currentTarget.dataset.role
+    if (value !== 'shipper' && value !== 'driver') {
+      return
+    }
+    role.setPreferredRole(value)
+    this.setData({ preferredRole: value })
+  },
+
+  toggleAgree() {
+    this.setData({ agreed: !this.data.agreed })
+  },
+
+  // 协议前置校验：未勾选时不发起登录或注册请求。
+  ensureAgreed() {
+    if (this.data.agreed) {
+      return true
+    }
+    wx.showToast({ title: '请先阅读并勾选服务协议', icon: 'none' })
+    return false
+  },
+
+  // 登录成功后的跳转：优先返回来源页，否则进入对应端首页。
   afterLogin() {
     const app = getApp()
     app.globalData.isLoggedIn = true
     app.resetDriverCache()
 
+    const activeRole = role.applyAfterLogin()
+    const homePath = activeRole === 'driver' ? '/pages/index/index' : '/pages/publish/publish'
+
     if (this.redirectTo) {
       wx.redirectTo({ url: this.redirectTo })
     } else {
-      wx.switchTab({ url: '/pages/index/index' })
+      wx.redirectTo({ url: homePath })
     }
   },
 
   // 微信一键登录：wx.login 取 code，后端换取 openid 并自动注册或登录。
   handleWechatLogin() {
     if (this.data.wechatLoading) {
+      return
+    }
+    if (!this.ensureAgreed()) {
       return
     }
     this.setData({ wechatLoading: true })
@@ -107,6 +147,9 @@ Page({
     if (this.data.submitting) {
       return
     }
+    if (!this.ensureAgreed()) {
+      return
+    }
     const form = this.validateForm(false)
     if (!form) {
       return
@@ -129,6 +172,9 @@ Page({
 
   handlePhoneRegister() {
     if (this.data.submitting) {
+      return
+    }
+    if (!this.ensureAgreed()) {
       return
     }
     const form = this.validateForm(true)

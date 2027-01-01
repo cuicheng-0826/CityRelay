@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page has-tabbar">
   <!-- 未登录 -->
   <view class="state-box" wx:if="{{viewState === 'unauthenticated'}}">
     <view class="state-title">登录后管理货源</view>
@@ -73,4 +73,6 @@
 
     <view class="loading-more" wx:if="{{hasMore}}">{{loadingMore ? '正在加载更多…' : '上拉加载更多'}}</view>
   </block>
+
+  <custom-tabbar id="tabbar" active="mine-freights" />
 </view>

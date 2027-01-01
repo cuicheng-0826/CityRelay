@@ -1,0 +1,13 @@
+<view class="tabbar">
+  <view
+    class="tabbar-item {{key === current ? 'active' : ''}}"
+    wx:for="{{tabs}}"
+    wx:for-item="tab"
+    wx:for-index="idx"
+    wx:key="key"
+    data-key="{{tab.key}}"
+    data-path="{{tab.path}}"
+    bindtap="onTabTap">
+    <text>{{tab.text}}</text>
+  </view>
+</view>

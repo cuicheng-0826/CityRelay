@@ -1,0 +1,19 @@
+<view class="splash-page">
+  <view class="splash-top">
+    <view class="splash-gear">⟳</view>
+  </view>
+
+  <view class="splash-brand">
+    <view class="splash-logo">🚚</view>
+    <view class="splash-name">CityRelay</view>
+    <view class="splash-name-cn">城际物流</view>
+    <view class="splash-slogan">城际货运信息撮合平台</view>
+    <view class="splash-slogan-sub">让货源与司机高效接力</view>
+  </view>
+
+  <view class="splash-footer">
+    <view class="splash-loading-dot">◦</view>
+    <view class="splash-loading">{{loadingText}}</view>
+    <view class="splash-version">V1.0</view>
+  </view>
+</view>

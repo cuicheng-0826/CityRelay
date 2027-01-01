@@ -190,7 +190,7 @@ Page({
       .then(() => {
         wx.showToast({ title: '发布成功，等待审核', icon: 'success' })
         this.resetForm()
-        setTimeout(() => wx.switchTab({ url: '/pages/profile/profile' }), 1200)
+        setTimeout(() => wx.redirectTo({ url: '/pages/profile/profile' }), 1200)
       })
       .catch(() => {})
       .then(() => {

@@ -1,0 +1,89 @@
+.splash-page {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #1b5fd9 0%, #1f6feb 55%, #3b82f6 100%);
+  color: #ffffff;
+}
+
+.splash-top {
+  display: flex;
+  justify-content: flex-end;
+  padding: 60rpx 48rpx 0;
+}
+
+.splash-gear {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  text-align: center;
+  line-height: 56rpx;
+  font-size: 30rpx;
+  color: #ffffff;
+}
+
+.splash-brand {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-bottom: 120rpx;
+}
+
+.splash-logo {
+  font-size: 120rpx;
+  line-height: 1;
+  margin-bottom: 32rpx;
+}
+
+.splash-name {
+  font-size: 64rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.splash-name-cn {
+  margin-top: 8rpx;
+  font-size: 44rpx;
+  font-weight: 600;
+  letter-spacing: 8rpx;
+}
+
+.splash-slogan {
+  margin-top: 40rpx;
+  font-size: 28rpx;
+  opacity: 0.95;
+}
+
+.splash-slogan-sub {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  opacity: 0.8;
+}
+
+.splash-footer {
+  padding: 0 48rpx 100rpx;
+  text-align: center;
+}
+
+.splash-loading-dot {
+  font-size: 40rpx;
+  margin-bottom: 8rpx;
+}
+
+.splash-loading {
+  font-size: 24rpx;
+  opacity: 0.9;
+}
+
+.splash-version {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  opacity: 0.6;
+}

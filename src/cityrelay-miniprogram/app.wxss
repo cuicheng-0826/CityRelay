@@ -165,6 +165,11 @@ page {
   color: #8a919f;
 }
 
+/* 自绘底部导航页面的底部留白（含导航高度与安全区） */
+.has-tabbar {
+  padding-bottom: 160rpx;
+}
+
 /* 提示条 */
 .notice-bar {
   margin: 20rpx 24rpx;

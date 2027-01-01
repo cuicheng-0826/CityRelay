@@ -1,13 +1,38 @@
-<view class="login-page">
+<view class="login-page has-tabbar">
   <view class="login-header">
-    <view class="login-title">城际物流</view>
-    <view class="login-subtitle">货主找车 · 司机找货</view>
+    <view class="login-logo">🚚</view>
+    <view class="login-title">欢迎来到 CityRelay 城际物流</view>
+    <view class="login-subtitle">为个人货主与个人司机提供城际货运信息撮合服务</view>
   </view>
 
   <view class="card">
+    <!-- 使用身份偏好（登录后可自由切换） -->
+    <view class="role-preference">
+      <view class="role-preference-label">请选择你的使用身份</view>
+      <view class="role-chips">
+        <view
+          class="role-chip {{preferredRole === 'shipper' ? 'role-chip-active' : ''}}"
+          data-role="shipper"
+          bindtap="selectRole">
+          <text class="role-chip-icon">📦</text>
+          <text>个人货主</text>
+          <text class="role-chip-hint">{{preferredRole === 'shipper' ? '当前选择' : ''}}</text>
+        </view>
+        <view
+          class="role-chip {{preferredRole === 'driver' ? 'role-chip-active' : ''}}"
+          data-role="driver"
+          bindtap="selectRole">
+          <text class="role-chip-icon">🚚</text>
+          <text>个人司机</text>
+          <text class="role-chip-hint">{{preferredRole === 'driver' ? '当前选择' : ''}}</text>
+        </view>
+      </view>
+      <view class="form-hint">登录后可在「我的」页自由切换身份</view>
+    </view>
+
     <button class="btn-primary wechat-btn" loading="{{wechatLoading}}" disabled="{{wechatLoading}}" bindtap="handleWechatLogin">微信一键登录</button>
     <view class="divider">
-      <text class="divider-text">或使用手机号</text>
+      <text class="divider-text">或使用手机号密码</text>
     </view>
 
     <view class="form-item">
@@ -32,7 +57,17 @@
     <view class="switch-mode" bindtap="switchMode">
       <text class="text-primary">{{mode === 'login' ? '没有账号？立即注册' : '已有账号？直接登录'}}</text>
     </view>
+
+    <!-- 协议勾选：未勾选不可登录或注册 -->
+    <view class="agreement-row" bindtap="toggleAgree">
+      <view class="agreement-checkbox {{agreed ? 'agreement-checked' : ''}}">{{agreed ? '✓' : ''}}</view>
+      <view class="agreement-text">
+        我已阅读并同意<text class="text-primary">《用户协议》</text>、<text class="text-primary">《隐私政策》</text>及<text class="text-primary">《撮合信息服务条款》</text>
+      </view>
+    </view>
   </view>
 
-  <view class="login-footer text-hint">登录即代表同意平台服务协议与隐私政策</view>
+  <view class="login-footer text-hint">一期仅提供货运信息撮合，成交记录仅代表撮合达成</view>
+
+  <custom-tabbar id="tabbar" active="login" />
 </view>
