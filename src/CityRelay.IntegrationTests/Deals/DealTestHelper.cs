@@ -5,6 +5,7 @@ using CityRelay.Application.Quotations.Models;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Audits;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Deals;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.Infrastructure.Services.Quotations;
@@ -67,7 +68,33 @@ internal static class DealTestHelper
         return new FreightDealService(
             dbContext,
             new FreightDealWriter(dbContext),
-            new AuditLogWriter(dbContext, requestContext ?? new TestRequestContext()));
+            new AuditLogWriter(dbContext, requestContext ?? new TestRequestContext()),
+            new SystemConfigurationReader(dbContext));
+    }
+
+    /// <summary>
+    /// 开启成交解除人工审核开关（写入配置 true）。
+    /// 未调用时按默认关闭（申请解除后自动确认解除）处理。
+    /// </summary>
+    public static async Task EnableDealCloseManualAuditAsync(
+        CityRelayDbContext dbContext)
+    {
+        var now = DateTime.UtcNow;
+
+        dbContext.SystemConfigurations.Add(
+            new Domain.Entities.Infrastructure.SystemConfiguration
+            {
+                ConfigKey = SystemConfigurationReader.DealCloseManualAuditKey,
+                ConfigValue = "true",
+                ConfigGroup = "AUDIT",
+                ConfigDescription = "成交解除人工审核开关",
+                IsEnabled = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
     }
 
     /// <summary>

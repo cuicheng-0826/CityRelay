@@ -160,9 +160,43 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'audits',
-        name: 'admin-audits',
-        component: () => import('@/views/admin/AdminAuditView.vue'),
-        meta: { title: '审核管理' }
+        redirect: '/admin'
+      },
+      {
+        path: 'audits/vehicle',
+        name: 'admin-vehicle-audit',
+        component: () => import('@/views/admin/AdminVehicleAuditView.vue'),
+        meta: { title: '车辆审核' }
+      },
+      {
+        path: 'audits/driver',
+        name: 'admin-driver-audit',
+        component: () => import('@/views/admin/AdminDriverAuditView.vue'),
+        meta: { title: '司机审核' }
+      },
+      {
+        path: 'audits/driver-certificates',
+        name: 'admin-driver-certificate-audit',
+        component: () => import('@/views/admin/AdminDriverCertificateAuditView.vue'),
+        meta: { title: '司机证件审核' }
+      },
+      {
+        path: 'audits/vehicle-certificates',
+        name: 'admin-vehicle-certificate-audit',
+        component: () => import('@/views/admin/AdminVehicleCertificateAuditView.vue'),
+        meta: { title: '车辆证件审核' }
+      },
+      {
+        path: 'audits/deal-close',
+        name: 'admin-deal-close-audit',
+        component: () => import('@/views/admin/AdminDealCloseAuditView.vue'),
+        meta: { title: '成交解除审核' }
+      },
+      {
+        path: 'audit-switches',
+        name: 'admin-audit-switches',
+        component: () => import('@/views/admin/AdminAuditSwitchesView.vue'),
+        meta: { title: '审核开关' }
       },
       {
         path: 'files',

@@ -300,6 +300,26 @@ public sealed class AdminDealListItemDto
     /// </summary>
     public FreightDealStatus DealStatus { get; init; }
 
+    /// <summary>
+    /// 当前解除申请提交人用户 ID；无解除申请时为空。
+    /// </summary>
+    public long? CloseRequestedByUserId { get; init; }
+
+    /// <summary>
+    /// 当前解除申请提交人昵称；无解除申请时为空。
+    /// </summary>
+    public string? CloseRequestedByNickname { get; init; }
+
+    /// <summary>
+    /// 当前解除申请提交时间。
+    /// </summary>
+    public DateTime? CloseRequestedAt { get; init; }
+
+    /// <summary>
+    /// 当前解除申请原因。
+    /// </summary>
+    public string? CloseRequestReason { get; init; }
+
     public DateTime AcceptedAt { get; init; }
 
     public DateTime? ClosedAt { get; init; }

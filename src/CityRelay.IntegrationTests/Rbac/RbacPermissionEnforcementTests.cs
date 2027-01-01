@@ -109,6 +109,7 @@ public sealed class RbacPermissionEnforcementTests
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext, "成交处置审核员");
         var service = DealTestHelper.CreateDealService(dbContext);
 

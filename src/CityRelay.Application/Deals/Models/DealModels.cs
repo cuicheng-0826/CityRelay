@@ -67,6 +67,33 @@ public class CancelDealRequest
 }
 
 /// <summary>
+/// 成交解除人工审核开关状态。
+/// </summary>
+public class DealCloseAuditToggleStateDto
+{
+    /// <summary>
+    /// 是否启用人工审核。false（默认）时申请解除后自动确认解除。
+    /// </summary>
+    public bool ManualAuditEnabled { get; set; }
+
+    /// <summary>
+    /// 当前待人工审核（解除处理中）的成交数量。
+    /// </summary>
+    public int PendingCount { get; set; }
+}
+
+/// <summary>
+/// 一键自动确认待审核成交解除申请结果。
+/// </summary>
+public class AutoConfirmPendingDealsResultDto
+{
+    /// <summary>
+    /// 本次自动确认解除的成交数量。
+    /// </summary>
+    public int ConfirmedCount { get; set; }
+}
+
+/// <summary>
 /// 成交记录详情。
 /// </summary>
 public class FreightDealDto

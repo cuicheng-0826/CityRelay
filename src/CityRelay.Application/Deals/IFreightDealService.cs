@@ -66,4 +66,18 @@ public interface IFreightDealService
         long dealId,
         CancelDealRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询成交解除人工审核开关状态及待审核数量。
+    /// </summary>
+    Task<DealCloseAuditToggleStateDto> GetCloseReviewToggleStateAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 一键自动确认全部待审核成交解除申请（仅人工审核开关未启用时允许）。
+    /// </summary>
+    Task<AutoConfirmPendingDealsResultDto> AutoConfirmPendingCloseAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default);
 }

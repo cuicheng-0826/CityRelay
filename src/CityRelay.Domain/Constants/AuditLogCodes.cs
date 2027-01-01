@@ -214,6 +214,11 @@ public static class AuditLogCodes
         public const string VehicleCertificateAuditAutoApprove = "VEHICLE_CERTIFICATE_AUDIT_AUTO_APPROVE";
 
         /// <summary>
+        /// 人工审核未启用时一键自动确认存量待审核成交解除申请。
+        /// </summary>
+        public const string DealCloseAutoConfirm = "DEAL_CLOSE_AUTO_CONFIRM";
+
+        /// <summary>
         /// 查询后台角色与权限数据（用于记录被拒绝的查询）。
         /// </summary>
         public const string RbacQuery = "RBAC_QUERY";

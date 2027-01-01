@@ -81,6 +81,7 @@ public sealed class DealAuditTests
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var adminId = await DealTestHelper.CreateAdministratorAsync(dbContext);
 
         var requestContext = new TestRequestContext("trace-deal-close");
@@ -131,6 +132,7 @@ public sealed class DealAuditTests
         var dbContext = testDb.DbContext;
 
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var adminId = await DealTestHelper.CreateAdministratorAsync(dbContext);
         var dealService = DealTestHelper.CreateDealService(dbContext);
 

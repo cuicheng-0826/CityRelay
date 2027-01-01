@@ -25,6 +25,7 @@ public sealed class FreightDealConcurrencyTests
 
         var setupContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(setupContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(setupContext);
         setupContext.ChangeTracker.Clear();
 
         var tasks = new[]

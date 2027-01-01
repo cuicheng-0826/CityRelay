@@ -26,12 +26,14 @@ const adminEntries: Array<{ path: string; codes: readonly string[] }> = [
   { path: '/admin/drivers', codes: [PermissionCodes.DriverAudit] },
   { path: '/admin/freights', codes: [PermissionCodes.FreightAudit] },
   { path: '/admin/deals', codes: [PermissionCodes.DealManage] },
-  {
-    path: '/admin/audits',
-    codes: [PermissionCodes.VehicleAudit, PermissionCodes.DriverAudit]
-  },
+  { path: '/admin/audits/vehicle', codes: [PermissionCodes.VehicleAudit] },
+  { path: '/admin/audits/driver', codes: [PermissionCodes.DriverAudit] },
+  { path: '/admin/audits/driver-certificates', codes: [PermissionCodes.DriverAudit] },
+  { path: '/admin/audits/vehicle-certificates', codes: [PermissionCodes.VehicleAudit] },
+  { path: '/admin/audits/deal-close', codes: [PermissionCodes.DealManage] },
   { path: '/admin/files', codes: [PermissionCodes.FileManage] },
   { path: '/admin/rbac', codes: [PermissionCodes.RbacManage] },
+  { path: '/admin/audit-switches', codes: [PermissionCodes.SystemConfigManage] },
   { path: '/admin/configs', codes: [PermissionCodes.SystemConfigManage] },
   { path: '/admin/audit-logs', codes: [PermissionCodes.AuditLogView] }
 ]

@@ -1,6 +1,8 @@
 import { get, post, put, del } from './http'
 import type {
   AdminDealPageDto,
+  AutoConfirmPendingDealsResultDto,
+  DealCloseAuditToggleStateDto,
   AdminFreightPageDto,
   AdminDriverDetailDto,
   AdminDriverCertificatePageDto,
@@ -486,6 +488,14 @@ export function rejectDealCloseApi(dealId: number, payload: DealReasonRequest): 
 
 export function cancelDealApi(dealId: number, payload: DealReasonRequest): Promise<FreightDealDto> {
   return post<FreightDealDto>(`/api/deals/${dealId}/cancel`, payload)
+}
+
+export function getDealCloseReviewToggleApi(): Promise<DealCloseAuditToggleStateDto> {
+  return get<DealCloseAuditToggleStateDto>('/api/deals/close-review/toggle')
+}
+
+export function autoConfirmPendingDealCloseApi(): Promise<AutoConfirmPendingDealsResultDto> {
+  return post<AutoConfirmPendingDealsResultDto>('/api/deals/close-review/auto-confirm-pending')
 }
 
 // ===== 文件 =====

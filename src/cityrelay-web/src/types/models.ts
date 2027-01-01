@@ -960,6 +960,10 @@ export interface AdminDealListItemDto {
   dealAmount: number
   currencyCode: string
   dealStatus: number
+  closeRequestedByUserId: number | null
+  closeRequestedByNickname: string | null
+  closeRequestedAt: string | null
+  closeRequestReason: string | null
   acceptedAt: string
   closedAt: string | null
   createdAt: string
@@ -971,6 +975,17 @@ export interface AdminDealPageDto {
   pageNumber: number
   pageSize: number
   totalCount: number
+}
+
+/** 成交解除人工审核开关状态（false 表示申请后自动确认解除，默认状态）。 */
+export interface DealCloseAuditToggleStateDto {
+  manualAuditEnabled: boolean
+  pendingCount: number
+}
+
+/** 一键自动确认待审核成交解除申请结果。 */
+export interface AutoConfirmPendingDealsResultDto {
+  confirmedCount: number
 }
 
 export interface AdminFreightListItemDto {

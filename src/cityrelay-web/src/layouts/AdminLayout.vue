@@ -19,10 +19,32 @@
           <el-icon><Tickets /></el-icon>
           <span>订单管理</span>
         </el-menu-item>
-        <el-menu-item v-if="canViewAudits" index="/admin/audits">
-          <el-icon><Checked /></el-icon>
-          <span>审核管理</span>
-        </el-menu-item>
+        <el-sub-menu v-if="canViewAudits" index="/admin/audits-menu">
+          <template #title>
+            <el-icon><Checked /></el-icon>
+            <span>审核管理</span>
+          </template>
+          <el-menu-item
+            v-if="auth.hasPermission(PermissionCodes.VehicleAudit)"
+            index="/admin/audits/vehicle"
+          >车辆审核</el-menu-item>
+          <el-menu-item
+            v-if="auth.hasPermission(PermissionCodes.DriverAudit)"
+            index="/admin/audits/driver"
+          >司机审核</el-menu-item>
+          <el-menu-item
+            v-if="auth.hasPermission(PermissionCodes.DriverAudit)"
+            index="/admin/audits/driver-certificates"
+          >司机证件审核</el-menu-item>
+          <el-menu-item
+            v-if="auth.hasPermission(PermissionCodes.VehicleAudit)"
+            index="/admin/audits/vehicle-certificates"
+          >车辆证件审核</el-menu-item>
+          <el-menu-item
+            v-if="auth.hasPermission(PermissionCodes.DealManage)"
+            index="/admin/audits/deal-close"
+          >成交解除审核</el-menu-item>
+        </el-sub-menu>
         <el-menu-item v-if="auth.hasPermission(PermissionCodes.FileManage)" index="/admin/files">
           <el-icon><FolderOpened /></el-icon>
           <span>文件管理</span>
@@ -31,13 +53,17 @@
           <el-icon><Key /></el-icon>
           <span>角色权限</span>
         </el-menu-item>
-        <el-menu-item
+        <el-sub-menu
           v-if="auth.hasPermission(PermissionCodes.SystemConfigManage)"
-          index="/admin/configs"
+          index="/admin/configs-menu"
         >
-          <el-icon><Setting /></el-icon>
-          <span>系统配置</span>
-        </el-menu-item>
+          <template #title>
+            <el-icon><Setting /></el-icon>
+            <span>系统配置</span>
+          </template>
+          <el-menu-item index="/admin/configs">系统配置</el-menu-item>
+          <el-menu-item index="/admin/audit-switches">审核开关</el-menu-item>
+        </el-sub-menu>
         <el-menu-item v-if="auth.hasPermission(PermissionCodes.AuditLogView)" index="/admin/audit-logs">
           <el-icon><Document /></el-icon>
           <span>审计日志</span>
@@ -90,7 +116,8 @@ const pageTitle = computed(() => {
 const canViewAudits = computed(() =>
   auth.hasAnyPermission([
     PermissionCodes.VehicleAudit,
-    PermissionCodes.DriverAudit
+    PermissionCodes.DriverAudit,
+    PermissionCodes.DealManage
   ])
 )
 
@@ -108,8 +135,11 @@ const activeMenu = computed(() => {
   if (path.startsWith('/admin/deals')) {
     return '/admin/deals'
   }
-  if (path.startsWith('/admin/audits')) {
-    return '/admin/audits'
+  if (path.startsWith('/admin/audits/')) {
+    return path
+  }
+  if (path.startsWith('/admin/audit-switches')) {
+    return '/admin/audit-switches'
   }
   if (path.startsWith('/admin/files')) {
     return '/admin/files'

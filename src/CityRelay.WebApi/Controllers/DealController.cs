@@ -166,6 +166,37 @@ public sealed class DealController : CityRelayControllerBase
         return result;
     }
 
+    /// <summary>
+    /// 查询成交解除人工审核开关状态与待审核数量。要求操作人持有 DEAL_MANAGE 权限。
+    /// </summary>
+    [HttpGet("close-review/toggle")]
+    public async Task<ActionResult<DealCloseAuditToggleStateDto>> GetCloseReviewToggle(
+        CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _dealService.GetCloseReviewToggleStateAsync(
+                userId,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 一键自动确认全部待审核成交解除申请。
+    /// 仅当人工审核开关未启用时允许执行。要求操作人持有 DEAL_MANAGE 权限。
+    /// </summary>
+    [HttpPost("close-review/auto-confirm-pending")]
+    public async Task<ActionResult<AutoConfirmPendingDealsResultDto>> AutoConfirmPendingClose(
+        CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _dealService.AutoConfirmPendingCloseAsync(
+                userId,
+                cancellationToken));
+    }
+
     private long RequireUserId()
     {
         var userId = _currentUser.UserId;

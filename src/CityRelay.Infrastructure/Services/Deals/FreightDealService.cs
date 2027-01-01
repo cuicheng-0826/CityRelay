@@ -7,6 +7,7 @@ using CityRelay.Domain.Rules;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Audits;
+using CityRelay.Infrastructure.Services.Configs;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
 
@@ -15,21 +16,31 @@ namespace CityRelay.Infrastructure.Services.Deals;
 /// <summary>
 /// 撮合成交记录服务（DB08）。
 /// 提供解除申请、解除审核、管理员取消与查询能力。
+/// 人工审核开关（DEAL_CLOSE_MANUAL_AUDIT_ENABLED）未启用时（默认状态），
+/// 申请解除后免人工审核自动确认解除。
 /// </summary>
 public sealed class FreightDealService : IFreightDealService
 {
+    /// <summary>
+    /// 人工审核未启用时自动确认解除的固定备注。
+    /// </summary>
+    public const string AutoApproveRemark = "无需人工审核，系统自动通过";
+
     private readonly CityRelayDbContext _dbContext;
     private readonly FreightDealWriter _recordWriter;
     private readonly AuditLogWriter _auditLogWriter;
+    private readonly SystemConfigurationReader _configurationReader;
 
     public FreightDealService(
         CityRelayDbContext dbContext,
         FreightDealWriter recordWriter,
-        AuditLogWriter auditLogWriter)
+        AuditLogWriter auditLogWriter,
+        SystemConfigurationReader configurationReader)
     {
         _dbContext = dbContext;
         _recordWriter = recordWriter;
         _auditLogWriter = auditLogWriter;
+        _configurationReader = configurationReader;
     }
 
     /// <summary>
@@ -219,13 +230,9 @@ public sealed class FreightDealService : IFreightDealService
 
         var now = DateTime.UtcNow;
         var previousStatus = deal.DealStatus;
-
-        deal.DealStatus = FreightDealRules.GetTargetStatus(
-            FreightDealRules.FreightDealAction.RequestClose);
-        deal.CloseRequestedByUserId = requesterUserId;
-        deal.CloseRequestedAt = now;
-        deal.CloseRequestReason = reason;
-        deal.UpdatedAt = now;
+        var manualAuditEnabled =
+            await _configurationReader.IsDealCloseManualAuditEnabledAsync(
+                cancellationToken);
 
         var sequenceNumber =
             await _recordWriter.AllocateSequenceNumberAsync(
@@ -238,12 +245,47 @@ public sealed class FreightDealService : IFreightDealService
             FreightDealRules.GetActionType(
                 FreightDealRules.FreightDealAction.RequestClose),
             previousStatus,
-            deal.DealStatus,
+            FreightDealStatus.CancellationPending,
             requesterUserId,
             operatorType,
             reason,
             remark,
             now);
+
+        if (manualAuditEnabled)
+        {
+            deal.DealStatus = FreightDealStatus.CancellationPending;
+            deal.CloseRequestedByUserId = requesterUserId;
+            deal.CloseRequestedAt = now;
+            deal.CloseRequestReason = reason;
+            deal.UpdatedAt = now;
+        }
+        else
+        {
+            // 人工审核未启用（默认状态）：申请解除与自动确认解除在同一事务内完成，
+            // 不进入解除处理中状态；历史保留申请与系统自动确认两条记录。
+            deal.DealStatus = FreightDealStatus.Cancelled;
+            deal.CloseRequestedByUserId = null;
+            deal.CloseRequestedAt = null;
+            deal.CloseRequestReason = null;
+            deal.ClosedAt = now;
+            deal.ClosedByUserId = requesterUserId;
+            deal.CloseReason = reason;
+            deal.UpdatedAt = now;
+
+            _recordWriter.Write(
+                dealId,
+                sequenceNumber + 1,
+                FreightDealRules.GetActionType(
+                    FreightDealRules.FreightDealAction.ConfirmClose),
+                FreightDealStatus.CancellationPending,
+                FreightDealStatus.Cancelled,
+                null,
+                OperatorType.System,
+                reason,
+                AutoApproveRemark,
+                now);
+        }
 
         _auditLogWriter.Add(
             new AuditLogEntry
@@ -257,6 +299,22 @@ public sealed class FreightDealService : IFreightDealService
                 ActionResult = AuditActionResult.Success,
                 ActionSummary = $"申请解除成交记录 {deal.DealNo}。"
             });
+
+        if (!manualAuditEnabled)
+        {
+            _auditLogWriter.Add(
+                new AuditLogEntry
+                {
+                    ActorUserId = null,
+                    ActorType = AuditOperatorType.System,
+                    ModuleCode = AuditLogCodes.Modules.Deal,
+                    ActionCode = AuditLogCodes.Actions.DealCloseConfirm,
+                    ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                    ResourceId = deal.DealNo,
+                    ActionResult = AuditActionResult.Success,
+                    ActionSummary = $"解除申请无需人工审核，系统自动确认解除成交记录 {deal.DealNo}。"
+                });
+        }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -531,6 +589,133 @@ public sealed class FreightDealService : IFreightDealService
         await transaction.CommitAsync(cancellationToken);
 
         return MapToDto(deal);
+    }
+
+    /// <summary>
+    /// 查询成交解除人工审核开关状态及待审核数量。
+    /// </summary>
+    public async Task<DealCloseAuditToggleStateDto> GetCloseReviewToggleStateAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureAdministratorValidAsync(
+            operatorUserId,
+            "查询成交解除审核开关状态",
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsDealCloseManualAuditEnabledAsync(
+                cancellationToken);
+
+        var pendingCount = await _dbContext.FreightDeals
+            .AsNoTracking()
+            .CountAsync(
+                x => x.DealStatus == FreightDealStatus.CancellationPending,
+                cancellationToken);
+
+        return new DealCloseAuditToggleStateDto
+        {
+            ManualAuditEnabled = manualAuditEnabled,
+            PendingCount = pendingCount
+        };
+    }
+
+    /// <summary>
+    /// 一键自动确认全部待审核成交解除申请。
+    /// 仅当人工审核开关未启用时允许执行。
+    /// </summary>
+    public async Task<AutoConfirmPendingDealsResultDto> AutoConfirmPendingCloseAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureAdministratorValidAsync(
+            operatorUserId,
+            "一键自动确认待审核解除申请",
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsDealCloseManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (manualAuditEnabled)
+        {
+            throw new InvalidOperationException(
+                "人工审核开关开启时不能批量自动通过。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var pendingStatus = (byte)FreightDealStatus.CancellationPending;
+
+        var pendingDeals = await _dbContext.FreightDeals
+            .FromSql(
+                $"""
+                 SELECT * FROM dbo.FreightDeals WITH (UPDLOCK, ROWLOCK)
+                 WHERE DealStatus = {pendingStatus}
+                 """)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+
+        foreach (var deal in pendingDeals)
+        {
+            var reason = string.IsNullOrWhiteSpace(deal.CloseRequestReason)
+                ? AutoApproveRemark
+                : deal.CloseRequestReason.Trim();
+            var previousStatus = deal.DealStatus;
+
+            deal.DealStatus = FreightDealStatus.Cancelled;
+            deal.CloseRequestedByUserId = null;
+            deal.CloseRequestedAt = null;
+            deal.CloseRequestReason = null;
+            deal.ClosedAt = now;
+            deal.ClosedByUserId = operatorUserId;
+            deal.CloseReason = reason;
+            deal.UpdatedAt = now;
+
+            var sequenceNumber =
+                await _recordWriter.AllocateSequenceNumberAsync(
+                    deal.Id,
+                    cancellationToken);
+
+            _recordWriter.Write(
+                deal.Id,
+                sequenceNumber,
+                FreightDealRules.GetActionType(
+                    FreightDealRules.FreightDealAction.ConfirmClose),
+                previousStatus,
+                FreightDealStatus.Cancelled,
+                operatorUserId,
+                OperatorType.PlatformAdmin,
+                reason,
+                AutoApproveRemark,
+                now);
+        }
+
+        _auditLogWriter.Add(
+            new AuditLogEntry
+            {
+                ActorUserId = operatorUserId,
+                ActorType = AuditOperatorType.PlatformAdmin,
+                ModuleCode = AuditLogCodes.Modules.Deal,
+                ActionCode = AuditLogCodes.Actions.DealCloseAutoConfirm,
+                ResourceType = AuditLogCodes.ResourceTypes.Deal,
+                ResourceId = null,
+                ActionResult = AuditActionResult.Success,
+                ActionSummary = $"人工审核未启用，一键自动确认解除 {pendingDeals.Count} 条待审核成交。"
+            });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new AutoConfirmPendingDealsResultDto
+        {
+            ConfirmedCount = pendingDeals.Count
+        };
     }
 
     /// <summary>

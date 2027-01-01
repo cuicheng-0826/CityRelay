@@ -24,6 +24,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
 
         var result = await service.RequestCloseAsync(
@@ -72,6 +73,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
 
         var result = await service.RequestCloseAsync(
@@ -148,6 +150,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
 
         await service.RequestCloseAsync(
@@ -177,6 +180,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
         var adminUserId = await DealTestHelper.CreateAdministratorAsync(dbContext);
 
@@ -240,6 +244,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
         var disabledAdminId = await DealTestHelper.CreateAdministratorAsync(
             dbContext, UserStatus.Disabled);
@@ -294,6 +299,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
         var adminUserId = await DealTestHelper.CreateAdministratorAsync(dbContext);
 
@@ -394,6 +400,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
         var adminUserId = await DealTestHelper.CreateAdministratorAsync(dbContext);
 
@@ -511,6 +518,7 @@ public sealed class FreightDealServiceTests
 
         var dbContext = testDb.DbContext;
         var scenario = await DealTestHelper.CreateActiveDealAsync(dbContext);
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
         var service = DealTestHelper.CreateDealService(dbContext);
         var adminUserId = await DealTestHelper.CreateAdministratorAsync(dbContext);
 

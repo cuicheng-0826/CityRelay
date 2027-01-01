@@ -571,13 +571,17 @@ public sealed class AdminQueryService : IAdminQueryService
                 on deal.PublisherUserId equals publisher.Id
             join driver in _dbContext.Drivers.AsNoTracking()
                 on deal.DriverId equals driver.Id
+            join requester in _dbContext.Users.AsNoTracking()
+                on deal.CloseRequestedByUserId equals (long?)requester.Id into requesters
+            from requester in requesters.DefaultIfEmpty()
             select new DealProjection
             {
                 Deal = deal,
                 FreightNo = freight.FreightNo,
                 PublisherNickname = publisher.Nickname,
                 DriverName = driver.DriverName,
-                DriverUserId = driver.UserId
+                DriverUserId = driver.UserId,
+                RequesterNickname = requester != null ? requester.Nickname : null
             };
 
         var keyword = NormalizeKeyword(request.Keyword);
@@ -625,6 +629,10 @@ public sealed class AdminQueryService : IAdminQueryService
                 DealAmount = x.Deal.DealAmount,
                 CurrencyCode = x.Deal.CurrencyCode,
                 DealStatus = x.Deal.DealStatus,
+                CloseRequestedByUserId = x.Deal.CloseRequestedByUserId,
+                CloseRequestedByNickname = x.RequesterNickname,
+                CloseRequestedAt = x.Deal.CloseRequestedAt,
+                CloseRequestReason = x.Deal.CloseRequestReason,
                 AcceptedAt = x.Deal.AcceptedAt,
                 ClosedAt = x.Deal.ClosedAt,
                 CreatedAt = x.Deal.CreatedAt,
@@ -1223,5 +1231,7 @@ public sealed class AdminQueryService : IAdminQueryService
         public string DriverName { get; set; } = string.Empty;
 
         public long DriverUserId { get; set; }
+
+        public string? RequesterNickname { get; set; }
     }
 }

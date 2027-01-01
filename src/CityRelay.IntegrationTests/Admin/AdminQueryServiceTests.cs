@@ -1,5 +1,6 @@
 using System.Reflection;
 using CityRelay.Application.Admin.Models;
+using CityRelay.Application.Deals.Models;
 using CityRelay.Domain.Entities.Drivers;
 using CityRelay.Domain.Entities.Freights;
 using CityRelay.Domain.Entities.Users;
@@ -568,6 +569,53 @@ public sealed class AdminQueryServiceTests
             service.GetDealsPageAsync(
                 adminId,
                 new AdminDealQueryRequest { SortBy = "dealRemark" }));
+    }
+
+    [TestMethod]
+    public async Task GetDealsPage_ShouldReturnCloseRequestFieldsForPendingDeal()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+        var pendingDeal = await DealTestHelper.CreateActiveDealAsync(
+            dbContext, plateNumber: "沪A30001");
+        var activeDeal = await DealTestHelper.CreateActiveDealAsync(
+            dbContext, plateNumber: "沪A30002");
+        await DealTestHelper.EnableDealCloseManualAuditAsync(dbContext);
+
+        var dealService = DealTestHelper.CreateDealService(dbContext);
+        await dealService.RequestCloseAsync(
+            pendingDeal.DriverUserId,
+            pendingDeal.DealId,
+            new RequestDealCloseRequest { Reason = "车辆故障" });
+
+        var page = await service.GetDealsPageAsync(
+            adminId,
+            new AdminDealQueryRequest
+            {
+                DealStatus = FreightDealStatus.CancellationPending
+            });
+
+        Assert.AreEqual(1, page.TotalCount);
+        var item = page.Items[0];
+        Assert.AreEqual(pendingDeal.DealId, item.Id);
+        Assert.AreEqual(pendingDeal.DriverUserId, item.CloseRequestedByUserId);
+        Assert.AreEqual("司机", item.CloseRequestedByNickname);
+        Assert.IsNotNull(item.CloseRequestedAt);
+        Assert.AreEqual("车辆故障", item.CloseRequestReason);
+
+        var activePage = await service.GetDealsPageAsync(
+            adminId,
+            new AdminDealQueryRequest { DealStatus = FreightDealStatus.Active });
+        var activeItem = activePage.Items.Single(x => x.Id == activeDeal.DealId);
+        Assert.IsNull(activeItem.CloseRequestedByUserId);
+        Assert.IsNull(activeItem.CloseRequestedByNickname);
+        Assert.IsNull(activeItem.CloseRequestedAt);
+        Assert.IsNull(activeItem.CloseRequestReason);
     }
 
     [TestMethod]
