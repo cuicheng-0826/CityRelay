@@ -91,6 +91,23 @@
           :closable="false"
           style="margin-bottom: 12px"
           :title="`当前不满足报价资格：${qualification.failedItems.join('、') || '请完善司机档案与证件'}`"
+        >
+          <template #default>
+            <div class="qualification-tip">
+              <span v-if="firstFailedCheck?.guidance">{{ firstFailedCheck.guidance }}</span>
+              <el-button link type="primary" @click="qualificationDialogVisible = true">
+                查看明细与操作指引
+              </el-button>
+            </div>
+          </template>
+        </el-alert>
+        <el-alert
+          v-for="tip in qualification?.expiringCertificates ?? []"
+          :key="tip"
+          type="info"
+          :closable="false"
+          style="margin-bottom: 12px"
+          :title="tip"
         />
 
         <el-form label-width="100px" @submit.prevent>
@@ -160,6 +177,32 @@
     </template>
 
     <div v-else class="page-card empty-tip">货源不存在或不可见。</div>
+
+    <el-dialog v-model="qualificationDialogVisible" title="报价条件明细" width="680px">
+      <el-table v-if="failedChecks.length > 0" :data="failedChecks" border size="small">
+        <el-table-column prop="name" label="检查项" width="130" />
+        <el-table-column label="未满足原因" min-width="180">
+          <template #default="{ row }">{{ row.message || '未满足' }}</template>
+        </el-table-column>
+        <el-table-column label="操作指引" min-width="240">
+          <template #default="{ row }">
+            <div class="qualification-tip">
+              <span>{{ row.guidance || '—' }}</span>
+              <el-button v-if="guideRoute(row.code)" link type="primary" @click="goGuide(guideRoute(row.code)!)">
+                前往处理
+              </el-button>
+            </div>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div v-else class="empty-tip">暂未获取到资格判定结果，请点击「刷新资格」重试。</div>
+      <template #footer>
+        <el-button @click="qualificationDialogVisible = false">关闭</el-button>
+        <el-button type="primary" :loading="reloadingQualification" @click="reloadQualification">
+          刷新资格
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -210,6 +253,8 @@ const vehicles = ref<VehicleDto[]>([])
 const myQuotations = ref<QuotationDto[]>([])
 const loadingQuotations = ref(false)
 const submittingQuote = ref(false)
+const qualificationDialogVisible = ref(false)
+const reloadingQualification = ref(false)
 
 const quoteForm = reactive({
   vehicleId: null as number | null,
@@ -226,6 +271,39 @@ const availableVehicles = computed(() =>
     (v) => v.vehicleStatus === VehicleStatus.Normal && v.auditStatus === VehicleAuditStatus.Approved
   )
 )
+
+const failedChecks = computed(
+  () => qualification.value?.checks.filter((c) => !c.passed) ?? []
+)
+
+const firstFailedCheck = computed(() => failedChecks.value[0] ?? null)
+
+function guideRoute(code: string): string | null {
+  switch (code) {
+    case 'DriverProfile':
+    case 'DriverStatus':
+    case 'DriverAuditStatus':
+      return '/driver'
+    case 'Certificates':
+      return '/driver/certificates'
+    default:
+      return null
+  }
+}
+
+function goGuide(path: string): void {
+  qualificationDialogVisible.value = false
+  router.push(path)
+}
+
+async function reloadQualification(): Promise<void> {
+  reloadingQualification.value = true
+  try {
+    await loadQualification()
+  } finally {
+    reloadingQualification.value = false
+  }
+}
 
 const canSubmitQuote = computed(() => {
   const current = freight.value
@@ -293,7 +371,12 @@ async function loadMyQuotations(): Promise<void> {
 
 async function submitQuote(): Promise<void> {
   if (!canSubmitQuote.value) {
-    ElMessage.warning('请完善报价信息并确保满足报价资格')
+    // 资格不满足时以明细对话框阻断提交，明确逐项原因与操作指引。
+    if (qualification.value && !qualification.value.isQualified) {
+      qualificationDialogVisible.value = true
+      return
+    }
+    ElMessage.warning('请完善报价信息')
     return
   }
   submittingQuote.value = true
@@ -313,3 +396,12 @@ async function submitQuote(): Promise<void> {
   }
 }
 </script>
+
+<style scoped>
+.qualification-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+</style>

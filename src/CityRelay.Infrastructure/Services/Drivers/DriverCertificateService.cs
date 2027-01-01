@@ -24,6 +24,11 @@ public sealed class DriverCertificateService : IDriverCertificateService
     /// </summary>
     private const int MaxPlaintextBytes = 484;
 
+    /// <summary>
+    /// 换发自动作废待审核老版本时写入的固定审核意见。
+    /// </summary>
+    public const string AutoVoidAuditRemark = "提交新版本，老版本自动作废";
+
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _cryptoService;
     private readonly AuditLogWriter _auditLogWriter;
@@ -373,8 +378,21 @@ public sealed class DriverCertificateService : IDriverCertificateService
             EncryptCertificateNumber(request.CertificateNumber);
 
         // 8. 将原版本设置为历史版本。
+        // 若原版本仍处于待审核，自动作废：置为已拒绝并写入固定文案，
+        // 避免历史版本永久停留在待审核（历史版本不允许审核/修改/提交）。
         originalCertificate.IsCurrent = false;
         originalCertificate.UpdatedAt = DateTime.UtcNow;
+
+        if (originalCertificate.CertificateStatus
+            == DriverCertificateStatus.Pending)
+        {
+            originalCertificate.CertificateStatus =
+                DriverCertificateStatus.Rejected;
+            originalCertificate.AuditRemark =
+                AutoVoidAuditRemark;
+            originalCertificate.AuditedByUserId = null;
+            originalCertificate.AuditedAt = DateTime.UtcNow;
+        }
 
         // 先保存原版本变更，确保唯一索引不会因新版本插入而冲突。
         await _dbContext.SaveChangesAsync(cancellationToken);

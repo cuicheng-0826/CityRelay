@@ -51,7 +51,10 @@ public sealed class DriverQualificationService : IDriverQualificationService
                 ? null
                 : userStatus is null
                     ? "用户不存在。"
-                    : "用户账户已被禁用或注销。"
+                    : "用户账户已被禁用或注销。",
+            Guidance = userPassed
+                ? null
+                : "请联系管理员恢复账户后重试。"
         });
 
         // 当前档案取最新一份：注销后未重建时为已注销档案，重建后取新档案。
@@ -72,7 +75,8 @@ public sealed class DriverQualificationService : IDriverQualificationService
             Code = "DriverProfile",
             Name = "已建立司机档案",
             Passed = driver is not null,
-            Message = driver is null ? "尚未建立司机档案。" : null
+            Message = driver is null ? "尚未建立司机档案。" : null,
+            Guidance = driver is null ? "请先在「司机管理」中创建司机档案。" : null
         });
 
         var driverStatusPassed =
@@ -88,7 +92,12 @@ public sealed class DriverQualificationService : IDriverQualificationService
                 ? null
                 : driver is null
                     ? "尚未建立司机档案。"
-                    : "司机档案已被禁用或注销。"
+                    : "司机档案已被禁用或注销。",
+            Guidance = driverStatusPassed
+                ? null
+                : driver is null
+                    ? "请先在「司机管理」中创建司机档案。"
+                    : "档案被禁用请联系管理员解除；已注销请重新建立司机档案。"
         });
 
         var auditPassed =
@@ -104,16 +113,24 @@ public sealed class DriverQualificationService : IDriverQualificationService
                 ? null
                 : driver is null
                     ? "尚未建立司机档案。"
-                    : "司机资料尚未审核通过。"
+                    : "司机资料尚未审核通过。",
+            Guidance = auditPassed
+                ? null
+                : driver is null
+                    ? "请先在「司机管理」中创建司机档案。"
+                    : "请完善司机资料并提交审核，等待管理员审核通过。"
         });
 
         // 证件维度：只有审核通过且在有效期内的当前版本才算有效证件。
         var certificatePassed = false;
         string? certificateMessage = null;
+        string? certificateGuidance = null;
+        IReadOnlyList<string> expiringCertificates = Array.Empty<string>();
 
         if (driver is null)
         {
             certificateMessage = "尚未建立司机档案。";
+            certificateGuidance = "请先在「司机管理」中创建司机档案。";
         }
         else
         {
@@ -131,6 +148,8 @@ public sealed class DriverQualificationService : IDriverQualificationService
                 .ToListAsync(cancellationToken);
 
             var missingTypes = new List<string>();
+            var guidanceItems = new List<string>();
+            var expiringItems = new List<string>();
 
             foreach (var requiredType in
                      DriverQualificationRules.RequiredCertificateTypes)
@@ -141,6 +160,9 @@ public sealed class DriverQualificationService : IDriverQualificationService
                 if (certificate is null)
                 {
                     missingTypes.Add(DescribeCertificateType(requiredType));
+                    guidanceItems.Add(
+                        $"请在「司机证件」中登记{DescribeCertificateType(requiredType)}"
+                        + "并提交审核，管理员审核通过后生效。");
 
                     continue;
                 }
@@ -152,6 +174,21 @@ public sealed class DriverQualificationService : IDriverQualificationService
                 {
                     missingTypes.Add(
                         $"{DescribeCertificateType(requiredType)}未审核通过或已过期");
+                    guidanceItems.Add(
+                        $"请在「司机证件」中查看{DescribeCertificateType(requiredType)}："
+                        + "待审核请等待审核；已拒绝请修改后重新提交；已过期请换发后重新提交审核。");
+
+                    continue;
+                }
+
+                // 30 天内到期的有效证件给出非阻断换发提醒。
+                if (certificate.ExpiryDate.HasValue
+                    && certificate.ExpiryDate.Value <= today.AddDays(30))
+                {
+                    expiringItems.Add(
+                        $"您的{DescribeCertificateType(requiredType)}"
+                        + $"将于 {certificate.ExpiryDate.Value:yyyy-MM-dd} 到期，"
+                        + "请及时换发，避免到期后无法报价。");
                 }
             }
 
@@ -160,6 +197,11 @@ public sealed class DriverQualificationService : IDriverQualificationService
             certificateMessage = certificatePassed
                 ? null
                 : $"缺少有效证件：{string.Join("、", missingTypes)}。";
+            certificateGuidance = certificatePassed
+                ? null
+                : string.Join("", guidanceItems);
+
+            expiringCertificates = expiringItems;
         }
 
         checks.Add(new DriverQualificationCheckDto
@@ -167,7 +209,8 @@ public sealed class DriverQualificationService : IDriverQualificationService
             Code = "Certificates",
             Name = "必要证件有效",
             Passed = certificatePassed,
-            Message = certificateMessage
+            Message = certificateMessage,
+            Guidance = certificateGuidance
         });
 
         var failedItems = checks
@@ -181,7 +224,8 @@ public sealed class DriverQualificationService : IDriverQualificationService
             DriverId = driver?.Id,
             IsQualified = failedItems.Count == 0,
             Checks = checks,
-            FailedItems = failedItems
+            FailedItems = failedItems,
+            ExpiringCertificates = expiringCertificates
         };
     }
 

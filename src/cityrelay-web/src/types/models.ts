@@ -110,6 +110,7 @@ export interface DriverQualificationCheckDto {
   name: string
   passed: boolean
   message: string | null
+  guidance: string | null
 }
 
 export interface DriverQualificationDto {
@@ -118,6 +119,7 @@ export interface DriverQualificationDto {
   isQualified: boolean
   checks: DriverQualificationCheckDto[]
   failedItems: string[]
+  expiringCertificates: string[]
 }
 
 // ===== 司机证件 =====

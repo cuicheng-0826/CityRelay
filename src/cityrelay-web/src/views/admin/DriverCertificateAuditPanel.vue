@@ -188,7 +188,7 @@
             {{ detailRow.auditRemark || '-' }}
           </el-descriptions-item>
           <el-descriptions-item label="审核人">
-            {{ detailRow.auditedByUserId === null ? '-' : `用户 ${detailRow.auditedByUserId}` }}
+            {{ detailRow.auditedByUserId === null ? '系统自动' : `用户 ${detailRow.auditedByUserId}` }}
           </el-descriptions-item>
           <el-descriptions-item label="审核时间">
             {{ detailRow.auditedAt ? formatDateTime(detailRow.auditedAt) : '-' }}

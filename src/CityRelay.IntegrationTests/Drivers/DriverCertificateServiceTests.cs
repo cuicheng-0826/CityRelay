@@ -781,4 +781,162 @@ public sealed class DriverCertificateServiceTests
 
         return file.Id;
     }
+
+    /// <summary>
+    /// 换发时原版本处于待审核：自动作废为已拒绝并写入固定文案，
+    /// 审核人为空（系统自动），新版本为当前版本且未提交。
+    /// </summary>
+    [TestMethod]
+    public async Task CreateNewVersion_WhenOriginalPending_ShouldAutoVoidOldVersion()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, userId);
+
+        var certificateId = await service.CreateAsync(
+            userId,
+            driverId,
+            new CreateDriverCertificateRequest
+            {
+                CertificateType = DriverCertificateType.IdentityCard,
+                CertificateNumber = "110101199001018888"
+            });
+
+        // 提交审核使原版本进入待审核。
+        await service.SubmitAuditAsync(
+            userId,
+            certificateId,
+            await GetCertificateRowVersionAsync(dbContext, certificateId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var beforeRenewal = await dbContext.DriverCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.AreEqual(
+            DriverCertificateStatus.Pending,
+            beforeRenewal.CertificateStatus);
+        var submittedAt = beforeRenewal.UpdatedAt;
+
+        // 换发生成新版本。
+        var newCertificateId = await service.CreateNewVersionAsync(
+            userId,
+            certificateId,
+            new CreateDriverCertificateRequest
+            {
+                CertificateType = DriverCertificateType.IdentityCard,
+                CertificateNumber = "110101199001018888"
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        var all = await dbContext.DriverCertificates
+            .Where(x => x.DriverId == driverId)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        Assert.AreEqual(2, all.Count);
+
+        // 老版本：历史版本 + 已拒绝 + 固定文案 + 系统自动（审核人为空）。
+        var oldVersion = all.Single(x => x.Id == certificateId);
+        Assert.IsFalse(oldVersion.IsCurrent);
+        Assert.AreEqual(
+            DriverCertificateStatus.Rejected,
+            oldVersion.CertificateStatus);
+        Assert.AreEqual(
+            "提交新版本，老版本自动作废",
+            oldVersion.AuditRemark);
+        Assert.IsNull(oldVersion.AuditedByUserId);
+        Assert.IsNotNull(oldVersion.AuditedAt);
+        Assert.IsTrue(oldVersion.UpdatedAt > submittedAt);
+
+        // 新版本：当前版本 + 未提交 + 审核记录为空。
+        var newVersion = all.Single(x => x.Id == newCertificateId);
+        Assert.IsTrue(newVersion.IsCurrent);
+        Assert.AreEqual(
+            DriverCertificateStatus.NotSubmitted,
+            newVersion.CertificateStatus);
+        Assert.IsNull(newVersion.AuditRemark);
+        Assert.IsNull(newVersion.AuditedByUserId);
+    }
+
+    /// <summary>
+    /// 已通过的老版本换发后保持已通过状态与审核记录，不作废。
+    /// </summary>
+    [TestMethod]
+    public async Task CreateNewVersion_WhenOriginalApproved_ShouldNotWriteAutoVoidRemark()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, userId);
+
+        var certificateId = await service.CreateAsync(
+            userId,
+            driverId,
+            new CreateDriverCertificateRequest
+            {
+                CertificateType = DriverCertificateType.DrivingLicense,
+                CertificateNumber = "110101199001011234"
+            });
+
+        await service.SubmitAuditAsync(
+            userId,
+            certificateId,
+            await GetCertificateRowVersionAsync(dbContext, certificateId));
+
+        await service.ApproveAsync(
+            auditorUserId,
+            certificateId,
+            new ReviewDriverCertificateRequest
+            {
+                RowVersion = await GetCertificateRowVersionAsync(
+                    dbContext,
+                    certificateId),
+                AuditRemark = "材料齐全"
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        var newCertificateId = await service.CreateNewVersionAsync(
+            userId,
+            certificateId,
+            new CreateDriverCertificateRequest
+            {
+                CertificateType = DriverCertificateType.DrivingLicense,
+                CertificateNumber = "110101199001011234"
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        var oldVersion = await dbContext.DriverCertificates
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == certificateId);
+
+        Assert.IsFalse(oldVersion.IsCurrent);
+        Assert.AreEqual(
+            DriverCertificateStatus.Approved,
+            oldVersion.CertificateStatus);
+        Assert.AreEqual("材料齐全", oldVersion.AuditRemark);
+        Assert.AreEqual(auditorUserId, oldVersion.AuditedByUserId);
+    }
 }

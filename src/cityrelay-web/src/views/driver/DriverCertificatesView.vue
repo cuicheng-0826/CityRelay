@@ -73,7 +73,9 @@
             </template>
           </el-table-column>
           <el-table-column label="审核意见" min-width="160">
-            <template #default="{ row }">{{ row.auditRemark || '-' }}</template>
+            <template #default="{ row }">
+              {{ row.auditRemark || '-' }}{{ row.auditRemark && row.auditedByUserId === null ? '（系统自动）' : '' }}
+            </template>
           </el-table-column>
           <el-table-column label="操作" width="220" fixed="right">
             <template #default="{ row }">

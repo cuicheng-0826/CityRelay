@@ -106,7 +106,7 @@ public sealed class QuotationManagementService : IQuotationManagementService
             if (!hasAuthorization)
             {
                 throw new InvalidOperationException(
-                    "使用他人车辆报价时必须存在有效授权。");
+                    "暂无该车辆的有效授权，请联系车主授予该车辆的使用授权后再报价。");
             }
         }
 
@@ -1056,8 +1056,22 @@ public sealed class QuotationManagementService : IQuotationManagementService
 
         if (!qualification.IsQualified)
         {
+            // 聚合全部失败项的未满足原因与补充指引，便于司机直接定位补足操作。
+            var details = qualification.Checks
+                .Where(x => !x.Passed)
+                .Select(x =>
+                {
+                    var reason = x.Message?.EndsWith("。") == true
+                        ? x.Message[..^1]
+                        : x.Message ?? x.Name;
+
+                    return x.Guidance is null
+                        ? $"{reason}。"
+                        : $"{reason}，{x.Guidance}";
+                });
+
             throw new InvalidOperationException(
-                $"不满足报价资格：{string.Join("、", qualification.FailedItems)}。");
+                $"不满足报价资格：{string.Join("；", details)}");
         }
 
         return new DriverSnapshot
@@ -1098,13 +1112,13 @@ public sealed class QuotationManagementService : IQuotationManagementService
         if (vehicle.VehicleStatus != VehicleStatus.Normal)
         {
             throw new InvalidOperationException(
-                "车辆当前状态不可用于报价。");
+                "所选车辆已被禁用或注销，请在「我的车辆」中更换可用车辆。");
         }
 
         if (vehicle.AuditStatus != VehicleAuditStatus.Approved)
         {
             throw new InvalidOperationException(
-                "车辆尚未审核通过，不能用于报价。");
+                "车辆资料尚未审核通过，请提交车辆资料审核，通过后再报价。");
         }
 
         return vehicle;

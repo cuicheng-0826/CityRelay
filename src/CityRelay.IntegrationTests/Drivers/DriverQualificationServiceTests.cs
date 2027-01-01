@@ -555,4 +555,113 @@ public sealed class DriverQualificationServiceTests
         Assert.IsTrue(result.IsQualified);
         Assert.AreEqual(0, result.FailedItems.Count);
     }
+
+    /// <summary>
+    /// 资格不满足时，每个未通过检查项 MUST 返回未满足原因与补充指引，
+    /// 指引指向可完成补足操作的具体页面。
+    /// </summary>
+    [TestMethod]
+    public async Task Evaluate_WhenUnqualified_ShouldReturnGuidanceForEachFailedCheck()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(
+            dbContext,
+            userId,
+            DriverStatus.Normal,
+            DriverAuditStatus.Pending);
+
+        // 只提供身份证，缺少驾驶证。
+        await AddCertificateAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Approved,
+            null);
+
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.EvaluateAsync(userId);
+
+        Assert.IsFalse(result.IsQualified);
+
+        var auditCheck = result.Checks.Single(x => x.Code == "DriverAuditStatus");
+        Assert.IsFalse(auditCheck.Passed);
+        Assert.AreEqual("司机资料尚未审核通过。", auditCheck.Message);
+        Assert.AreEqual(
+            "请完善司机资料并提交审核，等待管理员审核通过。",
+            auditCheck.Guidance);
+
+        var certificateCheck = result.Checks.Single(x => x.Code == "Certificates");
+        Assert.IsFalse(certificateCheck.Passed);
+        Assert.AreEqual(
+            "缺少有效证件：驾驶证。",
+            certificateCheck.Message);
+        Assert.IsTrue(certificateCheck.Guidance!.Contains("司机证件"));
+        Assert.IsTrue(certificateCheck.Guidance.Contains("登记驾驶证"));
+    }
+
+    /// <summary>
+    /// 证件未审核通过或已过期时，指引必须区分待审核、已拒绝与已过期三种处置。
+    /// </summary>
+    [TestMethod]
+    public async Task Evaluate_WhenCertificateRejected_ShouldGuideRenewalActions()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var userId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, userId);
+
+        await AddCertificateAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.IdentityCard,
+            DriverCertificateStatus.Approved,
+            null);
+
+        // 驾驶证被拒绝。
+        await AddCertificateAsync(
+            dbContext,
+            driverId,
+            DriverCertificateType.DrivingLicense,
+            DriverCertificateStatus.Rejected,
+            null);
+
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.EvaluateAsync(userId);
+
+        var certificateCheck = result.Checks.Single(x => x.Code == "Certificates");
+
+        Assert.IsFalse(result.IsQualified);
+        Assert.AreEqual(
+            "缺少有效证件：驾驶证未审核通过或已过期。",
+            certificateCheck.Message);
+        StringAssert.Contains(
+            certificateCheck.Guidance,
+            "查看驾驶证");
+        StringAssert.Contains(
+            certificateCheck.Guidance,
+            "已拒绝请修改后重新提交");
+        StringAssert.Contains(
+            certificateCheck.Guidance,
+            "已过期请换发后重新提交审核");
+    }
 }

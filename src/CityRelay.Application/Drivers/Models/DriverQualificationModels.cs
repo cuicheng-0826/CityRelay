@@ -24,6 +24,11 @@ public sealed class DriverQualificationCheckDto
     /// 判定说明。未满足时给出失败原因。
     /// </summary>
     public string? Message { get; init; }
+
+    /// <summary>
+    /// 补充指引。未满足时给出补足条件所需的具体操作指引。
+    /// </summary>
+    public string? Guidance { get; init; }
 }
 
 /// <summary>
@@ -56,5 +61,11 @@ public sealed class DriverQualificationDto
     /// 未通过的判定项名称汇总。
     /// </summary>
     public IReadOnlyList<string> FailedItems { get; init; }
+        = Array.Empty<string>();
+
+    /// <summary>
+    /// 30 天内即将到期的有效证件提醒（非阻断）。
+    /// </summary>
+    public IReadOnlyList<string> ExpiringCertificates { get; init; }
         = Array.Empty<string>();
 }

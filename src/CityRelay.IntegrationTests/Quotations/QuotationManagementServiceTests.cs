@@ -949,4 +949,57 @@ public sealed class QuotationManagementServiceTests
             .Select(x => x.FreightId)
             .SingleAsync();
     }
+
+    /// <summary>
+    /// 资格不满足提交报价：错误消息聚合全部失败项的未满足原因与补充指引。
+    /// </summary>
+    [TestMethod]
+    public async Task Submit_WhenUnqualified_ShouldAggregateReasonsAndGuidance()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var publisherId = await FreightTestHelper.CreateUserAsync(
+            dbContext, "货主");
+
+        // 司机资料已审核通过但没有任何证件。
+        var driverUserId = await FreightTestHelper.CreateUserAsync(
+            dbContext, "无证司机");
+        var driverId = await QuotationTestHelper.CreateQualifiedDriverAsync(
+            dbContext, driverUserId);
+        var certificates = await dbContext.DriverCertificates
+            .Where(x => x.DriverId == driverId)
+            .ToListAsync();
+        dbContext.DriverCertificates.RemoveRange(certificates);
+        await dbContext.SaveChangesAsync();
+
+        var vehicleId = await QuotationTestHelper.CreateVehicleAsync(
+            dbContext, driverUserId);
+        var freightId = await QuotationTestHelper.CreateRecruitingFreightAsync(
+            dbContext, publisherId);
+
+        var exception = await Assert.ThrowsExceptionAsync<
+            InvalidOperationException>(
+            async () => await service.SubmitAsync(
+                driverUserId,
+                new SubmitQuotationRequest
+                {
+                    FreightId = freightId,
+                    VehicleId = vehicleId,
+                    QuotationAmount = 1200.00m
+                }));
+
+        Assert.IsTrue(
+            exception.Message.StartsWith("不满足报价资格："),
+            exception.Message);
+        Assert.IsTrue(exception.Message.Contains("缺少有效证件：身份证、驾驶证"));
+        Assert.IsTrue(exception.Message.Contains(
+            "请在「司机证件」中登记身份证并提交审核"));
+        Assert.IsTrue(exception.Message.Contains(
+            "请在「司机证件」中登记驾驶证并提交审核"));
+    }
 }
