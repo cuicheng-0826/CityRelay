@@ -971,3 +971,48 @@ export interface AdminDealPageDto {
   pageSize: number
   totalCount: number
 }
+
+export interface AdminFreightListItemDto {
+  id: number
+  freightNo: string
+  publisherUserId: number
+  publisherNickname: string
+  freightTitle: string
+  cargoName: string
+  cargoType: string | null
+  weight: number | null
+  weightUnit: number | null
+  volume: number | null
+  volumeUnit: number | null
+  quantity: number | null
+  quantityUnit: number | null
+  originProvinceCode: string
+  originCityCode: string
+  originDistrictCode: string | null
+  destinationProvinceCode: string
+  destinationCityCode: string
+  destinationDistrictCode: string | null
+  loadingTimeType: number
+  loadingStartAt: string | null
+  loadingEndAt: string | null
+  pricingType: number
+  expectedPrice: number | null
+  currencyCode: string
+  visibilityType: number
+  freightStatus: number
+  auditStatus: number
+  freightVersion: number
+  lastAuditRemark: string | null
+  lastAuditedAt: string | null
+  publishedAt: string | null
+  expiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminFreightPageDto {
+  items: AdminFreightListItemDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}

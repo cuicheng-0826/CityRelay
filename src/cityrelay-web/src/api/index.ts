@@ -1,6 +1,7 @@
 import { get, post, put, del } from './http'
 import type {
   AdminDealPageDto,
+  AdminFreightPageDto,
   AdminDriverDetailDto,
   AdminDriverCertificatePageDto,
   AdminDriverPageDto,
@@ -761,7 +762,7 @@ export function getAuditLogsApi(params: {
   })
 }
 
-// ===== 后台数据列表（用户 / 司机 / 订单） =====
+// ===== 后台数据列表（用户 / 司机 / 货源 / 订单） =====
 
 export function getAdminUsersApi(params: {
   pageNumber: number
@@ -853,6 +854,26 @@ export function getAdminDealsApi(params: {
     pageSize: params.pageSize,
     keyword: params.keyword || undefined,
     dealStatus: params.dealStatus ?? undefined,
+    sortBy: params.sortBy || undefined,
+    sortOrder: params.sortOrder || undefined
+  })
+}
+
+export function getAdminFreightsApi(params: {
+  pageNumber: number
+  pageSize: number
+  keyword?: string
+  freightStatus?: number | null
+  auditStatus?: number | null
+  sortBy?: string
+  sortOrder?: string
+}): Promise<AdminFreightPageDto> {
+  return get<AdminFreightPageDto>('/api/admin/freights', {
+    pageNumber: params.pageNumber,
+    pageSize: params.pageSize,
+    keyword: params.keyword || undefined,
+    freightStatus: params.freightStatus ?? undefined,
+    auditStatus: params.auditStatus ?? undefined,
     sortBy: params.sortBy || undefined,
     sortOrder: params.sortOrder || undefined
   })

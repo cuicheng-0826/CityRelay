@@ -3,7 +3,7 @@ using CityRelay.Application.Admin.Models;
 namespace CityRelay.Application.Admin;
 
 /// <summary>
-/// 平台后台数据列表查询服务（用户、司机、订单/成交记录）。
+/// 平台后台数据列表查询服务（用户、司机、货源、订单/成交记录）。
 /// 仅提供只读分页查询，按对应模块权限码判定访问资格。
 /// </summary>
 public interface IAdminQueryService
@@ -51,5 +51,14 @@ public interface IAdminQueryService
     Task<AdminDriverCertificatePageDto> GetDriverCertificatesPageAsync(
         long operatorUserId,
         AdminDriverCertificateQueryRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 分页查询全部货源（只读；支持关键字、货源状态与审核状态筛选及基础排序）。
+    /// 要求操作人持有 FREIGHT_AUDIT 权限。
+    /// </summary>
+    Task<AdminFreightPageDto> GetFreightsPageAsync(
+        long operatorUserId,
+        AdminFreightQueryRequest request,
         CancellationToken cancellationToken = default);
 }

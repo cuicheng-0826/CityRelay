@@ -592,3 +592,162 @@ public sealed class AdminDriverDetailDto
     public IReadOnlyList<AdminDriverCertificateDto> Certificates { get; init; }
         = Array.Empty<AdminDriverCertificateDto>();
 }
+/// <summary>
+/// 后台货源列表查询请求。
+/// </summary>
+public sealed class AdminFreightQueryRequest
+{
+    /// <summary>
+    /// 页码，从 1 开始。
+    /// </summary>
+    public int PageNumber { get; init; } = 1;
+
+    /// <summary>
+    /// 每页数量，1 至 100。
+    /// </summary>
+    public int PageSize { get; init; } = 20;
+
+    /// <summary>
+    /// 关键字：货源编号、货源标题、货物名称或货主昵称。
+    /// </summary>
+    public string? Keyword { get; init; }
+
+    /// <summary>
+    /// 货源状态筛选：1 草稿、2 待审核、3 招募中、4 已暂停、5 已下架、6 已过期、7 已成交。
+    /// </summary>
+    public FreightStatus? FreightStatus { get; init; }
+
+    /// <summary>
+    /// 货源审核状态筛选：1 未提交、2 待审核、3 已通过、4 已拒绝。
+    /// </summary>
+    public FreightAuditStatus? AuditStatus { get; init; }
+
+    /// <summary>
+    /// 排序字段：id、freightNo、freightStatus、auditStatus、freightVersion、publishedAt、createdAt、updatedAt。
+    /// 未指定时默认按 id 倒序。
+    /// </summary>
+    public string? SortBy { get; init; }
+
+    /// <summary>
+    /// 排序方向：asc 或 desc，默认 desc。
+    /// </summary>
+    public string? SortOrder { get; init; }
+}
+
+/// <summary>
+/// 后台货源列表项（只读；不返回地址、联系人、联系电话等敏感信息）。
+/// </summary>
+public sealed class AdminFreightListItemDto
+{
+    public long Id { get; init; }
+
+    public string FreightNo { get; init; } = string.Empty;
+
+    public long PublisherUserId { get; init; }
+
+    public string PublisherNickname { get; init; } = string.Empty;
+
+    public string FreightTitle { get; init; } = string.Empty;
+
+    public string CargoName { get; init; } = string.Empty;
+
+    public string? CargoType { get; init; }
+
+    public decimal? Weight { get; init; }
+
+    public byte? WeightUnit { get; init; }
+
+    public decimal? Volume { get; init; }
+
+    public byte? VolumeUnit { get; init; }
+
+    public decimal? Quantity { get; init; }
+
+    public byte? QuantityUnit { get; init; }
+
+    /// <summary>
+    /// 起点省编码（6 位行政区划代码）。
+    /// </summary>
+    public string OriginProvinceCode { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 起点市编码（6 位行政区划代码）。
+    /// </summary>
+    public string OriginCityCode { get; init; } = string.Empty;
+
+    public string? OriginDistrictCode { get; init; }
+
+    /// <summary>
+    /// 终点省编码（6 位行政区划代码）。
+    /// </summary>
+    public string DestinationProvinceCode { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 终点市编码（6 位行政区划代码）。
+    /// </summary>
+    public string DestinationCityCode { get; init; } = string.Empty;
+
+    public string? DestinationDistrictCode { get; init; }
+
+    /// <summary>
+    /// 装货时间类型：1 指定时间段、2 可协商、3 尽快装货。
+    /// </summary>
+    public FreightLoadingTimeType LoadingTimeType { get; init; }
+
+    public DateTime? LoadingStartAt { get; init; }
+
+    public DateTime? LoadingEndAt { get; init; }
+
+    /// <summary>
+    /// 计价方式：1 固定价格、2 司机报价、3 固定价格可议价。
+    /// </summary>
+    public FreightPricingType PricingType { get; init; }
+
+    public decimal? ExpectedPrice { get; init; }
+
+    public string CurrencyCode { get; init; } = "CNY";
+
+    /// <summary>
+    /// 可见范围：1 公开、2 仅指定司机可见、3 公开且指定司机优先。
+    /// </summary>
+    public FreightVisibilityType VisibilityType { get; init; }
+
+    /// <summary>
+    /// 货源状态：1 草稿、2 待审核、3 招募中、4 已暂停、5 已下架、6 已过期、7 已成交。
+    /// </summary>
+    public FreightStatus FreightStatus { get; init; }
+
+    /// <summary>
+    /// 审核状态：1 未提交、2 待审核、3 已通过、4 已拒绝。
+    /// </summary>
+    public FreightAuditStatus AuditStatus { get; init; }
+
+    public int FreightVersion { get; init; }
+
+    public string? LastAuditRemark { get; init; }
+
+    public DateTime? LastAuditedAt { get; init; }
+
+    public DateTime? PublishedAt { get; init; }
+
+    public DateTime? ExpiresAt { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+}
+
+/// <summary>
+/// 后台货源列表分页结果。
+/// </summary>
+public sealed class AdminFreightPageDto
+{
+    public IReadOnlyList<AdminFreightListItemDto> Items { get; init; }
+        = Array.Empty<AdminFreightListItemDto>();
+
+    public int PageNumber { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int TotalCount { get; init; }
+}

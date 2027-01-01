@@ -11,6 +11,10 @@
           <el-icon><Avatar /></el-icon>
           <span>司机管理</span>
         </el-menu-item>
+        <el-menu-item v-if="auth.hasPermission(PermissionCodes.FreightAudit)" index="/admin/freights">
+          <el-icon><Box /></el-icon>
+          <span>货源管理</span>
+        </el-menu-item>
         <el-menu-item v-if="auth.hasPermission(PermissionCodes.DealManage)" index="/admin/deals">
           <el-icon><Tickets /></el-icon>
           <span>订单管理</span>
@@ -18,6 +22,10 @@
         <el-menu-item v-if="canViewAudits" index="/admin/audits">
           <el-icon><Checked /></el-icon>
           <span>审核管理</span>
+        </el-menu-item>
+        <el-menu-item v-if="auth.hasPermission(PermissionCodes.FileManage)" index="/admin/files">
+          <el-icon><FolderOpened /></el-icon>
+          <span>文件管理</span>
         </el-menu-item>
         <el-menu-item v-if="auth.hasPermission(PermissionCodes.RbacManage)" index="/admin/rbac">
           <el-icon><Key /></el-icon>
@@ -94,11 +102,17 @@ const activeMenu = computed(() => {
   if (path.startsWith('/admin/drivers')) {
     return '/admin/drivers'
   }
+  if (path.startsWith('/admin/freights')) {
+    return '/admin/freights'
+  }
   if (path.startsWith('/admin/deals')) {
     return '/admin/deals'
   }
   if (path.startsWith('/admin/audits')) {
     return '/admin/audits'
+  }
+  if (path.startsWith('/admin/files')) {
+    return '/admin/files'
   }
   if (path.startsWith('/admin/rbac')) {
     return '/admin/rbac'

@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace CityRelay.WebApi.Controllers;
 
 /// <summary>
-/// 平台后台数据接口：全部用户、全部司机（含详情与关联证件）、全部订单（撮合成交记录）。
-/// 各接口按模块权限码判定访问资格：用户列表 RBAC_MANAGE、司机列表与详情 DRIVER_AUDIT、订单列表 DEAL_MANAGE。
+/// 平台后台数据接口：全部用户、全部司机（含详情与关联证件）、全部货源、全部订单（撮合成交记录）。
+/// 各接口按模块权限码判定访问资格：用户列表 RBAC_MANAGE、司机列表与详情 DRIVER_AUDIT、货源列表 FREIGHT_AUDIT（沿用既有货源权限码）、订单列表 DEAL_MANAGE。
 /// 司机状态变更复用 PUT api/drivers/{driverId}/platform-status。
 /// </summary>
 [ApiController]
@@ -80,6 +80,24 @@ public sealed class AdminController : CityRelayControllerBase
             _adminQueryService.GetDriverDetailAsync(
                 operatorUserId,
                 driverId,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 分页查询全部货源（只读；支持关键字、货源状态与审核状态筛选及基础排序）。
+    /// 要求操作人持有 FREIGHT_AUDIT 权限。
+    /// </summary>
+    [HttpGet("freights")]
+    public Task<ActionResult<AdminFreightPageDto>> GetFreights(
+        [FromQuery] AdminFreightQueryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _adminQueryService.GetFreightsPageAsync(
+                operatorUserId,
+                request,
                 cancellationToken));
     }
 

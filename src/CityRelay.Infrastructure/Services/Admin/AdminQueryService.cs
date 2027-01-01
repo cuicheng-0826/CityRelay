@@ -3,6 +3,7 @@ using CityRelay.Application.Admin.Models;
 using CityRelay.Domain.Constants;
 using CityRelay.Domain.Entities.Deals;
 using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Entities.Freights;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
@@ -14,7 +15,8 @@ namespace CityRelay.Infrastructure.Services.Admin;
 
 /// <summary>
 /// 平台后台数据列表查询服务实现。
-/// 用户列表要求 RBAC_MANAGE，司机列表要求 DRIVER_AUDIT，订单（成交记录）列表要求 DEAL_MANAGE。
+/// 用户列表要求 RBAC_MANAGE，司机列表与司机证件列表要求 DRIVER_AUDIT，
+/// 货源列表要求 FREIGHT_AUDIT（沿用既有货源权限码），订单（成交记录）列表要求 DEAL_MANAGE。
 /// 被拒绝的查询写入失败审计后抛出 <see cref="UnauthorizedAccessException"/>。
 /// </summary>
 public sealed class AdminQueryService : IAdminQueryService
@@ -35,6 +37,11 @@ public sealed class AdminQueryService : IAdminQueryService
     private static readonly string[] DealSortFields =
     [
         "id", "dealNo", "dealAmount", "dealStatus", "acceptedAt", "createdAt", "updatedAt"
+    ];
+
+    private static readonly string[] FreightSortFields =
+    [
+        "id", "freightNo", "freightStatus", "auditStatus", "freightVersion", "publishedAt", "createdAt", "updatedAt"
     ];
 
     private static readonly string[] DriverCertificateSortFields =
@@ -415,6 +422,119 @@ public sealed class AdminQueryService : IAdminQueryService
             UpdatedAt = row.UpdatedAt,
             RowVersion = row.RowVersion,
             Certificates = certificates
+        };
+    }
+
+    public async Task<AdminFreightPageDto> GetFreightsPageAsync(
+        long operatorUserId,
+        AdminFreightQueryRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        ValidatePaging(request.PageNumber, request.PageSize);
+        ValidateOptionalEnum(request.FreightStatus);
+        ValidateOptionalEnum(request.AuditStatus);
+        var (sortField, descending) = ResolveSort(
+            request.SortBy,
+            request.SortOrder,
+            FreightSortFields,
+            "id");
+
+        await EnsureQueryPermissionAsync(
+            operatorUserId,
+            PlatformPermissionCodes.FreightAudit,
+            AuditLogCodes.Modules.Freight,
+            AuditLogCodes.ResourceTypes.Freight,
+            "无权查询后台货源列表。",
+            "无权查询后台货源列表，已拒绝。",
+            cancellationToken);
+
+        var query =
+            from freight in _dbContext.Freights.AsNoTracking()
+            join publisher in _dbContext.Users.AsNoTracking()
+                on freight.PublisherUserId equals publisher.Id
+            select new FreightProjection
+            {
+                Freight = freight,
+                PublisherNickname = publisher.Nickname
+            };
+
+        var keyword = NormalizeKeyword(request.Keyword);
+        if (keyword is not null)
+        {
+            query = query.Where(x =>
+                x.Freight.FreightNo.Contains(keyword)
+                || x.Freight.FreightTitle.Contains(keyword)
+                || x.Freight.CargoName.Contains(keyword)
+                || x.PublisherNickname.Contains(keyword));
+        }
+
+        if (request.FreightStatus.HasValue)
+        {
+            var status = request.FreightStatus.Value;
+            query = query.Where(x => x.Freight.FreightStatus == status);
+        }
+
+        if (request.AuditStatus.HasValue)
+        {
+            var auditStatus = request.AuditStatus.Value;
+            query = query.Where(x => x.Freight.AuditStatus == auditStatus);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var ordered = ApplyFreightSort(query, sortField, descending);
+
+        var items = await ordered
+            .Skip((request.PageNumber - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .Select(x => new AdminFreightListItemDto
+            {
+                Id = x.Freight.Id,
+                FreightNo = x.Freight.FreightNo,
+                PublisherUserId = x.Freight.PublisherUserId,
+                PublisherNickname = x.PublisherNickname,
+                FreightTitle = x.Freight.FreightTitle,
+                CargoName = x.Freight.CargoName,
+                CargoType = x.Freight.CargoType,
+                Weight = x.Freight.Weight,
+                WeightUnit = x.Freight.WeightUnit,
+                Volume = x.Freight.Volume,
+                VolumeUnit = x.Freight.VolumeUnit,
+                Quantity = x.Freight.Quantity,
+                QuantityUnit = x.Freight.QuantityUnit,
+                OriginProvinceCode = x.Freight.OriginProvinceCode,
+                OriginCityCode = x.Freight.OriginCityCode,
+                OriginDistrictCode = x.Freight.OriginDistrictCode,
+                DestinationProvinceCode = x.Freight.DestinationProvinceCode,
+                DestinationCityCode = x.Freight.DestinationCityCode,
+                DestinationDistrictCode = x.Freight.DestinationDistrictCode,
+                LoadingTimeType = x.Freight.LoadingTimeType,
+                LoadingStartAt = x.Freight.LoadingStartAt,
+                LoadingEndAt = x.Freight.LoadingEndAt,
+                PricingType = x.Freight.PricingType,
+                ExpectedPrice = x.Freight.ExpectedPrice,
+                CurrencyCode = x.Freight.CurrencyCode,
+                VisibilityType = x.Freight.VisibilityType,
+                FreightStatus = x.Freight.FreightStatus,
+                AuditStatus = x.Freight.AuditStatus,
+                FreightVersion = x.Freight.FreightVersion,
+                LastAuditRemark = x.Freight.LastAuditRemark,
+                LastAuditedAt = x.Freight.LastAuditedAt,
+                PublishedAt = x.Freight.PublishedAt,
+                ExpiresAt = x.Freight.ExpiresAt,
+                CreatedAt = x.Freight.CreatedAt,
+                UpdatedAt = x.Freight.UpdatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return new AdminFreightPageDto
+        {
+            Items = items,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
         };
     }
 
@@ -890,6 +1010,40 @@ public sealed class AdminQueryService : IAdminQueryService
         };
     }
 
+    private static IOrderedQueryable<FreightProjection> ApplyFreightSort(
+        IQueryable<FreightProjection> query,
+        string sortField,
+        bool descending)
+    {
+        return sortField switch
+        {
+            "freightNo" => descending
+                ? query.OrderByDescending(x => x.Freight.FreightNo)
+                : query.OrderBy(x => x.Freight.FreightNo),
+            "freightStatus" => descending
+                ? query.OrderByDescending(x => x.Freight.FreightStatus).ThenByDescending(x => x.Freight.Id)
+                : query.OrderBy(x => x.Freight.FreightStatus).ThenBy(x => x.Freight.Id),
+            "auditStatus" => descending
+                ? query.OrderByDescending(x => x.Freight.AuditStatus).ThenByDescending(x => x.Freight.Id)
+                : query.OrderBy(x => x.Freight.AuditStatus).ThenBy(x => x.Freight.Id),
+            "freightVersion" => descending
+                ? query.OrderByDescending(x => x.Freight.FreightVersion).ThenByDescending(x => x.Freight.Id)
+                : query.OrderBy(x => x.Freight.FreightVersion).ThenBy(x => x.Freight.Id),
+            "publishedAt" => descending
+                ? query.OrderByDescending(x => x.Freight.PublishedAt).ThenByDescending(x => x.Freight.Id)
+                : query.OrderBy(x => x.Freight.PublishedAt).ThenBy(x => x.Freight.Id),
+            "createdAt" => descending
+                ? query.OrderByDescending(x => x.Freight.CreatedAt).ThenByDescending(x => x.Freight.Id)
+                : query.OrderBy(x => x.Freight.CreatedAt).ThenBy(x => x.Freight.Id),
+            "updatedAt" => descending
+                ? query.OrderByDescending(x => x.Freight.UpdatedAt).ThenByDescending(x => x.Freight.Id)
+                : query.OrderBy(x => x.Freight.UpdatedAt).ThenBy(x => x.Freight.Id),
+            _ => descending
+                ? query.OrderByDescending(x => x.Freight.Id)
+                : query.OrderBy(x => x.Freight.Id)
+        };
+    }
+
     private static IOrderedQueryable<DealProjection> ApplyDealSort(
         IQueryable<DealProjection> query,
         string sortField,
@@ -1042,6 +1196,16 @@ public sealed class AdminQueryService : IAdminQueryService
         public string UserNo { get; set; } = string.Empty;
 
         public string UserNickname { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 货源列表查询的中间投影（与 EF 查询形状一致，供排序方法复用）。
+    /// </summary>
+    private sealed class FreightProjection
+    {
+        public Freight Freight { get; set; } = null!;
+
+        public string PublisherNickname { get; set; } = string.Empty;
     }
 
     /// <summary>

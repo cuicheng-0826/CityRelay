@@ -1,11 +1,14 @@
+using System.Reflection;
 using CityRelay.Application.Admin.Models;
 using CityRelay.Domain.Entities.Drivers;
+using CityRelay.Domain.Entities.Freights;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Admin;
 using CityRelay.IntegrationTests.Deals;
+using CityRelay.IntegrationTests.Freights;
 using CityRelay.IntegrationTests.Infrastructure;
 using CityRelay.IntegrationTests.Rbac;
 using Microsoft.EntityFrameworkCore;
@@ -811,6 +814,392 @@ public sealed class AdminQueryServiceTests
         // 非法司机 ID：参数错误。
         await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(() =>
             service.GetDriverDetailAsync(auditorId, 0));
+    }
+
+    private static async Task<long> CreateFreightForAdminQueryAsync(
+        CityRelayDbContext dbContext,
+        long publisherUserId,
+        string freightNo,
+        string freightTitle,
+        string cargoName,
+        string? cargoType,
+        FreightStatus freightStatus,
+        FreightAuditStatus auditStatus,
+        int freightVersion,
+        DateTime? publishedAt = null,
+        DateTime? expiresAt = null,
+        DateTime? createdAt = null,
+        decimal? expectedPrice = null,
+        FreightPricingType pricingType = FreightPricingType.DriverQuotation,
+        FreightLoadingTimeType loadingTimeType = FreightLoadingTimeType.Negotiable,
+        decimal? weight = null,
+        byte? weightUnit = null)
+    {
+        var now = createdAt ?? DateTime.UtcNow;
+
+        var freight = new Freight
+        {
+            FreightNo = freightNo,
+            PublisherUserId = publisherUserId,
+            FreightTitle = freightTitle,
+            CargoName = cargoName,
+            CargoType = cargoType,
+            Weight = weight,
+            WeightUnit = weightUnit,
+            OriginProvinceCode = "310000",
+            OriginCityCode = "310100",
+            // 敏感字段写入测试值，验证后台列表不返回地址与联系人信息。
+            OriginAddressCiphertext = [9, 9, 9],
+            DestinationProvinceCode = "110000",
+            DestinationCityCode = "110100",
+            DestinationAddressCiphertext = [8, 8, 8],
+            LoadingContactName = "装货联系人",
+            LoadingContactPhoneCiphertext = [7, 7, 7],
+            UnloadingContactName = "卸货联系人",
+            UnloadingContactPhoneCiphertext = [6, 6, 6],
+            LoadingTimeType = loadingTimeType,
+            PricingType = pricingType,
+            ExpectedPrice = expectedPrice,
+            CurrencyCode = "CNY",
+            VisibilityType = FreightVisibilityType.Public,
+            FreightStatus = freightStatus,
+            AuditStatus = auditStatus,
+            FreightVersion = freightVersion,
+            PublishedAt = publishedAt,
+            ExpiresAt = expiresAt,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        dbContext.Freights.Add(freight);
+        await dbContext.SaveChangesAsync();
+
+        return freight.Id;
+    }
+
+    [TestMethod]
+    public async Task GetFreightsPage_ShouldReturnFreightFieldsWithFiltersSortingAndPaging()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+        var publisherA = await FreightTestHelper.CreateUserAsync(dbContext, "货主甲");
+        var publisherB = await FreightTestHelper.CreateUserAsync(dbContext, "货主乙");
+
+        var baseTime = new DateTime(2027, 1, 1, 8, 0, 0, DateTimeKind.Utc);
+        var freight1Id = await CreateFreightForAdminQueryAsync(
+            dbContext,
+            publisherA,
+            "FTEST-A-0001",
+            "上海到北京钢材运输",
+            "钢材",
+            "建材",
+            FreightStatus.Recruiting,
+            FreightAuditStatus.Approved,
+            freightVersion: 2,
+            publishedAt: baseTime.AddHours(6),
+            expiresAt: baseTime.AddDays(5),
+            createdAt: baseTime.AddHours(1),
+            expectedPrice: 1500.00m,
+            pricingType: FreightPricingType.Fixed,
+            loadingTimeType: FreightLoadingTimeType.Negotiable,
+            weight: 10.5m,
+            weightUnit: 1);
+        var freight2Id = await CreateFreightForAdminQueryAsync(
+            dbContext,
+            publisherB,
+            "FTEST-B-0002",
+            "广州到深圳服装运输",
+            "服装",
+            null,
+            FreightStatus.Draft,
+            FreightAuditStatus.NotSubmitted,
+            freightVersion: 1,
+            createdAt: baseTime.AddHours(2));
+        var freight3Id = await CreateFreightForAdminQueryAsync(
+            dbContext,
+            publisherA,
+            "FTEST-C-0003",
+            "杭州到南京设备运输",
+            "设备",
+            null,
+            FreightStatus.Expired,
+            FreightAuditStatus.Rejected,
+            freightVersion: 3,
+            publishedAt: baseTime.AddHours(3),
+            expiresAt: baseTime.AddDays(-1),
+            createdAt: baseTime.AddHours(3),
+            expectedPrice: 2200.00m,
+            pricingType: FreightPricingType.FixedNegotiable,
+            loadingTimeType: FreightLoadingTimeType.AsSoonAsPossible);
+
+        var storedFreight1 = await dbContext.Freights
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == freight1Id);
+
+        // 默认按 Id 倒序返回全部货源。
+        var page = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { PageSize = 20 });
+        Assert.AreEqual(3, page.TotalCount);
+        CollectionAssert.AreEqual(
+            new[] { freight3Id, freight2Id, freight1Id },
+            page.Items.Select(x => x.Id).ToArray());
+
+        var item = page.Items.Single(x => x.Id == freight1Id);
+        Assert.AreEqual("FTEST-A-0001", item.FreightNo);
+        Assert.AreEqual(publisherA, item.PublisherUserId);
+        Assert.AreEqual("货主甲", item.PublisherNickname);
+        Assert.AreEqual("上海到北京钢材运输", item.FreightTitle);
+        Assert.AreEqual("钢材", item.CargoName);
+        Assert.AreEqual("建材", item.CargoType);
+        Assert.AreEqual(10.5m, item.Weight);
+        Assert.AreEqual((byte)1, item.WeightUnit);
+        Assert.IsNull(item.Volume);
+        Assert.IsNull(item.Quantity);
+        Assert.AreEqual(storedFreight1.OriginProvinceCode, item.OriginProvinceCode);
+        Assert.AreEqual(storedFreight1.OriginCityCode, item.OriginCityCode);
+        Assert.AreEqual(storedFreight1.DestinationProvinceCode, item.DestinationProvinceCode);
+        Assert.AreEqual(storedFreight1.DestinationCityCode, item.DestinationCityCode);
+        Assert.AreEqual(FreightLoadingTimeType.Negotiable, item.LoadingTimeType);
+        Assert.AreEqual(FreightPricingType.Fixed, item.PricingType);
+        Assert.AreEqual(1500.00m, item.ExpectedPrice);
+        Assert.AreEqual("CNY", item.CurrencyCode);
+        Assert.AreEqual(FreightVisibilityType.Public, item.VisibilityType);
+        Assert.AreEqual(FreightStatus.Recruiting, item.FreightStatus);
+        Assert.AreEqual(FreightAuditStatus.Approved, item.AuditStatus);
+        Assert.AreEqual(2, item.FreightVersion);
+        Assert.AreEqual(baseTime.AddHours(6), item.PublishedAt);
+        Assert.AreEqual(baseTime.AddHours(1), item.CreatedAt);
+        Assert.AreEqual(baseTime.AddHours(1), item.UpdatedAt);
+
+        // 列表项类型不暴露地址、联系人、联系电话等敏感字段。
+        var propertyNames = typeof(AdminFreightListItemDto)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(x => x.Name)
+            .ToList();
+        Assert.IsFalse(propertyNames.Any(x => x.Contains("Address", StringComparison.Ordinal)));
+        Assert.IsFalse(propertyNames.Any(x => x.Contains("Contact", StringComparison.Ordinal)));
+        Assert.IsFalse(propertyNames.Any(x => x.Contains("Phone", StringComparison.Ordinal)));
+        Assert.IsFalse(propertyNames.Any(x => x.Contains("Ciphertext", StringComparison.Ordinal)));
+
+        // 关键字：货源编号、标题、货物名称、货主昵称。
+        var byFreightNo = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { Keyword = "FTEST-B-0002" });
+        Assert.AreEqual(1, byFreightNo.TotalCount);
+        Assert.AreEqual(freight2Id, byFreightNo.Items[0].Id);
+
+        var byTitle = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { Keyword = "钢材运输" });
+        Assert.AreEqual(1, byTitle.TotalCount);
+        Assert.AreEqual(freight1Id, byTitle.Items[0].Id);
+
+        var byCargoName = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { Keyword = "设备" });
+        Assert.AreEqual(1, byCargoName.TotalCount);
+        Assert.AreEqual(freight3Id, byCargoName.Items[0].Id);
+
+        var byPublisher = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { Keyword = "货主甲" });
+        Assert.AreEqual(2, byPublisher.TotalCount);
+        CollectionAssert.AreEquivalent(
+            new[] { freight1Id, freight3Id },
+            byPublisher.Items.Select(x => x.Id).ToArray());
+
+        // 货源状态与审核状态筛选（含组合）。
+        var recruiting = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { FreightStatus = FreightStatus.Recruiting });
+        Assert.AreEqual(1, recruiting.TotalCount);
+        Assert.AreEqual(freight1Id, recruiting.Items[0].Id);
+
+        var rejected = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { AuditStatus = FreightAuditStatus.Rejected });
+        Assert.AreEqual(1, rejected.TotalCount);
+        Assert.AreEqual(freight3Id, rejected.Items[0].Id);
+
+        var draftNotSubmitted = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest
+            {
+                FreightStatus = FreightStatus.Draft,
+                AuditStatus = FreightAuditStatus.NotSubmitted
+            });
+        Assert.AreEqual(1, draftNotSubmitted.TotalCount);
+        Assert.AreEqual(freight2Id, draftNotSubmitted.Items[0].Id);
+
+        var noMatch = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest
+            {
+                FreightStatus = FreightStatus.Recruiting,
+                AuditStatus = FreightAuditStatus.Rejected
+            });
+        Assert.AreEqual(0, noMatch.TotalCount);
+
+        // 版本排序（升/降）。
+        var versionAsc = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest
+            {
+                SortBy = "freightVersion",
+                SortOrder = "asc"
+            });
+        CollectionAssert.AreEqual(
+            new[] { freight2Id, freight1Id, freight3Id },
+            versionAsc.Items.Select(x => x.Id).ToArray());
+
+        var versionDesc = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest
+            {
+                SortBy = "freightVersion",
+                SortOrder = "desc"
+            });
+        CollectionAssert.AreEqual(
+            new[] { freight3Id, freight1Id, freight2Id },
+            versionDesc.Items.Select(x => x.Id).ToArray());
+
+        // 货源编号排序。
+        var noDesc = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest
+            {
+                SortBy = "freightNo",
+                SortOrder = "desc"
+            });
+        CollectionAssert.AreEqual(
+            new[] { freight3Id, freight2Id, freight1Id },
+            noDesc.Items.Select(x => x.Id).ToArray());
+
+        // 创建时间升序。
+        var createdAsc = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest
+            {
+                SortBy = "createdAt",
+                SortOrder = "asc"
+            });
+        CollectionAssert.AreEqual(
+            new[] { freight1Id, freight2Id, freight3Id },
+            createdAsc.Items.Select(x => x.Id).ToArray());
+
+        // 发布时间倒序：未发布（null）排在最后。
+        var publishedDesc = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest
+            {
+                SortBy = "publishedAt",
+                SortOrder = "desc"
+            });
+        Assert.AreEqual(freight1Id, publishedDesc.Items[0].Id);
+        Assert.AreEqual(freight2Id, publishedDesc.Items[^1].Id);
+
+        // 分页（默认 Id 倒序，第 2 页每页 1 条为中间项）。
+        var paged = await service.GetFreightsPageAsync(
+            adminId,
+            new AdminFreightQueryRequest { PageNumber = 2, PageSize = 1 });
+        Assert.AreEqual(3, paged.TotalCount);
+        Assert.AreEqual(1, paged.Items.Count);
+        Assert.AreEqual(freight2Id, paged.Items[0].Id);
+    }
+
+    [TestMethod]
+    public async Task GetFreightsPage_ShouldAllowAuditorAndDenyNormalUser()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var auditorId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+        var normalUserId = await RbacTestHelper.CreateUserAsync(dbContext, "普通用户");
+        var publisherId = await FreightTestHelper.CreateUserAsync(dbContext, "货源货主");
+        var freightId = await CreateFreightForAdminQueryAsync(
+            dbContext,
+            publisherId,
+            "FTEST-PERM-01",
+            "权限测试货源",
+            "钢材",
+            null,
+            FreightStatus.Recruiting,
+            FreightAuditStatus.Approved,
+            freightVersion: 1);
+
+        // 审核员默认持有 FREIGHT_AUDIT，可查询货源列表。
+        var page = await service.GetFreightsPageAsync(
+            auditorId,
+            new AdminFreightQueryRequest());
+        Assert.AreEqual(1, page.TotalCount);
+        Assert.AreEqual(freightId, page.Items[0].Id);
+
+        var exception = await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(() =>
+            service.GetFreightsPageAsync(
+                normalUserId,
+                new AdminFreightQueryRequest()));
+        Assert.AreEqual("无权查询后台货源列表。", exception.Message);
+
+        var audit = await dbContext.AuditLogs
+            .AsNoTracking()
+            .SingleAsync(x =>
+                x.ModuleCode == "FREIGHT"
+                && x.ActionCode == "ACCESS_DENIED"
+                && x.ResourceType == "FREIGHT"
+                && x.ActorUserId == normalUserId);
+        Assert.AreEqual(AuditActionResult.Failure, audit.ActionResult);
+        StringAssert.Contains(audit.ActionSummary ?? string.Empty, "无权查询后台货源列表");
+    }
+
+    [TestMethod]
+    public async Task GetFreightsPage_ShouldRejectInvalidParameters()
+    {
+        EnsureConfigured();
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var adminId = await RbacTestHelper.CreateAdminAsync(dbContext);
+
+        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(() =>
+            service.GetFreightsPageAsync(
+                adminId,
+                new AdminFreightQueryRequest { PageNumber = 0 }));
+
+        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(() =>
+            service.GetFreightsPageAsync(
+                adminId,
+                new AdminFreightQueryRequest { PageSize = 101 }));
+
+        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(() =>
+            service.GetFreightsPageAsync(
+                adminId,
+                new AdminFreightQueryRequest { FreightStatus = (FreightStatus)99 }));
+
+        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(() =>
+            service.GetFreightsPageAsync(
+                adminId,
+                new AdminFreightQueryRequest { AuditStatus = (FreightAuditStatus)99 }));
+
+        await Assert.ThrowsExceptionAsync<ArgumentException>(() =>
+            service.GetFreightsPageAsync(
+                adminId,
+                new AdminFreightQueryRequest { SortBy = "loadingContactPhone" }));
+
+        await Assert.ThrowsExceptionAsync<ArgumentException>(() =>
+            service.GetFreightsPageAsync(
+                adminId,
+                new AdminFreightQueryRequest { SortOrder = "up" }));
     }
 
     private static void EnsureConfigured()
