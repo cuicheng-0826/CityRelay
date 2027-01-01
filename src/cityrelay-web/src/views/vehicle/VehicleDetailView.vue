@@ -285,7 +285,11 @@ async function submitAudit(): Promise<void> {
     await submitVehicleAuditApi(current.id, current.rowVersion)
     await loadVehicle()
     await loadHistory()
-    ElMessage.success('已提交审核')
+    if (vehicle.value?.auditStatus === VehicleAuditStatus.Approved) {
+      ElMessage.success('已提交，车辆已自动审核通过')
+    } else {
+      ElMessage.success('已提交审核')
+    }
   } catch {
     // 已统一提示。
   } finally {

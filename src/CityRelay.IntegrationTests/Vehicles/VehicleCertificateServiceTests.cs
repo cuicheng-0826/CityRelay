@@ -6,6 +6,7 @@ using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Infrastructure;
 using CityRelay.IntegrationTests.Rbac;
@@ -1811,7 +1812,8 @@ public class VehicleCertificateServiceTests
         return new VehicleCertificateService(
             dbContext,
             CreateCryptoService(),
-            RbacTestHelper.CreateAuditWriter(dbContext));
+            RbacTestHelper.CreateAuditWriter(dbContext),
+            new SystemConfigurationReader(dbContext));
     }
 
     private static SecurityCryptoService CreateCryptoService()

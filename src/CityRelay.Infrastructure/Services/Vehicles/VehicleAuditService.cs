@@ -7,6 +7,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Audits;
+using CityRelay.Infrastructure.Services.Configs;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Vehicles;
@@ -18,18 +19,28 @@ namespace CityRelay.Infrastructure.Services.Vehicles;
 /// 车辆主表状态更新与审核历史新增必须在同一事务内完成，
 /// 审核历史只新增，不允许覆盖既有记录。
 /// 审核通过与拒绝、待审核分页查询要求操作人持有 VEHICLE_AUDIT 权限。
+/// 人工审核开关（VEHICLE_PROFILE_MANUAL_AUDIT_ENABLED）未启用时（默认状态），
+/// 提交资料免人工审核自动审核通过。
 /// </remarks>
 public sealed class VehicleAuditService : IVehicleAuditService
 {
+    /// <summary>
+    /// 人工审核未启用时自动通过的固定审核意见。
+    /// </summary>
+    public const string AutoApproveRemark = "无需人工审核，系统自动通过";
+
     private readonly CityRelayDbContext _dbContext;
     private readonly AuditLogWriter _auditLogWriter;
+    private readonly SystemConfigurationReader _configurationReader;
 
     public VehicleAuditService(
         CityRelayDbContext dbContext,
-        AuditLogWriter auditLogWriter)
+        AuditLogWriter auditLogWriter,
+        SystemConfigurationReader configurationReader)
     {
         _dbContext = dbContext;
         _auditLogWriter = auditLogWriter;
+        _configurationReader = configurationReader;
     }
 
     public async Task SubmitAsync(
@@ -81,6 +92,39 @@ public sealed class VehicleAuditService : IVehicleAuditService
             .OriginalValue = request.RowVersion;
 
         var now = DateTime.UtcNow;
+        var manualAuditEnabled =
+            await _configurationReader.IsVehicleProfileManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (!manualAuditEnabled)
+        {
+            // 人工审核未启用（默认状态）：提交即自动审核通过，
+            // 不经过待审核态，主表更新与审核历史在同一事务内完成。
+            vehicle.AuditStatus = VehicleAuditStatus.Approved;
+            vehicle.LastAuditRemark = AutoApproveRemark;
+            vehicle.LastAuditedByUserId = null;
+            vehicle.LastAuditedAt = now;
+            vehicle.UpdatedAt = now;
+
+            var autoRecord = new VehicleAuditRecord
+            {
+                AuditRecordNo = GenerateNo("VAR"),
+                VehicleId = vehicle.Id,
+                AuditAction = AuditActionType.Approved,
+                PreviousAuditStatus = (byte)previousStatus,
+                CurrentAuditStatus = (byte)VehicleAuditStatus.Approved,
+                AuditRemark = AutoApproveRemark,
+                OperatorUserId = ownerUserId,
+                OperatorType = AuditOperatorType.NormalUser,
+                CreatedAt = now
+            };
+
+            _dbContext.VehicleAuditRecords.Add(autoRecord);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return;
+        }
 
         vehicle.AuditStatus = VehicleAuditStatus.Pending;
         vehicle.LastAuditRemark = null;
@@ -247,6 +291,102 @@ public sealed class VehicleAuditService : IVehicleAuditService
         {
             VehicleId = vehicleId,
             Items = records
+        };
+    }
+
+    public async Task<VehicleAuditToggleStateDto> GetToggleStateAsync(
+        long auditorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureVehicleAuditPermissionAsync(
+            auditorUserId,
+            "查询车辆审核开关状态",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsVehicleProfileManualAuditEnabledAsync(
+                cancellationToken);
+
+        return new VehicleAuditToggleStateDto
+        {
+            ManualAuditEnabled = manualAuditEnabled
+        };
+    }
+
+    public async Task<AutoApprovePendingVehiclesResultDto> AutoApprovePendingAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureVehicleAuditPermissionAsync(
+            operatorUserId,
+            "一键自动通过待审核车辆",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsVehicleProfileManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (manualAuditEnabled)
+        {
+            throw new InvalidOperationException(
+                "人工审核开关开启时不能批量自动通过。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var pendingVehicles = await _dbContext.Vehicles
+            .Where(x =>
+                x.AuditStatus == VehicleAuditStatus.Pending
+                && x.VehicleStatus != VehicleStatus.Cancelled)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+
+        foreach (var vehicle in pendingVehicles)
+        {
+            vehicle.AuditStatus = VehicleAuditStatus.Approved;
+            vehicle.LastAuditRemark = AutoApproveRemark;
+            vehicle.LastAuditedByUserId = null;
+            vehicle.LastAuditedAt = now;
+            vehicle.UpdatedAt = now;
+
+            _dbContext.VehicleAuditRecords.Add(new VehicleAuditRecord
+            {
+                AuditRecordNo = GenerateNo("VAR"),
+                VehicleId = vehicle.Id,
+                AuditAction = AuditActionType.Approved,
+                PreviousAuditStatus = (byte)VehicleAuditStatus.Pending,
+                CurrentAuditStatus = (byte)VehicleAuditStatus.Approved,
+                AuditRemark = AutoApproveRemark,
+                OperatorUserId = operatorUserId,
+                OperatorType = AuditOperatorType.PlatformAdmin,
+                CreatedAt = now
+            });
+        }
+
+        _auditLogWriter.Add(new AuditLogEntry
+        {
+            ActorUserId = operatorUserId,
+            ActorType = AuditOperatorType.PlatformAdmin,
+            ModuleCode = AuditLogCodes.Modules.Vehicle,
+            ActionCode = AuditLogCodes.Actions.VehicleAuditAutoApprove,
+            ResourceType = AuditLogCodes.ResourceTypes.Vehicle,
+            ResourceId = null,
+            ActionResult = AuditActionResult.Success,
+            ActionSummary = $"人工审核未启用，一键自动通过 {pendingVehicles.Count} 条待审核车辆。"
+        });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new AutoApprovePendingVehiclesResultDto
+        {
+            ApprovedCount = pendingVehicles.Count
         };
     }
 

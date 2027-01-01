@@ -30,7 +30,11 @@ import type {
   DriverCertificateToggleStateDto,
   AutoApprovePendingCertificatesResultDto,
   PendingVehicleAuditPageDto,
+  VehicleAuditToggleStateDto,
+  AutoApprovePendingVehiclesResultDto,
   PendingVehicleCertificateAuditPageDto,
+  VehicleCertificateToggleStateDto,
+  AutoApprovePendingVehicleCertificatesResultDto,
   VehicleCertificateDto,
   VehicleCertificateListDto,
   PermissionDto,
@@ -543,6 +547,14 @@ export function getPendingVehicleAuditsApi(
   })
 }
 
+export function getVehicleAuditToggleApi(): Promise<VehicleAuditToggleStateDto> {
+  return get<VehicleAuditToggleStateDto>('/api/vehicle-audits/toggle')
+}
+
+export function autoApprovePendingVehiclesApi(): Promise<AutoApprovePendingVehiclesResultDto> {
+  return post<AutoApprovePendingVehiclesResultDto>('/api/vehicle-audits/auto-approve-pending')
+}
+
 export function approveVehicleAuditApi(vehicleId: number, payload: ReviewRequest): Promise<void> {
   return post<void>(`/api/vehicle-audits/${vehicleId}/approve`, payload)
 }
@@ -599,6 +611,16 @@ export function rejectVehicleCertificateAuditApi(
   payload: ReviewRequest
 ): Promise<void> {
   return post<void>(`/api/vehicle-certificates/${certificateId}/reject`, payload)
+}
+
+export function getVehicleCertificateAuditToggleApi(): Promise<VehicleCertificateToggleStateDto> {
+  return get<VehicleCertificateToggleStateDto>('/api/vehicle-certificates/toggle')
+}
+
+export function autoApprovePendingVehicleCertificatesApi(): Promise<AutoApprovePendingVehicleCertificatesResultDto> {
+  return post<AutoApprovePendingVehicleCertificatesResultDto>(
+    '/api/vehicle-certificates/auto-approve-pending'
+  )
 }
 
 // ===== 后台角色权限（RBAC） =====

@@ -51,4 +51,19 @@ public interface IVehicleAuditService
         long ownerUserId,
         long vehicleId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询车辆资料人工审核开关状态。要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    Task<VehicleAuditToggleStateDto> GetToggleStateAsync(
+        long auditorUserId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 一键自动通过存量待审核车辆。
+    /// 仅当人工审核开关未启用时允许执行；要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    Task<AutoApprovePendingVehiclesResultDto> AutoApprovePendingAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default);
 }

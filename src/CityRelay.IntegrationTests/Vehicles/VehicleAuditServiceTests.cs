@@ -1,8 +1,11 @@
 using CityRelay.Application.Vehicles.Models;
+using CityRelay.Domain.Constants;
+using CityRelay.Domain.Entities.Infrastructure;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Infrastructure;
 using CityRelay.IntegrationTests.Rbac;
@@ -23,7 +26,29 @@ public sealed class VehicleAuditServiceTests
     {
         return new VehicleAuditService(
             dbContext,
-            RbacTestHelper.CreateAuditWriter(dbContext));
+            RbacTestHelper.CreateAuditWriter(dbContext),
+            new SystemConfigurationReader(dbContext));
+    }
+
+    private static async Task SeedManualAuditAsync(
+        CityRelayDbContext dbContext,
+        string configValue = "true")
+    {
+        var now = DateTime.UtcNow;
+
+        dbContext.SystemConfigurations.Add(new SystemConfiguration
+        {
+            ConfigKey = SystemConfigurationReader.VehicleProfileManualAuditKey,
+            ConfigValue = configValue,
+            ConfigGroup = "AUDIT",
+            ConfigDescription = "车辆资料人工审核开关",
+            IsEnabled = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
     }
 
     private static async Task<long> CreateUserAsync(
@@ -49,7 +74,8 @@ public sealed class VehicleAuditServiceTests
 
     private static async Task<long> CreateVehicleAsync(
         CityRelayDbContext dbContext,
-        long ownerUserId)
+        long ownerUserId,
+        VehicleAuditStatus auditStatus = VehicleAuditStatus.NotSubmitted)
     {
         var now = DateTime.UtcNow;
         var plate = $"测{Guid.NewGuid():N}"[..18];
@@ -62,7 +88,7 @@ public sealed class VehicleAuditServiceTests
             PlateNumberNormalized = plate.ToUpperInvariant(),
             VehicleType = VehicleType.Flatbed,
             VehicleStatus = VehicleStatus.Normal,
-            AuditStatus = VehicleAuditStatus.NotSubmitted,
+            AuditStatus = auditStatus,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -96,6 +122,8 @@ public sealed class VehicleAuditServiceTests
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
         var service = CreateService(dbContext);
+        await SeedManualAuditAsync(dbContext);
+
 
         var ownerUserId = await CreateUserAsync(dbContext);
         var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
@@ -182,6 +210,8 @@ public sealed class VehicleAuditServiceTests
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
         var service = CreateService(dbContext);
+        await SeedManualAuditAsync(dbContext);
+
 
         var ownerUserId = await CreateUserAsync(dbContext);
         var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
@@ -250,6 +280,8 @@ public sealed class VehicleAuditServiceTests
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
         var service = CreateService(dbContext);
+        await SeedManualAuditAsync(dbContext);
+
 
         var ownerUserId = await CreateUserAsync(dbContext);
         var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
@@ -289,6 +321,8 @@ public sealed class VehicleAuditServiceTests
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
         var service = CreateService(dbContext);
+        await SeedManualAuditAsync(dbContext);
+
 
         var ownerUserId = await CreateUserAsync(dbContext);
         var vehicleId = await CreateVehicleAsync(dbContext, ownerUserId);
@@ -393,6 +427,8 @@ public sealed class VehicleAuditServiceTests
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
         var service = CreateService(dbContext);
+        await SeedManualAuditAsync(dbContext);
+
 
         var ownerUserId = await CreateUserAsync(dbContext);
         var pendingVehicleId = await CreateVehicleAsync(dbContext, ownerUserId);
@@ -454,5 +490,285 @@ public sealed class VehicleAuditServiceTests
 
         Assert.IsNotNull(history);
         Assert.AreEqual(1, history.Items.Count);
+    }
+
+    [TestMethod]
+    public async Task Submit_WhenManualAuditDisabled_ShouldAutoApprove()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        // 默认状态：无配置行 → 自动审核通过。
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var vehicleId = await CreateVehicleAsync(dbContext, ownerUserId);
+
+        await service.SubmitAsync(
+            ownerUserId,
+            vehicleId,
+            new SubmitVehicleAuditRequest
+            {
+                RowVersion = await GetRowVersionAsync(dbContext, vehicleId)
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        var vehicle = await dbContext.Vehicles.SingleAsync(x => x.Id == vehicleId);
+
+        Assert.AreEqual(VehicleAuditStatus.Approved, vehicle.AuditStatus);
+        Assert.AreEqual(VehicleAuditService.AutoApproveRemark, vehicle.LastAuditRemark);
+        Assert.IsNull(vehicle.LastAuditedByUserId);
+        Assert.IsNotNull(vehicle.LastAuditedAt);
+
+        var records = await dbContext.VehicleAuditRecords
+            .Where(x => x.VehicleId == vehicleId)
+            .ToListAsync();
+
+        Assert.AreEqual(1, records.Count);
+        Assert.AreEqual(AuditActionType.Approved, records[0].AuditAction);
+        Assert.AreEqual(
+            (byte)VehicleAuditStatus.NotSubmitted,
+            records[0].PreviousAuditStatus);
+        Assert.AreEqual(
+            (byte)VehicleAuditStatus.Approved,
+            records[0].CurrentAuditStatus);
+        Assert.AreEqual(VehicleAuditService.AutoApproveRemark, records[0].AuditRemark);
+        Assert.AreEqual(ownerUserId, records[0].OperatorUserId);
+        Assert.AreEqual(AuditOperatorType.NormalUser, records[0].OperatorType);
+    }
+
+    [TestMethod]
+    public async Task Resubmit_WhenManualAuditDisabled_ShouldAutoApprove()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var vehicleId = await CreateVehicleAsync(
+            dbContext,
+            ownerUserId,
+            VehicleAuditStatus.Rejected);
+
+        await service.SubmitAsync(
+            ownerUserId,
+            vehicleId,
+            new SubmitVehicleAuditRequest
+            {
+                RowVersion = await GetRowVersionAsync(dbContext, vehicleId)
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        var vehicle = await dbContext.Vehicles.SingleAsync(x => x.Id == vehicleId);
+
+        Assert.AreEqual(VehicleAuditStatus.Approved, vehicle.AuditStatus);
+        Assert.AreEqual(VehicleAuditService.AutoApproveRemark, vehicle.LastAuditRemark);
+
+        var records = await dbContext.VehicleAuditRecords
+            .Where(x => x.VehicleId == vehicleId)
+            .ToListAsync();
+
+        Assert.AreEqual(1, records.Count);
+        Assert.AreEqual(
+            (byte)VehicleAuditStatus.Rejected,
+            records[0].PreviousAuditStatus);
+        Assert.AreEqual(
+            (byte)VehicleAuditStatus.Approved,
+            records[0].CurrentAuditStatus);
+    }
+
+    [TestMethod]
+    public async Task GetToggleState_ShouldReflectConfiguration()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        var state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+
+        await SeedManualAuditAsync(dbContext, "true");
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsTrue(state.ManualAuditEnabled);
+
+        var config = await dbContext.SystemConfigurations.SingleAsync();
+        config.ConfigValue = "abc";
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+
+        config = await dbContext.SystemConfigurations.SingleAsync();
+        config.ConfigValue = "true";
+        config.IsEnabled = false;
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+    }
+
+    [TestMethod]
+    public async Task AutoApprovePending_ShouldApproveAllAndWriteAuditLog()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var otherOwnerUserId = await CreateUserAsync(dbContext, "另一车主");
+        var thirdOwnerUserId = await CreateUserAsync(dbContext, "第三车主");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        var pendingVehicleId = await CreateVehicleAsync(
+            dbContext,
+            ownerUserId,
+            VehicleAuditStatus.Pending);
+        var anotherPendingVehicleId = await CreateVehicleAsync(
+            dbContext,
+            otherOwnerUserId,
+            VehicleAuditStatus.Pending);
+
+        // 已注销的待审核车辆不参与自动通过。
+        var cancelledVehicleId = await CreateVehicleAsync(
+            dbContext,
+            thirdOwnerUserId,
+            VehicleAuditStatus.Pending);
+        await dbContext.Vehicles
+            .Where(x => x.Id == cancelledVehicleId)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                v => v.VehicleStatus,
+                VehicleStatus.Cancelled));
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.AutoApprovePendingAsync(auditorUserId);
+
+        Assert.AreEqual(2, result.ApprovedCount);
+
+        dbContext.ChangeTracker.Clear();
+
+        var approvedVehicles = await dbContext.Vehicles
+            .Where(x => x.Id == pendingVehicleId
+                || x.Id == anotherPendingVehicleId)
+            .ToListAsync();
+
+        Assert.IsTrue(approvedVehicles.All(
+            x => x.AuditStatus == VehicleAuditStatus.Approved
+            && x.LastAuditRemark == VehicleAuditService.AutoApproveRemark
+            && x.LastAuditedByUserId == null));
+
+        var records = await dbContext.VehicleAuditRecords
+            .Where(x => x.VehicleId == pendingVehicleId
+                || x.VehicleId == anotherPendingVehicleId)
+            .ToListAsync();
+
+        Assert.AreEqual(2, records.Count);
+        Assert.IsTrue(records.All(
+            x => x.AuditAction == AuditActionType.Approved
+            && x.PreviousAuditStatus == (byte)VehicleAuditStatus.Pending
+            && x.OperatorType == AuditOperatorType.PlatformAdmin
+            && x.OperatorUserId == auditorUserId));
+
+        var cancelledVehicle = await dbContext.Vehicles.SingleAsync(
+            x => x.Id == cancelledVehicleId);
+
+        Assert.AreEqual(VehicleAuditStatus.Pending, cancelledVehicle.AuditStatus);
+
+        var auditLog = await dbContext.AuditLogs
+            .SingleAsync(x => x.ActionCode
+                == AuditLogCodes.Actions.VehicleAuditAutoApprove);
+
+        Assert.AreEqual(AuditActionResult.Success, auditLog.ActionResult);
+        Assert.AreEqual(auditorUserId, auditLog.ActorUserId);
+        Assert.AreEqual(AuditLogCodes.Modules.Vehicle, auditLog.ModuleCode);
+        StringAssert.Contains(auditLog.ActionSummary, "2");
+    }
+
+    [TestMethod]
+    public async Task AutoApprovePending_WhenManualAuditEnabled_ShouldThrow()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext, "true");
+        var service = CreateService(dbContext);
+
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.AutoApprovePendingAsync(auditorUserId));
+
+        Assert.AreEqual(
+            0,
+            await dbContext.VehicleAuditRecords.CountAsync());
+    }
+
+    [TestMethod]
+    public async Task AutoApprovePending_WithoutPermission_ShouldDenyAndWriteFailureAudit()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var normalUserId = await CreateUserAsync(dbContext, "普通用户");
+        var ownerUserId = await CreateUserAsync(dbContext, "车主");
+        await CreateVehicleAsync(
+            dbContext,
+            ownerUserId,
+            VehicleAuditStatus.Pending);
+
+        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
+            () => service.AutoApprovePendingAsync(normalUserId));
+
+        var auditLog = await dbContext.AuditLogs
+            .SingleAsync(x => x.ActionCode
+                == AuditLogCodes.Actions.AccessDenied);
+
+        Assert.AreEqual(AuditActionResult.Failure, auditLog.ActionResult);
+        Assert.AreEqual(normalUserId, auditLog.ActorUserId);
+        Assert.AreEqual(AuditLogCodes.Modules.Vehicle, auditLog.ModuleCode);
+        StringAssert.Contains(auditLog.ActionSummary, "VEHICLE_AUDIT");
+
+        var pendingCount = await dbContext.Vehicles
+            .CountAsync(x => x.AuditStatus == VehicleAuditStatus.Pending);
+        Assert.AreEqual(1, pendingCount);
     }
 }

@@ -25,6 +25,20 @@ public sealed class SystemConfigurationReader
     public const string DriverCertificateManualAuditKey =
         "DRIVER_CERTIFICATE_MANUAL_AUDIT_ENABLED";
 
+    /// <summary>
+    /// 车辆资料人工审核开关键的配置键。
+    /// true=提交后需人工审核；false 或未配置=提交后系统自动审核通过（默认）。
+    /// </summary>
+    public const string VehicleProfileManualAuditKey =
+        "VEHICLE_PROFILE_MANUAL_AUDIT_ENABLED";
+
+    /// <summary>
+    /// 车辆证件人工审核开关键的配置键。
+    /// true=提交后需人工审核；false 或未配置=提交后系统自动审核通过（默认）。
+    /// </summary>
+    public const string VehicleCertificateManualAuditKey =
+        "VEHICLE_CERTIFICATE_MANUAL_AUDIT_ENABLED";
+
     private readonly CityRelayDbContext _dbContext;
 
     public SystemConfigurationReader(CityRelayDbContext dbContext)
@@ -55,6 +69,32 @@ public sealed class SystemConfigurationReader
     {
         return IsBooleanSwitchEnabledAsync(
             DriverCertificateManualAuditKey,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 读取车辆资料人工审核开关。
+    /// 默认状态为关闭（自动审核通过）：配置行不存在、IsEnabled 为 false、
+    /// 取值为 false/0 或无法解析时返回 false；仅取值为 true/1 且启用时返回 true。
+    /// </summary>
+    public Task<bool> IsVehicleProfileManualAuditEnabledAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return IsBooleanSwitchEnabledAsync(
+            VehicleProfileManualAuditKey,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 读取车辆证件人工审核开关。
+    /// 默认状态为关闭（自动审核通过）：配置行不存在、IsEnabled 为 false、
+    /// 取值为 false/0 或无法解析时返回 false；仅取值为 true/1 且启用时返回 true。
+    /// </summary>
+    public Task<bool> IsVehicleCertificateManualAuditEnabledAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return IsBooleanSwitchEnabledAsync(
+            VehicleCertificateManualAuditKey,
             cancellationToken);
     }
 

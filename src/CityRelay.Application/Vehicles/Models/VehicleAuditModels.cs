@@ -88,3 +88,26 @@ public sealed class PendingVehicleAuditPageDto
 
     public int TotalCount { get; init; }
 }
+
+/// <summary>
+/// 车辆资料人工审核开关状态。
+/// </summary>
+public sealed class VehicleAuditToggleStateDto
+{
+    /// <summary>
+    /// 人工审核是否开启。
+    /// false 表示自动审核通过（默认状态）。
+    /// </summary>
+    public bool ManualAuditEnabled { get; init; }
+}
+
+/// <summary>
+/// 一键自动通过存量待审核车辆结果。
+/// </summary>
+public sealed class AutoApprovePendingVehiclesResultDto
+{
+    /// <summary>
+    /// 本次自动通过的车辆数量。
+    /// </summary>
+    public int ApprovedCount { get; init; }
+}

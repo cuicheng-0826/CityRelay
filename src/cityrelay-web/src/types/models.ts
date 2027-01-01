@@ -691,6 +691,27 @@ export interface AutoApprovePendingCertificatesResultDto {
   approvedCount: number
 }
 
+/** 车辆资料人工审核开关状态（false 表示自动审核通过，默认状态）。 */
+export interface VehicleAuditToggleStateDto {
+  manualAuditEnabled: boolean
+}
+
+/** 一键自动通过存量待审核车辆结果。 */
+export interface AutoApprovePendingVehiclesResultDto {
+  approvedCount: number
+}
+
+/** 车辆证件人工审核开关状态（false 表示自动审核通过，默认状态）。 */
+export interface VehicleCertificateToggleStateDto {
+  manualAuditEnabled: boolean
+  pendingCount: number
+}
+
+/** 一键自动通过存量待审核车辆证件结果。 */
+export interface AutoApprovePendingVehicleCertificatesResultDto {
+  approvedCount: number
+}
+
 /** 车辆/司机审核处理请求（审核拒绝时 auditRemark 必填）。 */
 export interface ReviewRequest {
   rowVersion: string

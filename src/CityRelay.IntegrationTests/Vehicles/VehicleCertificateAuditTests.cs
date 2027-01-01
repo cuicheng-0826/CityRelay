@@ -1,10 +1,12 @@
 using CityRelay.Application.Vehicles.Models;
 using CityRelay.Domain.Constants;
+using CityRelay.Domain.Entities.Infrastructure;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Entities.Vehicles;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Infrastructure;
 using CityRelay.IntegrationTests.Rbac;
@@ -55,6 +57,7 @@ public class VehicleCertificateAuditTests
 
         await using var dbContext = CreateDbContext();
         var service = CreateService(dbContext);
+        await EnsureManualAuditEnabledAsync(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
         var vehicleId = await CreateVehicleAsync(dbContext, ownerUserId);
@@ -931,7 +934,46 @@ public class VehicleCertificateAuditTests
             dbContext,
             new SecurityCryptoService(
                 Options.Create(new SecurityOptions())),
-            RbacTestHelper.CreateAuditWriter(dbContext));
+            RbacTestHelper.CreateAuditWriter(dbContext),
+            new SystemConfigurationReader(dbContext));
+    }
+
+    /// <summary>
+    /// 显式开启车辆证件人工审核开关（true），使提交流程进入待审核，
+    /// 供依赖待审核态的既有审核链路测试使用。
+    /// </summary>
+    private static async Task EnsureManualAuditEnabledAsync(
+        CityRelayDbContext dbContext)
+    {
+        var now = DateTime.UtcNow;
+        var config = await dbContext.SystemConfigurations
+            .SingleOrDefaultAsync(
+                x => x.ConfigKey == SystemConfigurationReader
+                    .VehicleCertificateManualAuditKey);
+
+        if (config is null)
+        {
+            dbContext.SystemConfigurations.Add(new SystemConfiguration
+            {
+                ConfigKey = SystemConfigurationReader
+                    .VehicleCertificateManualAuditKey,
+                ConfigValue = "true",
+                ConfigGroup = "AUDIT",
+                ConfigDescription = "车辆证件人工审核开关",
+                IsEnabled = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
+        else
+        {
+            config.ConfigValue = "true";
+            config.IsEnabled = true;
+            config.UpdatedAt = now;
+        }
+
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
     }
 
     private static async Task<long> CreateUserAsync(
@@ -1015,6 +1057,8 @@ public class VehicleCertificateAuditTests
         long ownerUserId,
         long certificateId)
     {
+        await EnsureManualAuditEnabledAsync(dbContext);
+
         var rowVersion = await GetRowVersionAsync(dbContext, certificateId);
         dbContext.ChangeTracker.Clear();
 

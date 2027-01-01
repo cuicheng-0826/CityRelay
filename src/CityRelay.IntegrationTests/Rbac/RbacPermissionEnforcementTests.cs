@@ -6,6 +6,7 @@ using CityRelay.Domain.Constants;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Services.Audits;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.Infrastructure.Services.Vehicles;
 using CityRelay.IntegrationTests.Deals;
@@ -58,7 +59,8 @@ public sealed class RbacPermissionEnforcementTests
         var normalId = await RbacTestHelper.CreateUserAsync(dbContext, "普通用户");
         var service = new VehicleAuditService(
             dbContext,
-            RbacTestHelper.CreateAuditWriter(dbContext));
+            RbacTestHelper.CreateAuditWriter(dbContext),
+            new SystemConfigurationReader(dbContext));
 
         // 默认映射下平台审核员持有 VEHICLE_AUDIT。
         var allowed = await service.GetPendingPageAsync(auditorId, 1, 10);

@@ -9,6 +9,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Audits;
+using CityRelay.Infrastructure.Services.Configs;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Vehicles;
@@ -16,22 +17,32 @@ namespace CityRelay.Infrastructure.Services.Vehicles;
 /// <summary>
 /// 车辆证件管理服务。
 /// 证件审核要求操作人持有 VEHICLE_AUDIT 权限。
+/// 人工审核开关（VEHICLE_CERTIFICATE_MANUAL_AUDIT_ENABLED）未启用时（默认状态），
+/// 提交证件免人工审核自动审核通过。
 /// </summary>
 public sealed class VehicleCertificateService
     : IVehicleCertificateService
 {
+    /// <summary>
+    /// 人工审核未启用时自动通过的固定审核意见。
+    /// </summary>
+    public const string AutoApproveAuditRemark = "无需人工审核，系统自动通过";
+
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _cryptoService;
     private readonly AuditLogWriter _auditLogWriter;
+    private readonly SystemConfigurationReader _configurationReader;
 
     public VehicleCertificateService(
         CityRelayDbContext dbContext,
         SecurityCryptoService cryptoService,
-        AuditLogWriter auditLogWriter)
+        AuditLogWriter auditLogWriter,
+        SystemConfigurationReader configurationReader)
     {
         _dbContext = dbContext;
         _cryptoService = cryptoService;
         _auditLogWriter = auditLogWriter;
+        _configurationReader = configurationReader;
     }
 
     /// <summary>
@@ -689,12 +700,31 @@ public sealed class VehicleCertificateService
                 "车辆证件已被其他操作修改，请刷新后重试。");
         }
 
-        certificate.CertificateStatus =
-            (byte)VehicleCertificateStatus.Pending;
-        certificate.AuditedByUserId = null;
-        certificate.AuditedAt = null;
-        certificate.AuditRemark = null;
-        certificate.UpdatedAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        var manualAuditEnabled =
+            await _configurationReader.IsVehicleCertificateManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (!manualAuditEnabled)
+        {
+            // 人工审核未启用（默认状态）：提交即自动审核通过，
+            // 不经过待审核态。
+            certificate.CertificateStatus =
+                (byte)VehicleCertificateStatus.Approved;
+            certificate.AuditRemark = AutoApproveAuditRemark;
+            certificate.AuditedByUserId = null;
+            certificate.AuditedAt = now;
+            certificate.UpdatedAt = now;
+        }
+        else
+        {
+            certificate.CertificateStatus =
+                (byte)VehicleCertificateStatus.Pending;
+            certificate.AuditedByUserId = null;
+            certificate.AuditedAt = null;
+            certificate.AuditRemark = null;
+            certificate.UpdatedAt = now;
+        }
 
         try
         {
@@ -813,6 +843,106 @@ public sealed class VehicleCertificateService
             PageNumber = pageNumber,
             PageSize = pageSize,
             TotalCount = totalCount
+        };
+    }
+
+    /// <summary>
+    /// 查询车辆证件人工审核开关状态与当前待审核数量。
+    /// </summary>
+    public async Task<VehicleCertificateToggleStateDto> GetToggleStateAsync(
+        long auditorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureVehicleAuditPermissionAsync(
+            auditorUserId,
+            "查询车辆证件审核开关状态",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsVehicleCertificateManualAuditEnabledAsync(
+                cancellationToken);
+
+        var pendingCount = await _dbContext.VehicleCertificates
+            .AsNoTracking()
+            .CountAsync(
+                x =>
+                    x.IsCurrent &&
+                    x.CertificateStatus == (byte)VehicleCertificateStatus.Pending,
+                cancellationToken);
+
+        return new VehicleCertificateToggleStateDto
+        {
+            ManualAuditEnabled = manualAuditEnabled,
+            PendingCount = pendingCount
+        };
+    }
+
+    /// <summary>
+    /// 一键自动通过存量待审核车辆证件（仅当前版本）。
+    /// </summary>
+    public async Task<AutoApprovePendingVehicleCertificatesResultDto> AutoApprovePendingAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureVehicleAuditPermissionAsync(
+            operatorUserId,
+            "一键自动通过待审核车辆证件",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsVehicleCertificateManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (manualAuditEnabled)
+        {
+            throw new InvalidOperationException(
+                "人工审核开关开启时不能批量自动通过。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        // 仅处理当前版本待审核证件；历史版本不允许审核，保持不变。
+        var pendingCertificates = await _dbContext.VehicleCertificates
+            .Where(x =>
+                x.IsCurrent &&
+                x.CertificateStatus == (byte)VehicleCertificateStatus.Pending)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+
+        foreach (var certificate in pendingCertificates)
+        {
+            certificate.CertificateStatus =
+                (byte)VehicleCertificateStatus.Approved;
+            certificate.AuditRemark = AutoApproveAuditRemark;
+            certificate.AuditedByUserId = null;
+            certificate.AuditedAt = now;
+            certificate.UpdatedAt = now;
+        }
+
+        _auditLogWriter.Add(new AuditLogEntry
+        {
+            ActorUserId = operatorUserId,
+            ActorType = AuditOperatorType.PlatformAdmin,
+            ModuleCode = AuditLogCodes.Modules.Vehicle,
+            ActionCode = AuditLogCodes.Actions.VehicleCertificateAuditAutoApprove,
+            ResourceType = AuditLogCodes.ResourceTypes.Vehicle,
+            ResourceId = null,
+            ActionResult = AuditActionResult.Success,
+            ActionSummary = $"人工审核未启用，一键自动通过 {pendingCertificates.Count} 条待审核车辆证件。"
+        });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new AutoApprovePendingVehicleCertificatesResultDto
+        {
+            ApprovedCount = pendingCertificates.Count
         };
     }
 

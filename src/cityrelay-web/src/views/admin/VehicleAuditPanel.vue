@@ -1,5 +1,24 @@
 <template>
   <div>
+    <el-alert
+      v-if="manualAuditEnabled === false"
+      type="info"
+      :closable="false"
+      style="margin-bottom: 12px"
+      title="车辆资料无需人工审核：新提交的车辆资料将自动审核通过"
+    >
+      <el-button
+        v-if="total > 0"
+        type="warning"
+        size="small"
+        :loading="autoApproving"
+        style="margin-left: 12px"
+        @click="autoApproveAll"
+      >
+        一键自动通过全部待审核（{{ total }}）
+      </el-button>
+    </el-alert>
+
     <div class="toolbar">
       <el-button :loading="loading" @click="load">刷新</el-button>
     </div>
@@ -88,8 +107,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { approveVehicleAuditApi, getPendingVehicleAuditsApi, rejectVehicleAuditApi } from '@/api'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  approveVehicleAuditApi,
+  autoApprovePendingVehiclesApi,
+  getPendingVehicleAuditsApi,
+  getVehicleAuditToggleApi,
+  rejectVehicleAuditApi
+} from '@/api'
 import type { VehicleDto } from '@/types/models'
 import {
   VehicleAuditStatusLabels,
@@ -105,6 +130,8 @@ const items = ref<VehicleDto[]>([])
 const pageNumber = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
+const manualAuditEnabled = ref<boolean | null>(null)
+const autoApproving = ref(false)
 
 const reviewVisible = ref(false)
 const reviewMode = ref<'approve' | 'reject'>('approve')
@@ -122,7 +149,45 @@ function statusTag(status: number): 'success' | 'warning' | 'info' {
   return 'info'
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadToggle()
+})
+
+async function loadToggle(): Promise<void> {
+  try {
+    const state = await getVehicleAuditToggleApi()
+    manualAuditEnabled.value = state.manualAuditEnabled
+  } catch {
+    manualAuditEnabled.value = null
+  }
+}
+
+async function autoApproveAll(): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      '确认将当前全部待审核车辆自动通过吗？该操作不可撤销。',
+      '一键自动通过',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  autoApproving.value = true
+  try {
+    const result = await autoApprovePendingVehiclesApi()
+    if (result.approvedCount === 0) {
+      ElMessage.info('当前没有待审核的车辆')
+    } else {
+      ElMessage.success(`已自动通过 ${result.approvedCount} 条待审核车辆`)
+    }
+    await load()
+  } catch {
+    // 已统一提示。
+  } finally {
+    autoApproving.value = false
+  }
+}
 
 async function load(): Promise<void> {
   loading.value = true

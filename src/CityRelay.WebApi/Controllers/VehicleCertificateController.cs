@@ -208,6 +208,38 @@ public sealed class VehicleCertificateController : CityRelayControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// 查询车辆证件人工审核开关状态与当前待审核数量。
+    /// 要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    [HttpGet("toggle")]
+    public async Task<ActionResult<VehicleCertificateToggleStateDto>> GetToggle(
+        CancellationToken cancellationToken)
+    {
+        var auditorUserId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _certificateService.GetToggleStateAsync(
+                auditorUserId,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 一键自动通过全部存量待审核车辆证件（仅当前版本）。
+    /// 仅当人工审核开关未启用时允许执行。要求操作人持有 VEHICLE_AUDIT 权限。
+    /// </summary>
+    [HttpPost("auto-approve-pending")]
+    public async Task<ActionResult<AutoApprovePendingVehicleCertificatesResultDto>> AutoApprovePending(
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _certificateService.AutoApprovePendingAsync(
+                operatorUserId,
+                cancellationToken));
+    }
+
     private long RequireUserId()
     {
         var userId = _currentUser.UserId;
