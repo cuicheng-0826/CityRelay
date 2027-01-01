@@ -594,6 +594,73 @@ public sealed class FreightDealService : IFreightDealService
     /// <summary>
     /// 查询成交解除人工审核开关状态及待审核数量。
     /// </summary>
+    /// <summary>
+    /// 查询当前用户的成交列表（作为货主或作为司机参与），按成交时间倒序分页。
+    /// </summary>
+    public async Task<MyDealPageDto> GetMyDealsAsync(
+        long requesterUserId,
+        int pageIndex,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageIndex < 1)
+        {
+            throw new InvalidOperationException("页码必须大于 0。");
+        }
+
+        if (pageSize < 1 || pageSize > 50)
+        {
+            throw new InvalidOperationException("每页数量需在 1 至 50 之间。");
+        }
+
+        var driverIds = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == requesterUserId)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        var baseQuery = _dbContext.FreightDeals.AsNoTracking();
+
+        // 同时作为货主与司机时去重（同一成交只返回一次，货主视角优先）。
+        var query = driverIds.Count == 0
+            ? baseQuery.Where(x => x.PublisherUserId == requesterUserId)
+            : baseQuery.Where(
+                x => x.PublisherUserId == requesterUserId || driverIds.Contains(x.DriverId));
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var deals = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((pageIndex - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = deals
+            .Select(x => new MyDealListItemDto
+            {
+                Id = x.Id,
+                DealNo = x.DealNo,
+                FreightTitleSnapshot = x.FreightTitleSnapshot,
+                OriginCityCodeSnapshot = x.OriginCityCodeSnapshot,
+                DestinationCityCodeSnapshot = x.DestinationCityCodeSnapshot,
+                DealAmount = x.DealAmount,
+                CurrencyCode = x.CurrencyCode,
+                DealStatus = x.DealStatus,
+                VehiclePlateNumberSnapshot = x.VehiclePlateNumberSnapshot,
+                AsShipper = x.PublisherUserId == requesterUserId,
+                AcceptedAt = x.AcceptedAt
+            })
+            .ToList();
+
+        return new MyDealPageDto
+        {
+            Items = items,
+            TotalCount = totalCount,
+            PageIndex = pageIndex,
+            PageSize = pageSize
+        };
+    }
+
     public async Task<DealCloseAuditToggleStateDto> GetCloseReviewToggleStateAsync(
         long operatorUserId,
         CancellationToken cancellationToken = default)

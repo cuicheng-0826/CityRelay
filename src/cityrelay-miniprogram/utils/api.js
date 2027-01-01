@@ -1,0 +1,275 @@
+// 业务接口清单（与后端 API 契约一一对应）。
+// DTO 结构与 Web 端 src/cityrelay-web/src/types/models.ts 保持一致。
+
+const { request } = require('./request')
+
+// ===== 认证 =====
+
+// 手机号密码注册（scope 与 Web 端区分，账号体系互通）。
+function registerApi(data) {
+  return request({
+    path: '/api/auth/register',
+    method: 'POST',
+    data: Object.assign({ providerCode: 'PHONE', providerAppScope: 'CITYRELAY_MINI' }, data)
+  })
+}
+
+// 手机号密码登录。
+function loginApi(data) {
+  return request({
+    path: '/api/auth/login',
+    method: 'POST',
+    data: Object.assign({ providerCode: 'PHONE', providerAppScope: 'CITYRELAY_MINI' }, data)
+  })
+}
+
+// 微信一键登录（code 换取身份，自动注册）。
+function wechatLoginApi(code, nickname) {
+  return request({
+    path: '/api/auth/wechat/login',
+    method: 'POST',
+    data: { code, nickname: nickname || null }
+  })
+}
+
+function logoutApi(refreshToken) {
+  return request({
+    path: '/api/auth/logout',
+    method: 'POST',
+    data: { refreshToken: refreshToken || null }
+  })
+}
+
+// ===== 用户资料 =====
+
+function getProfileApi() {
+  return request({ path: '/api/users/me' })
+}
+
+function updateProfileApi(data) {
+  return request({ path: '/api/users/me', method: 'PUT', data })
+}
+
+// ===== 货源 =====
+
+// 司机浏览可报价货源（需登录）。
+function browseFreightsApi(query) {
+  const data = {
+    pageIndex: (query && query.pageIndex) || 1,
+    pageSize: (query && query.pageSize) || 10
+  }
+  if (query && query.originProvinceCode) data.originProvinceCode = query.originProvinceCode
+  if (query && query.originCityCode) data.originCityCode = query.originCityCode
+  if (query && query.destinationProvinceCode) data.destinationProvinceCode = query.destinationProvinceCode
+  if (query && query.destinationCityCode) data.destinationCityCode = query.destinationCityCode
+  return request({ path: '/api/freight-browse', data })
+}
+
+function getFreightDetailApi(freightId) {
+  return request({ path: '/api/freights/' + freightId })
+}
+
+// 货主：发布货源。
+function createFreightApi(data) {
+  return request({ path: '/api/freights', method: 'POST', data })
+}
+
+// 货主：修改货源（携带 rowVersion）。
+function updateFreightApi(freightId, data) {
+  return request({ path: '/api/freights/' + freightId, method: 'PUT', data })
+}
+
+// 货主：货源上下架（targetStatus: 2 上架 / 3 下架，携带 rowVersion）。
+function updateFreightStatusApi(freightId, targetStatus, rowVersion) {
+  return request({ path: '/api/freights/' + freightId + '/status', method: 'PUT', data: { targetStatus, rowVersion } })
+}
+
+// 货主：我的货源列表。
+function getMyFreightsApi(pageIndex) {
+  return request({ path: '/api/freights/mine', data: { pageIndex: pageIndex || 1, pageSize: 10 } })
+}
+
+// ===== 报价 =====
+
+// 司机提交报价。
+function submitQuotationApi(data) {
+  return request({ path: '/api/quotations', method: 'POST', data })
+}
+
+// 货源下的报价列表（司机看自己的，货主看全部）。
+function getQuotationsByFreightApi(freightId) {
+  return request({ path: '/api/quotations/by-freight/' + freightId })
+}
+
+// 货主：还价（司机提交的报价）。
+function proposeNegotiationApi(quotationId, data) {
+  return request({ path: '/api/quotations/' + quotationId + '/negotiation', method: 'POST', data })
+}
+
+// 司机：接受货主还价。
+function acceptShipperProposalApi(quotationId) {
+  return request({ path: '/api/quotations/' + quotationId + '/accept-shipper-proposal', method: 'POST' })
+}
+
+// 货主：接受报价（即成交）。
+function acceptQuotationApi(quotationId) {
+  return request({ path: '/api/quotations/' + quotationId + '/accept', method: 'POST' })
+}
+
+// 货主：拒绝报价。
+function rejectQuotationApi(quotationId, data) {
+  return request({ path: '/api/quotations/' + quotationId + '/reject', method: 'POST', data })
+}
+
+// 司机：撤回报价。
+function withdrawQuotationApi(quotationId) {
+  return request({ path: '/api/quotations/' + quotationId + '/withdraw', method: 'POST' })
+}
+
+// 司机：修改报价金额。
+function modifyQuotationAmountApi(quotationId, data) {
+  return request({ path: '/api/quotations/' + quotationId + '/amount', method: 'POST', data })
+}
+
+// ===== 成交 =====
+
+// 我的成交列表（作为货主或司机参与，分页）。
+function getMyDealsApi(pageIndex) {
+  return request({ path: '/api/deals/mine', data: { pageIndex: pageIndex || 1, pageSize: 10 } })
+}
+
+function getDealDetailApi(dealId) {
+  return request({ path: '/api/deals/' + dealId })
+}
+
+function getDealByFreightApi(freightId) {
+  return request({ path: '/api/deals/by-freight/' + freightId })
+}
+
+function getDealRecordsApi(dealId) {
+  return request({ path: '/api/deals/' + dealId + '/records' })
+}
+
+// 申请解除成交。
+function requestDealCloseApi(dealId, data) {
+  return request({ path: '/api/deals/' + dealId + '/close-request', method: 'POST', data })
+}
+
+// ===== 司机档案 =====
+
+function getCurrentDriverApi() {
+  return request({ path: '/api/drivers/current', silent: true })
+}
+
+function createDriverApi(data) {
+  return request({ path: '/api/drivers', method: 'POST', data })
+}
+
+function updateDriverApi(driverId, data) {
+  return request({ path: '/api/drivers/' + driverId, method: 'PUT', data })
+}
+
+// 司机报价资格检查（报价前调用）。
+function getDriverQualificationApi() {
+  return request({ path: '/api/drivers/qualification' })
+}
+
+// ===== 车辆 =====
+
+function getMyVehiclesApi(pageIndex) {
+  return request({ path: '/api/vehicles', data: { pageIndex: pageIndex || 1, pageSize: 20 } })
+}
+
+function getVehicleDetailApi(vehicleId) {
+  return request({ path: '/api/vehicles/' + vehicleId })
+}
+
+function createVehicleApi(data) {
+  return request({ path: '/api/vehicles', method: 'POST', data })
+}
+
+function updateVehicleApi(vehicleId, data) {
+  return request({ path: '/api/vehicles/' + vehicleId, method: 'PUT', data })
+}
+
+// ===== 司机证件 =====
+
+function getDriverCertificatesApi(driverId) {
+  return request({ path: '/api/driver-certificates/drivers/' + driverId })
+}
+
+function createDriverCertificateApi(driverId, data) {
+  return request({ path: '/api/driver-certificates/drivers/' + driverId, method: 'POST', data })
+}
+
+function updateDriverCertificateApi(certificateId, data) {
+  return request({ path: '/api/driver-certificates/' + certificateId, method: 'PUT', data })
+}
+
+// 司机证件审核开关。
+function getDriverCertificateToggleApi() {
+  return request({ path: '/api/driver-certificates/toggle' })
+}
+
+// ===== 车辆证件 =====
+
+function getVehicleCertificatesApi(vehicleId) {
+  return request({ path: '/api/vehicle-certificates/vehicles/' + vehicleId })
+}
+
+function createVehicleCertificateApi(vehicleId, data) {
+  return request({ path: '/api/vehicle-certificates/vehicles/' + vehicleId, method: 'POST', data })
+}
+
+function updateVehicleCertificateApi(certificateId, data) {
+  return request({ path: '/api/vehicle-certificates/' + certificateId, method: 'PUT', data })
+}
+
+// 车辆证件审核开关。
+function getVehicleCertificateToggleApi() {
+  return request({ path: '/api/vehicle-certificates/toggle' })
+}
+
+module.exports = {
+  registerApi,
+  loginApi,
+  wechatLoginApi,
+  logoutApi,
+  getProfileApi,
+  updateProfileApi,
+  browseFreightsApi,
+  getFreightDetailApi,
+  createFreightApi,
+  updateFreightApi,
+  updateFreightStatusApi,
+  getMyFreightsApi,
+  submitQuotationApi,
+  getQuotationsByFreightApi,
+  proposeNegotiationApi,
+  acceptShipperProposalApi,
+  acceptQuotationApi,
+  rejectQuotationApi,
+  withdrawQuotationApi,
+  modifyQuotationAmountApi,
+  getMyDealsApi,
+  getDealDetailApi,
+  getDealByFreightApi,
+  getDealRecordsApi,
+  requestDealCloseApi,
+  getCurrentDriverApi,
+  createDriverApi,
+  updateDriverApi,
+  getDriverQualificationApi,
+  getMyVehiclesApi,
+  getVehicleDetailApi,
+  createVehicleApi,
+  updateVehicleApi,
+  getDriverCertificatesApi,
+  createDriverCertificateApi,
+  updateDriverCertificateApi,
+  getDriverCertificateToggleApi,
+  getVehicleCertificatesApi,
+  createVehicleCertificateApi,
+  updateVehicleCertificateApi,
+  getVehicleCertificateToggleApi
+}

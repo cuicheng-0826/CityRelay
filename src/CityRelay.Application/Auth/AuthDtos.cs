@@ -24,6 +24,15 @@ public sealed record LoginRequest(
     string? UserAgent = null);
 
 /// <summary>
+/// 微信小程序登录请求：以 <c>wx.login</c> 的临时 code 换取身份。
+/// </summary>
+public sealed record WechatLoginRequest(
+    string Code,
+    string? Nickname = null,
+    string? ClientIp = null,
+    string? UserAgent = null);
+
+/// <summary>
 /// 刷新令牌请求。
 /// </summary>
 public sealed record RefreshTokenRequest(

@@ -220,3 +220,63 @@ public class FreightDealRecordDto
 
     public DateTime CreatedAt { get; set; }
 }
+
+/// <summary>
+/// 用户级「我的成交」列表项（含作为货主与作为司机两类视角）。
+/// </summary>
+public class MyDealListItemDto
+{
+    public long Id { get; set; }
+
+    public string DealNo { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 货源标题快照。
+    /// </summary>
+    public string FreightTitleSnapshot { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 起点市编码快照。
+    /// </summary>
+    public string OriginCityCodeSnapshot { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 终点市编码快照。
+    /// </summary>
+    public string DestinationCityCodeSnapshot { get; set; } = string.Empty;
+
+    public decimal DealAmount { get; set; }
+
+    public string CurrencyCode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 成交状态（1 生效中 / 2 解除待确认 / 3 已取消 / 4 已关闭）。
+    /// </summary>
+    public FreightDealStatus DealStatus { get; set; }
+
+    /// <summary>
+    /// 车辆车牌快照。
+    /// </summary>
+    public string? VehiclePlateNumberSnapshot { get; set; }
+
+    /// <summary>
+    /// 当前查询用户是否为该成交的货主（发布人）；false 表示作为司机参与。
+    /// </summary>
+    public bool AsShipper { get; set; }
+
+    public DateTime AcceptedAt { get; set; }
+}
+
+/// <summary>
+/// 用户级「我的成交」分页结果。
+/// </summary>
+public class MyDealPageDto
+{
+    public IReadOnlyList<MyDealListItemDto> Items { get; set; } = [];
+
+    public int TotalCount { get; set; }
+
+    public int PageIndex { get; set; }
+
+    public int PageSize { get; set; }
+}

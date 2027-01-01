@@ -101,6 +101,13 @@ builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IRbacService, RbacService>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<UserSessionIssuer>();
+builder.Services.AddScoped<IWechatAuthService, WechatAuthService>();
+builder.Services.AddHttpClient<IWechatApiClient, WechatApiClient>(client =>
+{
+    client.BaseAddress = new Uri("https://api.weixin.qq.com/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
 builder.Services.AddScoped<IDriverManagementService, DriverManagementService>();
 builder.Services.AddScoped<IDriverAuditService, DriverAuditService>();

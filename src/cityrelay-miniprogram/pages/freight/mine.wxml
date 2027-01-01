@@ -1,0 +1,76 @@
+<view class="page">
+  <!-- 未登录 -->
+  <view class="state-box" wx:if="{{viewState === 'unauthenticated'}}">
+    <view class="state-title">登录后管理货源</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'loading'}}">
+    <view class="state-title">正在加载…</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <view class="state-title">加载失败</view>
+    <button class="btn-plain login-btn" bindtap="handleRetry">重新加载</button>
+  </view>
+
+  <view class="empty-box" wx:elif="{{viewState === 'empty'}}">
+    <view class="state-title">还没有发布过货源</view>
+    <view class="text-hint">去「发布货源」发布第一单吧</view>
+  </view>
+
+  <block wx:else>
+    <view class="total-bar text-secondary">共 {{totalCount}} 条货源</view>
+
+    <view class="freight-card" wx:for="{{items}}" wx:key="id">
+      <view class="freight-main" data-id="{{item.id}}" bindtap="goDetail">
+        <view class="freight-top">
+          <text class="freight-title">{{item.title}}</text>
+          <text class="tag {{item.statusValue === 3 ? 'tag-green' : item.statusValue === 2 || item.statusValue === 4 ? 'tag-orange' : item.statusValue === 7 ? 'tag-blue' : 'tag-gray'}}">{{item.statusLabel}}</text>
+        </view>
+        <view class="freight-route text-secondary">{{item.route}}</view>
+        <view class="freight-bottom">
+          <text class="freight-amount">{{item.amountText}}</text>
+          <text class="tag {{item.auditValue === 2 ? 'tag-orange' : item.auditValue === 3 ? 'tag-green' : item.auditValue === 4 ? 'tag-red' : 'tag-gray'}}">{{item.auditLabel}}</text>
+        </view>
+      </view>
+      <view class="freight-actions">
+        <button
+          wx:if="{{item.canOnShelf}}"
+          class="btn-plain action-btn"
+          size="mini"
+          data-id="{{item.id}}"
+          data-target="3"
+          disabled="{{operatingId === item.id}}"
+          bindtap="changeStatus">上架</button>
+        <button
+          wx:if="{{item.canPause}}"
+          class="btn-plain action-btn"
+          size="mini"
+          data-id="{{item.id}}"
+          data-target="4"
+          disabled="{{operatingId === item.id}}"
+          bindtap="changeStatus">暂停</button>
+        <button
+          wx:if="{{item.canResume}}"
+          class="btn-plain action-btn"
+          size="mini"
+          data-id="{{item.id}}"
+          data-target="3"
+          disabled="{{operatingId === item.id}}"
+          bindtap="changeStatus">恢复</button>
+        <button
+          wx:if="{{item.canOffShelf}}"
+          class="btn-danger-plain action-btn"
+          size="mini"
+          data-id="{{item.id}}"
+          data-target="5"
+          disabled="{{operatingId === item.id}}"
+          bindtap="changeStatus">下架</button>
+        <button class="btn-plain action-btn" size="mini" data-id="{{item.id}}" bindtap="goDetail">查看详情</button>
+      </view>
+    </view>
+
+    <view class="loading-more" wx:if="{{hasMore}}">{{loadingMore ? '正在加载更多…' : '上拉加载更多'}}</view>
+  </block>
+</view>

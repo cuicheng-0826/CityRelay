@@ -1,0 +1,62 @@
+.page {
+  padding-bottom: 30rpx;
+  min-height: 100vh;
+}
+
+.total-bar {
+  padding: 16rpx 28rpx 4rpx;
+}
+
+.deal-card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 26rpx 28rpx;
+  margin: 16rpx 24rpx;
+  box-shadow: 0 2rpx 8rpx rgba(31, 35, 41, 0.04);
+}
+
+.deal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.deal-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1f2329;
+  flex: 1;
+  margin-right: 16rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deal-meta {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8rpx;
+}
+
+.role-tag {
+  margin-right: 12rpx;
+}
+
+.deal-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+}
+
+.deal-amount {
+  color: #d47b00;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.login-btn {
+  margin-top: 40rpx;
+  width: 320rpx;
+}

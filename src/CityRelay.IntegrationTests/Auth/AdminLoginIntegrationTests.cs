@@ -25,7 +25,8 @@ public sealed class AdminLoginIntegrationTests
     {
         var options = Options.Create(new SecurityOptions());
         var crypto = new SecurityCryptoService(options);
-        return new AuthService(dbContext, crypto, options);
+        var issuer = new UserSessionIssuer(crypto, options);
+        return new AuthService(dbContext, crypto, issuer);
     }
 
     private static async Task<long> RegisterUserAsync(

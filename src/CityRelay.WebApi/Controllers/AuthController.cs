@@ -10,13 +10,16 @@ namespace CityRelay.WebApi.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IWechatAuthService _wechatAuthService;
     private readonly CurrentUserContext _currentUser;
 
     public AuthController(
         IAuthService authService,
+        IWechatAuthService wechatAuthService,
         CurrentUserContext currentUser)
     {
         _authService = authService;
+        _wechatAuthService = wechatAuthService;
         _currentUser = currentUser;
     }
 
@@ -88,6 +91,32 @@ public sealed class AuthController : ControllerBase
         catch (UnauthorizedAccessException ex)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 微信小程序登录：以 wx.login 的 code 换取身份并签发令牌。
+    /// 身份不存在时自动注册（昵称可选，缺省自动生成）。
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("wechat/login")]
+    public async Task<ActionResult<AuthTokenResponse>> WechatLogin(
+        [FromBody] WechatLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var enriched = request with
+            {
+                ClientIp = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                UserAgent = Request.Headers.UserAgent.ToString()
+            };
+            var result = await _wechatAuthService.LoginAsync(enriched, cancellationToken);
+            return Ok(result);
         }
         catch (InvalidOperationException ex)
         {

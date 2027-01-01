@@ -1,0 +1,142 @@
+.page {
+  padding-bottom: 40rpx;
+  min-height: 100vh;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.freight-no {
+  margin-bottom: 16rpx;
+}
+
+.route-line {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f6feb;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f0f1f3;
+  margin-bottom: 12rpx;
+}
+
+.kv-row {
+  display: flex;
+  padding: 14rpx 0;
+  font-size: 26rpx;
+}
+
+.kv-label {
+  width: 240rpx;
+  color: #8a919f;
+  flex-shrink: 0;
+}
+
+.kv-value {
+  flex: 1;
+  color: #1f2329;
+  word-break: break-all;
+}
+
+.kv-value.amount {
+  color: #d47b00;
+  font-weight: 700;
+  font-size: 30rpx;
+}
+
+/* 司机报价入口 */
+.tip-center {
+  text-align: center;
+  margin-top: 16rpx;
+}
+
+/* 报价列表 */
+.section-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.empty-hint {
+  color: #8a919f;
+  font-size: 26rpx;
+  text-align: center;
+  padding: 40rpx 0;
+}
+
+.quotation-item {
+  border-top: 1rpx solid #f0f1f3;
+  padding: 20rpx 0;
+}
+
+.quotation-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.quotation-amount {
+  color: #d47b00;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.quotation-meta {
+  margin-top: 6rpx;
+}
+
+.quotation-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+
+.action-btn {
+  margin: 0;
+}
+
+/* 成交信息 */
+.deal-btn {
+  margin-top: 16rpx;
+}
+
+/* 报价弹层 */
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sheet {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+}
+
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 16rpx;
+}
+
+.sheet-submit {
+  margin-top: 24rpx;
+}
+
+.retry-btn,
+.login-btn {
+  margin-top: 40rpx;
+  width: 320rpx;
+}

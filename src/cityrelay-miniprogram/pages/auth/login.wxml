@@ -1,0 +1,38 @@
+<view class="login-page">
+  <view class="login-header">
+    <view class="login-title">城际物流</view>
+    <view class="login-subtitle">货主找车 · 司机找货</view>
+  </view>
+
+  <view class="card">
+    <button class="btn-primary wechat-btn" loading="{{wechatLoading}}" disabled="{{wechatLoading}}" bindtap="handleWechatLogin">微信一键登录</button>
+    <view class="divider">
+      <text class="divider-text">或使用手机号</text>
+    </view>
+
+    <view class="form-item">
+      <label class="form-label form-label-required">手机号</label>
+      <input class="form-input" type="number" maxlength="11" placeholder="请输入手机号" value="{{phone}}" bindinput="onPhoneInput" />
+    </view>
+
+    <view class="form-item" wx:if="{{mode === 'register'}}">
+      <label class="form-label form-label-required">昵称</label>
+      <input class="form-input" maxlength="30" placeholder="请输入昵称" value="{{nickname}}" bindinput="onNicknameInput" />
+    </view>
+
+    <view class="form-item">
+      <label class="form-label form-label-required">密码</label>
+      <input class="form-input" password maxlength="64" placeholder="{{mode === 'login' ? '请输入密码' : '设置密码（6-64 位）'}}" value="{{password}}" bindinput="onPasswordInput" />
+    </view>
+
+    <button class="btn-primary submit-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">
+      {{mode === 'login' ? '登录' : '注册并登录'}}
+    </button>
+
+    <view class="switch-mode" bindtap="switchMode">
+      <text class="text-primary">{{mode === 'login' ? '没有账号？立即注册' : '已有账号？直接登录'}}</text>
+    </view>
+  </view>
+
+  <view class="login-footer text-hint">登录即代表同意平台服务协议与隐私政策</view>
+</view>

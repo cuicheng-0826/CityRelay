@@ -1,0 +1,47 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/publish/publish",
+    "pages/profile/profile",
+    "pages/auth/login",
+    "pages/freight/detail",
+    "pages/freight/mine",
+    "pages/deal/mine",
+    "pages/deal/detail",
+    "pages/driver/profile",
+    "pages/driver/certificates",
+    "pages/vehicle/list",
+    "pages/vehicle/edit",
+    "pages/vehicle/certificates"
+  ],
+  "window": {
+    "navigationBarTitleText": "城际物流",
+    "navigationBarBackgroundColor": "#1f6feb",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f5f7fa",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#8a919f",
+    "selectedColor": "#1f6feb",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "货源大厅"
+      },
+      {
+        "pagePath": "pages/publish/publish",
+        "text": "发布货源"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

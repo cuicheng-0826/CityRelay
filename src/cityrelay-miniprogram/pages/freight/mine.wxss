@@ -1,0 +1,67 @@
+.page {
+  padding-bottom: 30rpx;
+  min-height: 100vh;
+}
+
+.total-bar {
+  padding: 16rpx 28rpx 4rpx;
+}
+
+.freight-card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 26rpx 28rpx;
+  margin: 16rpx 24rpx;
+  box-shadow: 0 2rpx 8rpx rgba(31, 35, 41, 0.04);
+}
+
+.freight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.freight-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1f2329;
+  flex: 1;
+  margin-right: 16rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.freight-route {
+  margin-bottom: 12rpx;
+}
+
+.freight-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.freight-amount {
+  color: #d47b00;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.freight-actions {
+  display: flex;
+  gap: 16rpx;
+  border-top: 1rpx solid #f0f1f3;
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+}
+
+.action-btn {
+  margin: 0;
+}
+
+.login-btn {
+  margin-top: 40rpx;
+  width: 320rpx;
+}

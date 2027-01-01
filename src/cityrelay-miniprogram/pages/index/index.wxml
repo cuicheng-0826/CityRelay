@@ -1,0 +1,94 @@
+<view class="page">
+  <!-- 筛选栏 -->
+  <view class="filter-bar" wx:if="{{isLoggedIn && viewState !== 'unauthenticated'}}">
+    <view class="filter-cell">
+      <picker mode="selector" range="{{provinces}}" value="{{originProvinceIndex >= 0 ? originProvinceIndex : 0}}" bindchange="onOriginProvinceChange">
+        <view class="picker-value">
+          <text class="{{originProvinceIndex >= 0 ? '' : 'picker-placeholder'}}">
+            {{originProvinceIndex >= 0 ? provinces[originProvinceIndex] : '起点省份'}}
+          </text>
+          <text class="picker-placeholder">▾</text>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{originCities}}" range-key="name" value="{{originCityIndex >= 0 ? originCityIndex : 0}}" bindchange="onOriginCityChange" disabled="{{originProvinceIndex < 0}}">
+        <view class="picker-value city-picker">
+          <text class="{{originCityIndex >= 0 ? '' : 'picker-placeholder'}}">
+            {{originCityIndex >= 0 ? originCities[originCityIndex].name : '起点城市'}}
+          </text>
+          <text class="picker-placeholder">▾</text>
+        </view>
+      </picker>
+      <view class="filter-clear" wx:if="{{originProvinceIndex >= 0}}" catchtap="clearOriginFilter">清除</view>
+    </view>
+
+    <view class="filter-cell">
+      <picker mode="selector" range="{{provinces}}" value="{{destProvinceIndex >= 0 ? destProvinceIndex : 0}}" bindchange="onDestProvinceChange">
+        <view class="picker-value">
+          <text class="{{destProvinceIndex >= 0 ? '' : 'picker-placeholder'}}">
+            {{destProvinceIndex >= 0 ? provinces[destProvinceIndex] : '终点省份'}}
+          </text>
+          <text class="picker-placeholder">▾</text>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{destCities}}" range-key="name" value="{{destCityIndex >= 0 ? destCityIndex : 0}}" bindchange="onDestCityChange" disabled="{{destProvinceIndex < 0}}">
+        <view class="picker-value city-picker">
+          <text class="{{destCityIndex >= 0 ? '' : 'picker-placeholder'}}">
+            {{destCityIndex >= 0 ? destCities[destCityIndex].name : '终点城市'}}
+          </text>
+          <text class="picker-placeholder">▾</text>
+        </view>
+      </picker>
+      <view class="filter-clear" wx:if="{{destProvinceIndex >= 0}}" catchtap="clearDestFilter">清除</view>
+    </view>
+  </view>
+
+  <!-- 未登录 -->
+  <view class="state-box" wx:if="{{viewState === 'unauthenticated'}}">
+    <view class="state-title">登录后浏览货源</view>
+    <view class="text-hint">登录后可浏览可报价货源并参与报价</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <!-- 加载中 -->
+  <view class="state-box" wx:elif="{{viewState === 'loading'}}">
+    <view class="state-title">正在加载货源…</view>
+  </view>
+
+  <!-- 加载失败 -->
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <view class="state-title">加载失败</view>
+    <view class="text-hint">请检查网络后重试</view>
+    <button class="btn-plain retry-btn" bindtap="handleRetry">重新加载</button>
+  </view>
+
+  <!-- 空态 -->
+  <view class="empty-box" wx:elif="{{viewState === 'empty'}}">
+    <view class="state-title">暂无可报价货源</view>
+    <view class="text-hint">调整筛选条件或稍后再来看看</view>
+  </view>
+
+  <!-- 列表 -->
+  <block wx:else>
+    <view class="total-bar text-secondary">共 {{totalCount}} 条货源</view>
+
+    <view class="freight-card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
+      <view class="freight-top">
+        <text class="freight-title">{{item.title}}</text>
+        <text class="tag tag-blue">{{item.pricingTypeLabel}}</text>
+      </view>
+      <view class="freight-route">
+        <text class="route-city">{{item.originCity}}</text>
+        <text class="route-arrow">→</text>
+        <text class="route-city">{{item.destCity}}</text>
+        <text class="tag tag-gray time-tag">{{item.loadingTimeTypeLabel}}</text>
+      </view>
+      <view class="freight-bottom">
+        <text class="freight-amount">{{item.amountText}}</text>
+        <text class="text-hint">{{item.publishedText}} 发布</text>
+      </view>
+    </view>
+
+    <view class="loading-more" wx:if="{{hasMore}}">{{loadingMore ? '正在加载更多…' : '上拉加载更多'}}</view>
+    <view class="loading-more" wx:if="{{!hasMore && items.length > 0}}">— 没有更多了 —</view>
+  </block>
+</view>

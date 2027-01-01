@@ -17,7 +17,8 @@ public sealed class AuthServiceIntegrationTests
     {
         var options = Options.Create(new SecurityOptions());
         var crypto = new SecurityCryptoService(options);
-        return new AuthService(dbContext, crypto, options);
+        var issuer = new UserSessionIssuer(crypto, options);
+        return new AuthService(dbContext, crypto, issuer);
     }
 
     [TestMethod]

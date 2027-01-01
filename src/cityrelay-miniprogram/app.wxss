@@ -1,0 +1,184 @@
+page {
+  min-height: 100%;
+  background: #f5f7fa;
+  color: #1f2329;
+  font-size: 28rpx;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  box-sizing: border-box;
+}
+
+/* 通用卡片 */
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin: 20rpx 24rpx;
+  box-shadow: 0 2rpx 8rpx rgba(31, 35, 41, 0.04);
+}
+
+.card-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1f2329;
+}
+
+/* 通用文字 */
+.text-secondary {
+  color: #646a73;
+  font-size: 24rpx;
+}
+
+.text-hint {
+  color: #8a919f;
+  font-size: 22rpx;
+}
+
+.text-primary {
+  color: #1f6feb;
+}
+
+.text-warning {
+  color: #d47b00;
+}
+
+.text-danger {
+  color: #d63031;
+}
+
+/* 通用状态容器 */
+.state-box {
+  padding: 120rpx 40rpx;
+  text-align: center;
+  color: #8a919f;
+}
+
+.state-box .state-title {
+  font-size: 30rpx;
+  margin-bottom: 16rpx;
+}
+
+/* 通用按钮 */
+.btn-primary {
+  background: #1f6feb;
+  color: #ffffff;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+}
+
+.btn-primary[disabled] {
+  background: #a9c6f5;
+  color: #ffffff;
+}
+
+.btn-plain {
+  background: #ffffff;
+  color: #1f6feb;
+  border: 1rpx solid #1f6feb;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+}
+
+.btn-danger-plain {
+  background: #ffffff;
+  color: #d63031;
+  border: 1rpx solid #d63031;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+}
+
+/* 状态标签 */
+.tag {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+}
+
+.tag-blue {
+  background: #e8f1ff;
+  color: #1f6feb;
+}
+
+.tag-green {
+  background: #e6f7ec;
+  color: #0f9d58;
+}
+
+.tag-orange {
+  background: #fff3e0;
+  color: #d47b00;
+}
+
+.tag-red {
+  background: #fdeaea;
+  color: #d63031;
+}
+
+.tag-gray {
+  background: #f0f1f3;
+  color: #646a73;
+}
+
+/* 表单 */
+.form-item {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f0f1f3;
+}
+
+.form-label {
+  font-size: 26rpx;
+  color: #1f2329;
+  margin-bottom: 12rpx;
+  display: block;
+}
+
+.form-label-required::before {
+  content: "*";
+  color: #d63031;
+  margin-right: 4rpx;
+}
+
+.form-input {
+  background: #f5f7fa;
+  border-radius: 10rpx;
+  padding: 18rpx 20rpx;
+  font-size: 28rpx;
+}
+
+.form-hint {
+  font-size: 22rpx;
+  color: #8a919f;
+  margin-top: 8rpx;
+}
+
+/* 空态与加载 */
+.loading-more {
+  text-align: center;
+  color: #8a919f;
+  font-size: 24rpx;
+  padding: 24rpx 0;
+}
+
+.empty-box {
+  text-align: center;
+  padding: 100rpx 40rpx;
+  color: #8a919f;
+}
+
+/* 提示条 */
+.notice-bar {
+  margin: 20rpx 24rpx;
+  padding: 18rpx 24rpx;
+  border-radius: 12rpx;
+  font-size: 24rpx;
+}
+
+.notice-info {
+  background: #e8f1ff;
+  color: #1f6feb;
+}
+
+.notice-warning {
+  background: #fff3e0;
+  color: #d47b00;
+}

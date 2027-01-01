@@ -43,6 +43,27 @@ public sealed class DealController : CityRelayControllerBase
     }
 
     /// <summary>
+    /// 查询当前用户的成交列表（作为货主或作为司机参与）。
+    /// </summary>
+    [HttpGet("mine")]
+    public async Task<ActionResult<MyDealPageDto>> GetMine(
+        [FromQuery] int pageIndex = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUserId();
+
+        var result = await ExecuteAsync(() =>
+            _dealService.GetMyDealsAsync(
+                userId,
+                pageIndex,
+                pageSize,
+                cancellationToken));
+
+        return result;
+    }
+
+    /// <summary>
     /// 按货源查询成交记录。
     /// </summary>
     [HttpGet("by-freight/{freightId:long}")]

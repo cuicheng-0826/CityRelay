@@ -1,0 +1,114 @@
+<view class="page">
+  <!-- 加载中 -->
+  <view class="state-box" wx:if="{{loading}}">
+    <view class="state-title">正在加载货源详情…</view>
+  </view>
+
+  <!-- 加载失败 -->
+  <view class="state-box" wx:elif="{{loadError}}">
+    <view class="state-title">货源不存在或不可见</view>
+    <button class="btn-plain retry-btn" bindtap="handleRetry">重新加载</button>
+  </view>
+
+  <!-- 未登录 -->
+  <block wx:elif="{{!isLoggedIn}}">
+    <view class="card">
+      <view class="card-title">{{freight.freightTitle}}</view>
+      <view class="route-line">{{routeText}}</view>
+      <view class="kv-row"><text class="kv-label">报价金额</text><text class="kv-value amount">{{expectedAmountText}}</text></view>
+      <view class="kv-row"><text class="kv-label">装货时间</text><text class="kv-value">{{loadingTimeText}}</text></view>
+    </view>
+    <view class="state-box">
+      <view class="state-title">登录后查看详情与报价</view>
+      <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <!-- 货源信息 -->
+    <view class="card">
+      <view class="detail-header">
+        <view class="card-title">{{freight.freightTitle}}</view>
+        <text class="tag tag-blue">{{statusLabel}}</text>
+      </view>
+      <view class="freight-no text-hint">编号：{{freight.freightNo}}</view>
+      <view class="route-line">{{routeText}}</view>
+
+      <view class="kv-row"><text class="kv-label">货物名称</text><text class="kv-value">{{freight.cargoName}}</text></view>
+      <view class="kv-row" wx:if="{{freight.cargoDescription}}"><text class="kv-label">货物描述</text><text class="kv-value">{{freight.cargoDescription}}</text></view>
+      <view class="kv-row"><text class="kv-label">重量 / 体积 / 件数</text><text class="kv-value">{{weightText}} / {{volumeText}} / {{quantityText}}</text></view>
+      <view class="kv-row"><text class="kv-label">装货时间</text><text class="kv-value">{{loadingTimeText}}</text></view>
+      <view class="kv-row"><text class="kv-label">定价方式</text><text class="kv-value">{{pricingTypeLabel}}</text></view>
+      <view class="kv-row"><text class="kv-label">期望价格</text><text class="kv-value amount">{{expectedAmountText}}</text></view>
+      <view class="kv-row"><text class="kv-label">可见性</text><text class="kv-value">{{visibilityLabel}}</text></view>
+      <view class="kv-row"><text class="kv-label">有效期至</text><text class="kv-value">{{expiresText}}</text></view>
+      <view class="kv-row" wx:if="{{freight.lastAuditRemark}}"><text class="kv-label">最近审核意见</text><text class="kv-value">{{freight.lastAuditRemark}}</text></view>
+    </view>
+
+    <!-- 已成交：成交信息 -->
+    <view class="card" wx:if="{{isPublisher && deal}}">
+      <view class="detail-header">
+        <view class="card-title">成交信息</view>
+        <text class="tag tag-green">{{dealStatusLabel}}</text>
+      </view>
+      <view class="kv-row"><text class="kv-label">成交金额</text><text class="kv-value amount">{{dealAmountText}}</text></view>
+      <view class="kv-row"><text class="kv-label">车辆</text><text class="kv-value">{{deal.vehiclePlateNumberSnapshot}}</text></view>
+      <button class="btn-plain deal-btn" bindtap="goDealDetail">查看成交详情</button>
+    </view>
+
+    <!-- 司机侧：报价入口 -->
+    <view class="card" wx:if="{{!isPublisher}}">
+      <button class="btn-primary" bindtap="openQuotationForm">我要报价</button>
+      <view class="form-hint tip-center">报价前请确认已完善司机档案并通过审核</view>
+    </view>
+
+    <!-- 货主侧：报价列表 -->
+    <view class="card" wx:if="{{isPublisher}}">
+      <view class="section-title">收到的报价</view>
+      <view class="empty-hint" wx:if="{{quotations.length === 0 && quotationsLoaded}}">暂无报价</view>
+
+      <view class="quotation-item" wx:for="{{quotations}}" wx:key="id">
+        <view class="quotation-top">
+          <text class="quotation-amount">{{item.amountText}}</text>
+          <text class="tag {{item.statusValue === 3 ? 'tag-green' : item.statusValue === 1 ? 'tag-blue' : item.statusValue === 2 ? 'tag-orange' : 'tag-gray'}}">{{item.statusLabel}}</text>
+        </view>
+        <view class="quotation-meta text-secondary">车辆：{{item.vehiclePlate}}（{{item.vehicleTypeLabel}}）</view>
+        <view class="quotation-meta text-secondary">时间：{{item.submittedText}}</view>
+        <view class="quotation-meta text-secondary" wx:if="{{item.remark}}">备注：{{item.remark}}</view>
+        <view class="quotation-actions" wx:if="{{item.isActive}}">
+          <button class="btn-primary action-btn" size="mini" data-id="{{item.id}}" bindtap="acceptQuotation">接受</button>
+          <button class="btn-plain action-btn" size="mini" data-id="{{item.id}}" bindtap="negotiateQuotation">还价</button>
+          <button class="btn-danger-plain action-btn" size="mini" data-id="{{item.id}}" bindtap="rejectQuotation">拒绝</button>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 报价弹层 -->
+  <view class="mask" wx:if="{{showQuotationForm}}" bindtap="closeQuotationForm">
+    <view class="sheet" catchtap="">
+      <view class="sheet-title">提交报价</view>
+
+      <view class="form-item">
+        <label class="form-label form-label-required">报价车辆</label>
+        <picker mode="selector" range="{{myVehicles}}" range-key="plateNumber" value="{{vehicleIndex >= 0 ? vehicleIndex : 0}}" bindchange="onVehicleChange">
+          <view class="form-input">
+            {{vehicleIndex >= 0 ? myVehicles[vehicleIndex].plateNumber : '请选择车辆'}}
+          </view>
+        </picker>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label form-label-required">报价金额（元）</label>
+        <input class="form-input" type="digit" placeholder="请输入报价金额" value="{{quotationAmount}}" bindinput="onQuotationAmountInput" />
+      </view>
+
+      <view class="form-item">
+        <label class="form-label">备注</label>
+        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{quotationRemark}}" bindinput="onQuotationRemarkInput" />
+      </view>
+
+      <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitQuotation">提交报价</button>
+    </view>
+  </view>
+</view>

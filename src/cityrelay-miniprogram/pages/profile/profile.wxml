@@ -1,0 +1,44 @@
+<view class="page">
+  <!-- 未登录 -->
+  <block wx:if="{{!isLoggedIn}}">
+    <view class="user-card">
+      <view class="avatar avatar-empty">?</view>
+      <view class="user-info">
+        <view class="nickname">未登录</view>
+        <view class="text-hint">登录后使用发布货源与报价功能</view>
+      </view>
+    </view>
+    <view class="submit-area">
+      <button class="btn-primary" bindtap="goLogin">立即登录</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <!-- 用户卡片 -->
+    <view class="user-card">
+      <view class="avatar">{{nickname ? nickname[0] : '?'}}</view>
+      <view class="user-info">
+        <view class="nickname">{{nickname}}</view>
+        <view class="text-hint">编号：{{user.userNo}}</view>
+      </view>
+    </view>
+
+    <!-- 菜单 -->
+    <view class="menu-card" wx:for="{{menuGroups}}" wx:for-item="group" wx:for-index="groupIndex" wx:key="key">
+      <view
+        class="menu-item"
+        wx:for="{{group.items}}"
+        wx:for-item="item"
+        wx:key="key"
+        data-path="{{item.path}}"
+        bindtap="handleMenuTap">
+        <text class="menu-text">{{item.text}}</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="submit-area">
+      <button class="btn-danger-plain" bindtap="handleLogout">退出登录</button>
+    </view>
+  </block>
+</view>

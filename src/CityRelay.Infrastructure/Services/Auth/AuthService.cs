@@ -6,7 +6,6 @@ using CityRelay.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using CityRelay.Domain.Enums;
-
 namespace CityRelay.Infrastructure.Services.Auth;
 
 /// <summary>
@@ -19,16 +18,16 @@ public sealed class AuthService : IAuthService
 
     private readonly CityRelayDbContext _dbContext;
     private readonly SecurityCryptoService _crypto;
-    private readonly SecurityOptions _options;
+    private readonly UserSessionIssuer _sessionIssuer;
 
     public AuthService(
         CityRelayDbContext dbContext,
         SecurityCryptoService crypto,
-        IOptions<SecurityOptions> options)
+        UserSessionIssuer sessionIssuer)
     {
         _dbContext = dbContext;
         _crypto = crypto;
-        _options = options.Value;
+        _sessionIssuer = sessionIssuer;
     }
 
     public async Task<AuthTokenResponse> RegisterAsync(
@@ -63,7 +62,7 @@ public sealed class AuthService : IAuthService
         var now = DateTime.UtcNow;
         var user = new User
         {
-            UserNo = GenerateNo("U"),
+            UserNo = UserSessionIssuer.GenerateNo("U"),
             Nickname = request.Nickname.Trim(),
             PasswordHash = PasswordHasher.Hash(password),
             UserStatus = UserStatus.Normal,
@@ -90,7 +89,7 @@ public sealed class AuthService : IAuthService
 
         _dbContext.UserIdentities.Add(identity);
 
-        var (response, session) = CreateSessionAndTokens(
+        var (response, session) = _sessionIssuer.CreateSessionAndTokens(
             user,
             now,
             request.ClientIp,
@@ -166,7 +165,7 @@ public sealed class AuthService : IAuthService
         identity.User.LastLoginAt = now;
         identity.User.UpdatedAt = now;
 
-        var (response, session) = CreateSessionAndTokens(
+        var (response, session) = _sessionIssuer.CreateSessionAndTokens(
             identity.User,
             now,
             request.ClientIp,
@@ -209,7 +208,7 @@ public sealed class AuthService : IAuthService
         if (oldSession.User.UserStatus != UserStatus.Normal)
             throw new InvalidOperationException("当前账户已被禁用或注销，无法刷新令牌。");
 
-        var (response, newSession) = CreateSessionAndTokens(
+        var (response, newSession) = _sessionIssuer.CreateSessionAndTokens(
             oldSession.User,
             now,
             request.ClientIp,
@@ -263,49 +262,6 @@ public sealed class AuthService : IAuthService
             target.RevokedAt = now;
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
-    }
-
-    private (AuthTokenResponse Response, UserSession Session) CreateSessionAndTokens(
-        User user,
-        DateTime now,
-        string? clientIp,
-        string? userAgent)
-    {
-        var (accessToken, accessExpiresAt) = _crypto.IssueAccessToken(
-            user.Id,
-            user.UserNo,
-            user.Nickname,
-            now);
-
-        var refreshToken = _crypto.GenerateRefreshToken();
-        var refreshExpiresAt = now.AddDays(_options.RefreshTokenDays);
-
-        var session = new UserSession
-        {
-            SessionNo = GenerateNo("S"),
-            UserId = user.Id,
-            RefreshTokenHash = _crypto.HashRefreshToken(refreshToken),
-            ExpiresAt = refreshExpiresAt,
-            CreatedAt = now,
-            ClientIp = clientIp,
-            UserAgent = userAgent
-        };
-
-        var response = new AuthTokenResponse(
-            user.Id,
-            user.UserNo,
-            user.Nickname,
-            accessToken,
-            accessExpiresAt,
-            refreshToken,
-            refreshExpiresAt);
-
-        return (response, session);
-    }
-
-    private static string GenerateNo(string prefix)
-    {
-        return $"{prefix}{DateTime.UtcNow:yyyyMMddHHmmss}{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
     }
 
     /// <summary>

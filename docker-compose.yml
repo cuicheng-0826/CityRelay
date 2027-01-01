@@ -17,6 +17,9 @@ services:
       Database__ApplyMigrationsOnStartup: "true"
       FileStorage__LocalRoot: /app/file-storage
       Rbac__BootstrapAdminUserIds: "${RBAC_BOOTSTRAP_ADMIN_USER_IDS:-}"
+      # 微信小程序登录凭据（留空则微信登录不可用，手机号密码登录不受影响）
+      Security__Wechat__AppId: "${WECHAT_MINIPROGRAM_APP_ID:-}"
+      Security__Wechat__AppSecret: "${WECHAT_MINIPROGRAM_APP_SECRET:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

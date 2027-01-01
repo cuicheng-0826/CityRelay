@@ -1,0 +1,43 @@
+<view class="page">
+  <!-- 未登录 -->
+  <view class="state-box" wx:if="{{viewState === 'unauthenticated'}}">
+    <view class="state-title">登录后查看我的订单</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'loading'}}">
+    <view class="state-title">正在加载…</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <view class="state-title">加载失败</view>
+    <button class="btn-plain login-btn" bindtap="handleRetry">重新加载</button>
+  </view>
+
+  <view class="empty-box" wx:elif="{{viewState === 'empty'}}">
+    <view class="state-title">暂无成交记录</view>
+    <view class="text-hint">接受报价后即形成成交</view>
+  </view>
+
+  <block wx:else>
+    <view class="total-bar text-secondary">共 {{totalCount}} 条成交</view>
+
+    <view class="deal-card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
+      <view class="deal-top">
+        <text class="deal-title">{{item.title}}</text>
+        <text class="tag {{item.statusValue === 1 ? 'tag-green' : item.statusValue === 2 ? 'tag-orange' : 'tag-gray'}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="deal-meta text-secondary">
+        <text class="tag tag-blue role-tag">{{item.roleLabel}}</text>
+        <text>{{item.route}}</text>
+      </view>
+      <view class="deal-meta text-secondary">车辆：{{item.vehiclePlate}}</view>
+      <view class="deal-bottom">
+        <text class="deal-amount">{{item.amountText}}</text>
+        <text class="text-hint">{{item.acceptedText}} 成交</text>
+      </view>
+    </view>
+
+    <view class="loading-more" wx:if="{{hasMore}}">{{loadingMore ? '正在加载更多…' : '上拉加载更多'}}</view>
+  </block>
+</view>

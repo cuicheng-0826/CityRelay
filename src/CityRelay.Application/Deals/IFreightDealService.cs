@@ -70,6 +70,15 @@ public interface IFreightDealService
     /// <summary>
     /// 查询成交解除人工审核开关状态及待审核数量。
     /// </summary>
+    /// <summary>
+    /// 查询当前用户的成交列表（作为货主或作为司机参与），按成交时间倒序分页。
+    /// </summary>
+    Task<MyDealPageDto> GetMyDealsAsync(
+        long requesterUserId,
+        int pageIndex,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<DealCloseAuditToggleStateDto> GetCloseReviewToggleStateAsync(
         long operatorUserId,
         CancellationToken cancellationToken = default);

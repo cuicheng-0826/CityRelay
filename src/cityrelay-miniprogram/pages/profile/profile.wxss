@@ -1,0 +1,73 @@
+.page {
+  padding-bottom: 60rpx;
+  min-height: 100vh;
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  background: #1f6feb;
+  padding: 60rpx 40rpx 50rpx;
+}
+
+.avatar {
+  width: 110rpx;
+  height: 110rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1f6feb;
+  font-size: 44rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.avatar-empty {
+  color: #8a919f;
+}
+
+.user-info {
+  margin-left: 24rpx;
+  color: #ffffff;
+}
+
+.nickname {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.menu-card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  margin: 20rpx 24rpx;
+  box-shadow: 0 2rpx 8rpx rgba(31, 35, 41, 0.04);
+  overflow: hidden;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30rpx 32rpx;
+  border-bottom: 1rpx solid #f0f1f3;
+}
+
+.menu-item:last-child {
+  border-bottom: none;
+}
+
+.menu-text {
+  font-size: 28rpx;
+  color: #1f2329;
+}
+
+.menu-arrow {
+  color: #b8bcc4;
+  font-size: 32rpx;
+}
+
+.submit-area {
+  margin: 20rpx 24rpx;
+}

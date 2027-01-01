@@ -1,0 +1,8 @@
+.page {
+  padding-bottom: 60rpx;
+  min-height: 100vh;
+}
+
+.submit-area {
+  margin: 20rpx 24rpx;
+}

@@ -32,4 +32,25 @@ public sealed class SecurityOptions
     /// </summary>
     public string EncryptionKey { get; set; } =
         "CityRelay-Dev-Only-Aes256-Key-32";
+
+    /// <summary>
+    /// 微信小程序登录配置（两者均未配置时微信登录不可用）。
+    /// </summary>
+    public WechatLoginOptions Wechat { get; set; } = new();
+}
+
+/// <summary>
+/// 微信小程序登录凭据。
+/// </summary>
+public sealed class WechatLoginOptions
+{
+    /// <summary>
+    /// 小程序 AppId。
+    /// </summary>
+    public string AppId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 小程序 AppSecret。
+    /// </summary>
+    public string AppSecret { get; set; } = string.Empty;
 }

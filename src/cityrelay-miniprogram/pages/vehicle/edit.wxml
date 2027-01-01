@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="state-box" wx:if="{{loading}}">
+    <view class="state-title">正在加载车辆信息…</view>
+  </view>
+
+  <block wx:else>
+    <view class="notice-bar notice-info">车辆提交后将进入审核流程，审核通过并保持正常状态可用于报价</view>
+
+    <view class="card">
+      <view class="form-item">
+        <label class="form-label form-label-required">车牌号</label>
+        <input class="form-input" maxlength="8" placeholder="如：粤A12345" value="{{plateNumber}}" bindinput="onPlateInput" />
+      </view>
+
+      <view class="form-item">
+        <label class="form-label form-label-required">车辆类型</label>
+        <picker mode="selector" range="{{types}}" value="{{typeIndex}}" bindchange="onTypeChange">
+          <view class="form-input">{{types[typeIndex]}}</view>
+        </picker>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label">车长</label>
+        <picker mode="selector" range="{{lengths}}" value="{{lengthIndex >= 0 ? lengthIndex : 0}}" bindchange="onLengthChange">
+          <view class="form-input">
+            {{lengthIndex >= 0 ? lengths[lengthIndex] : '可选'}}
+          </view>
+        </picker>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label">核定载重（吨）</label>
+        <input class="form-input" type="digit" placeholder="可选" value="{{loadWeight}}" bindinput="onLoadWeightInput" />
+      </view>
+    </view>
+
+    <view class="submit-area">
+      <button class="btn-primary" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">
+        {{vehicleId ? '保存修改' : '提交车辆'}}
+      </button>
+    </view>
+  </block>
+</view>

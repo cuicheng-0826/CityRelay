@@ -1,0 +1,32 @@
+.page {
+  padding-bottom: 60rpx;
+  min-height: 100vh;
+}
+
+.section-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 8rpx;
+}
+
+.form-row {
+  display: flex;
+  gap: 20rpx;
+}
+
+.form-row .half {
+  flex: 1;
+}
+
+.picker-disabled {
+  color: #b8bcc4;
+}
+
+.login-btn {
+  margin-top: 40rpx;
+  width: 320rpx;
+}
+
+.submit-area {
+  margin: 20rpx 24rpx;
+}
