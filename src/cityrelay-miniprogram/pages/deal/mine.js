@@ -1,4 +1,4 @@
-// 我的订单（货主与司机共用）：分页成交列表。
+// 我的成交（货主与司机共用）：分页成交列表，支持成交状态筛选。
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const enums = require('../../utils/enums')
@@ -6,11 +6,20 @@ const regions = require('../../utils/regions')
 const fmt = require('../../utils/format')
 
 const PAGE_SIZE = 10
+const TABS = [
+  { key: 0, label: '全部' },
+  { key: 1, label: '生效中' },
+  { key: 2, label: '解除待确认' },
+  { key: 3, label: '已解除' },
+  { key: 4, label: '已取消' }
+]
 
 Page({
   data: {
     isLoggedIn: false,
     viewState: 'loading', // loading / ready / empty / error / unauthenticated
+    tabs: TABS,
+    activeStatus: 0,
     items: [],
     totalCount: 0,
     pageIndex: 1,
@@ -27,17 +36,33 @@ Page({
     this.refresh()
   },
 
+  onPullDownRefresh() {
+    if (!token.isLoggedIn()) {
+      wx.stopPullDownRefresh()
+      return
+    }
+    this.refresh().then(() => wx.stopPullDownRefresh())
+  },
+
   goLogin() {
     wx.navigateTo({ url: '/pages/auth/login' })
   },
 
+  onTabTap(e) {
+    const status = Number(e.currentTarget.dataset.status)
+    if (status === this.data.activeStatus) return
+    this.setData({ activeStatus: status })
+    this.refresh()
+  },
+
   refresh() {
     this.setData({ viewState: 'loading' })
-    this.loadPage(1, true)
+    return this.loadPage(1, true)
   },
 
   loadPage(pageIndex, reset) {
-    return api.getMyDealsApi(pageIndex)
+    const status = this.data.activeStatus || null
+    return api.getMyDealsApi(pageIndex, status)
       .then((page) => {
         const mapped = page.items.map((item) => ({
           id: item.id,

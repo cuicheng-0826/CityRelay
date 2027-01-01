@@ -601,6 +601,7 @@ public sealed class FreightDealService : IFreightDealService
         long requesterUserId,
         int pageIndex,
         int pageSize,
+        FreightDealStatus? dealStatus = null,
         CancellationToken cancellationToken = default)
     {
         if (pageIndex < 1)
@@ -611,6 +612,11 @@ public sealed class FreightDealService : IFreightDealService
         if (pageSize < 1 || pageSize > 50)
         {
             throw new InvalidOperationException("每页数量需在 1 至 50 之间。");
+        }
+
+        if (dealStatus.HasValue && !Enum.IsDefined(dealStatus.Value))
+        {
+            throw new InvalidOperationException("成交状态无效。");
         }
 
         var driverIds = await _dbContext.Drivers
@@ -626,6 +632,11 @@ public sealed class FreightDealService : IFreightDealService
             ? baseQuery.Where(x => x.PublisherUserId == requesterUserId)
             : baseQuery.Where(
                 x => x.PublisherUserId == requesterUserId || driverIds.Contains(x.DriverId));
+
+        if (dealStatus.HasValue)
+        {
+            query = query.Where(x => x.DealStatus == dealStatus.Value);
+        }
 
         var totalCount = await query.CountAsync(cancellationToken);
 

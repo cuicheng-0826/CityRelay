@@ -76,7 +76,8 @@ Page({
       safe(api.getCurrentDriverApi()),
       safe(api.getUserIdentitiesApi()),
       safe(api.getMyFreightsApi(1)),
-      safe(api.getMyDealsApi(1))
+      safe(api.getMyDealsApi(1)),
+      safe(api.getMyQuotationsApi(1))
     ]).then((results) => {
       if (!token.isLoggedIn()) {
         this.setData({ isLoggedIn: false, driverChecked: false })
@@ -86,6 +87,7 @@ Page({
       const identities = results[1] || []
       const freightPage = results[2]
       const dealPage = results[3]
+      const quotationPage = results[4]
       const hasDriver = Boolean(driver)
 
       getApp().setCurrentDriver(driver || null)
@@ -104,23 +106,26 @@ Page({
       })
       this.buildMenus(hasDriver, effectiveRole)
       this.refreshTabbar()
-      this.loadStats(effectiveRole, freightPage, dealPage)
+      this.loadStats(effectiveRole, freightPage, dealPage, quotationPage)
     })
   },
 
-  loadStats(currentRole, freightPage, dealPage) {
+  loadStats(currentRole, freightPage, dealPage, quotationPage) {
     const freights = (freightPage && freightPage.items) || []
     const deals = (dealPage && dealPage.items) || []
+    const quotations = (quotationPage && quotationPage.items) || []
 
     if (currentRole === 'driver') {
       const myDeals = deals.filter((d) => d.AsShipper === false || d.asShipper === false)
+      const currentQuotes = quotations.filter((q) => q.quotationStatus === 1 || q.quotationStatus === 2).length
+      const negotiating = quotations.filter((q) => q.quotationStatus === 2).length
       this.setData({
         stats: [
-          { value: '—', label: '当前报价' },
-          { value: '—', label: '议价中' },
+          { value: currentQuotes, label: '当前报价' },
+          { value: negotiating, label: '议价中' },
           { value: myDeals.length, label: '撮合成功' }
         ],
-        statsNote: '报价统计待「我的报价」上线后展示'
+        statsNote: '统计基于已加载的最近报价与成交记录'
       })
       return
     }
@@ -173,7 +178,7 @@ Page({
                   { key: 'driver-profile', text: '司机档案与审核', path: '/pages/driver/profile' },
                   { key: 'driver-certs', text: '司机证件管理', path: '/pages/driver/certificates' },
                   { key: 'vehicles', text: '车辆绑定与授权', path: '/pages/vehicle/list' },
-                  { key: 'quote-history', text: '我的报价历史', path: '', note: '即将开放' },
+                  { key: 'quote-history', text: '我的报价历史', path: 'tab:/pages/quote/mine' },
                   { key: 'driver-deals', text: '撮合成交记录', path: 'tab:/pages/deal/mine' }
                 ]
               : [

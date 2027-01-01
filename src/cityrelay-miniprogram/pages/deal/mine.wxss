@@ -3,6 +3,31 @@
   min-height: 100vh;
 }
 
+.filter-scroll {
+  background: #ffffff;
+  white-space: nowrap;
+  padding: 20rpx 24rpx 10rpx;
+}
+
+.filter-chips {
+  display: inline-flex;
+  gap: 14rpx;
+}
+
+.chip {
+  padding: 12rpx 24rpx;
+  border-radius: 32rpx;
+  background: #f5f7fa;
+  color: #646a73;
+  font-size: 24rpx;
+}
+
+.chip-active {
+  background: #e8f1ff;
+  color: #1f6feb;
+  font-weight: 600;
+}
+
 .total-bar {
   padding: 16rpx 28rpx 4rpx;
 }

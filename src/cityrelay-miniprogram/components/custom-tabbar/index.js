@@ -1,7 +1,7 @@
 // 自绘底部导航：双端 Tab 集合按登录态与身份动态渲染。
 // 货主端 / 司机端 / 未登录态三套集合；Tab 切换用 redirectTo 保持层级。
 // 说明：司机端 Tab 1 指向司机工作台（含资质自检、车辆管理与推荐货源），
-// 货源大厅完整页从工作台进入；「我的报价」Tab 由变更 miniprogram-driver-pages 提供独立页面，当前临时指向货源大厅。
+// 货源大厅完整页从工作台进入；Tab 2 指向独立的「我的报价」页。
 
 const role = require('../../utils/role')
 const token = require('../../utils/token')
@@ -15,7 +15,7 @@ const TAB_SETS = {
   ],
   driver: [
     { key: 'hall', text: '货源大厅', path: '/pages/driver/home' },
-    { key: 'quotes', text: '我的报价', path: '/pages/index/index' },
+    { key: 'quotes', text: '我的报价', path: '/pages/quote/mine' },
     { key: 'deals', text: '成交记录', path: '/pages/deal/mine' },
     { key: 'profile', text: '个人中心', path: '/pages/profile/profile' }
   ],

@@ -1,5 +1,6 @@
 using CityRelay.Application.Deals;
 using CityRelay.Application.Deals.Models;
+using CityRelay.Domain.Enums;
 using CityRelay.WebApi.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
@@ -49,6 +50,7 @@ public sealed class DealController : CityRelayControllerBase
     public async Task<ActionResult<MyDealPageDto>> GetMine(
         [FromQuery] int pageIndex = 1,
         [FromQuery] int pageSize = 10,
+        [FromQuery] FreightDealStatus? dealStatus = null,
         CancellationToken cancellationToken = default)
     {
         var userId = RequireUserId();
@@ -58,6 +60,7 @@ public sealed class DealController : CityRelayControllerBase
                 userId,
                 pageIndex,
                 pageSize,
+                dealStatus,
                 cancellationToken));
 
         return result;

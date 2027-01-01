@@ -56,10 +56,58 @@
       <button class="btn-plain deal-btn" bindtap="goDealDetail">查看成交详情</button>
     </view>
 
-    <!-- 司机侧：报价入口 -->
+    <!-- 司机侧：我的当前报价与议价操作 -->
     <view class="card" wx:if="{{!isPublisher}}">
-      <button class="btn-primary" bindtap="openQuotationForm">我要报价</button>
-      <view class="form-hint tip-center">报价前请确认已完善司机档案并通过审核</view>
+      <view class="section-title">我的报价</view>
+      <view class="empty-hint" wx:if="{{!driverQuotation && freight.freightStatus === 3}}">尚未报价，可在下方提交报价</view>
+      <view class="empty-hint" wx:if="{{!driverQuotation && freight.freightStatus !== 3}}">当前货源不可报价</view>
+
+      <block wx:if="{{driverQuotation}}">
+        <view class="quotation-top">
+          <text class="quotation-amount">{{driverQuotation.amountText}}</text>
+          <text class="tag {{driverQuotation.statusValue === 3 || driverQuotation.statusValue === 7 ? 'tag-green' : driverQuotation.statusValue === 1 ? 'tag-blue' : driverQuotation.statusValue === 2 ? 'tag-orange' : 'tag-gray'}}">{{driverQuotation.statusLabel}}</text>
+        </view>
+        <view class="quotation-meta text-secondary">车辆：{{driverQuotation.vehiclePlate}} · 议价轮次：{{driverQuotation.negotiationRound}}</view>
+        <view class="quotation-meta text-secondary">提交时间：{{driverQuotation.submittedText}}</view>
+        <view class="quote-wait" wx:if="{{driverQuotation.hint}}">{{driverQuotation.hint}}</view>
+        <view class="quotation-actions" wx:if="{{driverQuotation.canAcceptProposal || driverQuotation.canModify || driverQuotation.canCounterOffer || driverQuotation.canWithdraw}}">
+          <button class="btn-primary action-btn" size="mini" wx:if="{{driverQuotation.canAcceptProposal}}" data-id="{{driverQuotation.id}}" bindtap="acceptDriverProposal">接受货主出价</button>
+          <button class="btn-plain action-btn" size="mini" wx:if="{{driverQuotation.canModify}}" data-mode="modify" data-id="{{driverQuotation.id}}" bindtap="openDriverAmountForm">修改报价</button>
+          <button class="btn-plain action-btn" size="mini" wx:if="{{driverQuotation.canCounterOffer}}" data-mode="counter" data-id="{{driverQuotation.id}}" bindtap="openDriverAmountForm">再次议价</button>
+          <button class="btn-danger-plain action-btn" size="mini" wx:if="{{driverQuotation.canWithdraw}}" data-id="{{driverQuotation.id}}" bindtap="withdrawDriverQuotation">撤回报价</button>
+        </view>
+      </block>
+
+      <button class="btn-primary more-btn" wx:if="{{!driverQuotation && freight.freightStatus === 3}}" bindtap="openQuotationForm">我要报价</button>
+      <view class="form-hint tip-center" wx:if="{{!driverQuotation && freight.freightStatus === 3}}">报价前请确认已完善司机档案并通过审核</view>
+    </view>
+
+    <!-- 司机侧：议价时间线 -->
+    <view class="card" wx:if="{{!isPublisher && driverHistory.length > 0}}">
+      <view class="section-title">议价时间线</view>
+      <view class="timeline-item" wx:for="{{driverHistory}}" wx:key="id">
+        <view class="timeline-dot"></view>
+        <view class="timeline-body">
+          <view class="timeline-head">
+            <text class="timeline-action">{{item.actionLabel}}</text>
+            <text class="text-hint">{{item.timeText}}</text>
+          </view>
+          <view class="text-secondary">{{item.operatorLabel}} · {{item.amountText}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 司机侧：成交达成卡片 -->
+    <view class="card" wx:if="{{!isPublisher && driverDeal}}">
+      <view class="detail-header">
+        <view class="card-title">成交达成</view>
+        <text class="tag tag-green">{{driverDealStatusLabel}}</text>
+      </view>
+      <view class="kv-row"><text class="kv-label">成交单号</text><text class="kv-value">{{driverDeal.dealNo}}</text></view>
+      <view class="kv-row"><text class="kv-label">成交运费</text><text class="kv-value amount">{{driverDealAmountText}}</text></view>
+      <view class="kv-row"><text class="kv-label">成交车辆</text><text class="kv-value">{{driverDeal.vehiclePlateNumberSnapshot}}</text></view>
+      <view class="masked-hint">装卸地址与对方联系电话按隐私规则脱敏保护，暂不提供明文解锁</view>
+      <button class="btn-plain deal-btn" bindtap="goDealDetail">查看成交详情</button>
     </view>
 
     <!-- 货主侧：附件与指定司机名单 -->
@@ -153,6 +201,22 @@
         <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{negotiateRemark}}" bindinput="onNegotiateRemarkInput" />
       </view>
       <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitNegotiate">发送议价</button>
+    </view>
+  </view>
+
+  <!-- 司机金额弹层（修改报价 / 再次议价） -->
+  <view class="mask" wx:if="{{showAmountForm}}" bindtap="closeDriverAmountForm">
+    <view class="sheet" catchtap="">
+      <view class="sheet-title">{{amountMode === 'modify' ? '修改报价金额' : '向货主提出新金额'}}</view>
+      <view class="form-item">
+        <label class="form-label form-label-required">金额（元）</label>
+        <input class="form-input" type="digit" placeholder="请输入新金额" value="{{amountValue}}" bindinput="onDriverAmountInput" />
+      </view>
+      <view class="form-item">
+        <label class="form-label">备注</label>
+        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{amountRemark}}" bindinput="onDriverAmountRemarkInput" />
+      </view>
+      <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitDriverAmount">提交</button>
     </view>
   </view>
 </view>

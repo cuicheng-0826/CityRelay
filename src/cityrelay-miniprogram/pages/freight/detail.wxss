@@ -154,3 +154,52 @@
 .card .btn-plain + .btn-danger-plain {
   margin-top: 16rpx;
 }
+
+.more-btn {
+  margin-top: 20rpx;
+}
+
+.masked-hint {
+  margin-top: 16rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 8rpx;
+  background: #f5f7fa;
+  color: #8a919f;
+  font-size: 22rpx;
+}
+
+/* 议价时间线 */
+.timeline-item {
+  display: flex;
+  padding: 14rpx 0;
+  border-left: 2rpx solid #e8f1ff;
+  margin-left: 10rpx;
+}
+
+.timeline-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: #1f6feb;
+  margin-left: -9rpx;
+  margin-right: 18rpx;
+  margin-top: 8rpx;
+  flex-shrink: 0;
+}
+
+.timeline-body {
+  flex: 1;
+}
+
+.timeline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6rpx;
+}
+
+.timeline-action {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1f2329;
+}

@@ -73,18 +73,52 @@
 
     <view class="freight-card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
       <view class="freight-top">
-        <text class="freight-title">{{item.title}}</text>
-        <text class="tag tag-blue">{{item.pricingTypeLabel}}</text>
+        <text class="tag tag-green">公开货源 · 招募中</text>
+        <text class="text-hint" wx:if="{{item.isAssignedDriver}}">指定司机优先</text>
+        <text class="text-hint" wx:else>编号：{{item.freightNo}}</text>
       </view>
+      <view class="freight-title">{{item.title}}</view>
       <view class="freight-route">
         <text class="route-city">{{item.originCity}}</text>
         <text class="route-arrow">→</text>
         <text class="route-city">{{item.destCity}}</text>
         <text class="tag tag-gray time-tag">{{item.loadingTimeTypeLabel}}</text>
       </view>
+      <view class="freight-meta text-secondary">货物：{{item.cargoName}}</view>
+      <view class="freight-meta text-secondary">定价：{{item.pricingTypeLabel}} · {{item.publishedText}} 发布</view>
       <view class="freight-bottom">
         <text class="freight-amount">{{item.amountText}}</text>
-        <text class="text-hint">{{item.publishedText}} 发布</text>
+        <text class="text-hint">期望运费</text>
+      </view>
+      <view class="masked-hint">仅展示起终点城市，装卸地址与联系电话脱敏保护</view>
+
+      <view class="card-actions" wx:if="{{canQuote}}">
+        <button class="btn-plain action-btn" size="mini" data-id="{{item.id}}" catchtap="toggleQuoteForm">
+          {{activeQuoteId === item.id ? '收起报价' : '立即报价'}}
+        </button>
+        <button class="btn-primary action-btn" size="mini" data-id="{{item.id}}" catchtap="goDetail">查看详情</button>
+      </view>
+
+      <!-- 卡片内联报价表单 -->
+      <view class="inline-quote" wx:if="{{canQuote && activeQuoteId === item.id}}" catchtap="">
+        <view class="inline-title">内联报价</view>
+        <view class="form-item">
+          <label class="form-label form-label-required">报价车辆</label>
+          <picker mode="selector" range="{{myVehicles}}" range-key="plateNumber" value="{{vehicleIndex >= 0 ? vehicleIndex : 0}}" bindchange="onVehicleChange">
+            <view class="form-input">
+              {{vehicleIndex >= 0 ? myVehicles[vehicleIndex].plateNumber : '请选择本人启用车辆'}}
+            </view>
+          </picker>
+        </view>
+        <view class="form-item">
+          <label class="form-label form-label-required">报价金额（元）</label>
+          <input class="form-input" type="digit" placeholder="请输入报价金额" value="{{quoteAmount}}" bindinput="onQuoteAmountInput" />
+        </view>
+        <view class="form-item">
+          <label class="form-label">备注</label>
+          <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{quoteRemark}}" bindinput="onQuoteRemarkInput" />
+        </view>
+        <button class="btn-primary inline-submit" loading="{{submittingQuoteId === item.id}}" disabled="{{submittingQuoteId === item.id}}" data-id="{{item.id}}" bindtap="submitInlineQuote">提交报价</button>
       </view>
     </view>
 

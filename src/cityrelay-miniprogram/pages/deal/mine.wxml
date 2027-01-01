@@ -20,6 +20,12 @@
   </view>
 
   <block wx:else>
+    <scroll-view class="filter-scroll" scroll-x="true">
+      <view class="filter-chips">
+        <view class="chip {{activeStatus === item.key ? 'chip-active' : ''}}" wx:for="{{tabs}}" wx:key="key" data-status="{{item.key}}" bindtap="onTabTap">{{item.label}}</view>
+      </view>
+    </scroll-view>
+
     <view class="total-bar text-secondary">共 {{totalCount}} 条成交</view>
 
     <view class="deal-card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">

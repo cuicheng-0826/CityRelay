@@ -188,6 +188,16 @@ function modifyQuotationAmountApi(quotationId, data) {
   return request({ path: '/api/quotations/' + quotationId + '/amount', method: 'POST', data })
 }
 
+// 司机：提出新金额（议价中再次还价）。
+function counterOfferQuotationApi(quotationId, data) {
+  return request({ path: '/api/quotations/' + quotationId + '/counter-offer', method: 'POST', data })
+}
+
+// 本人全部司机档案的报价分页列表（含货源摘要与最新议价提示）。
+function getMyQuotationsApi(pageIndex) {
+  return request({ path: '/api/quotations/mine', data: { pageIndex: pageIndex || 1, pageSize: 10 } })
+}
+
 // 报价详情与议价历史（用于判断最新议价归属）。
 function getQuotationDetailApi(quotationId) {
   return request({ path: '/api/quotations/' + quotationId })
@@ -199,9 +209,11 @@ function getQuotationHistoryApi(quotationId) {
 
 // ===== 成交 =====
 
-// 我的成交列表（作为货主或司机参与，分页）。
-function getMyDealsApi(pageIndex) {
-  return request({ path: '/api/deals/mine', data: { pageIndex: pageIndex || 1, pageSize: 10 } })
+// 我的成交列表（作为货主或司机参与，分页；dealStatus 可选 1/2/3/4）。
+function getMyDealsApi(pageIndex, dealStatus) {
+  const data = { pageIndex: pageIndex || 1, pageSize: 10 }
+  if (dealStatus != null) data.dealStatus = dealStatus
+  return request({ path: '/api/deals/mine', data })
 }
 
 function getDealDetailApi(dealId) {
@@ -340,6 +352,8 @@ module.exports = {
   rejectQuotationApi,
   withdrawQuotationApi,
   modifyQuotationAmountApi,
+  counterOfferQuotationApi,
+  getMyQuotationsApi,
   getQuotationDetailApi,
   getQuotationHistoryApi,
   getMyDealsApi,

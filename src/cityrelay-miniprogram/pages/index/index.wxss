@@ -59,17 +59,6 @@
   margin-bottom: 16rpx;
 }
 
-.freight-title {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #1f2329;
-  flex: 1;
-  margin-right: 16rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .freight-route {
   display: flex;
   align-items: center;
@@ -92,16 +81,66 @@
   margin-left: 20rpx;
 }
 
+.freight-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1f2329;
+  margin-bottom: 14rpx;
+}
+
+.freight-meta {
+  margin-bottom: 8rpx;
+}
+
 .freight-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-top: 12rpx;
 }
 
 .freight-amount {
   color: #d47b00;
   font-size: 32rpx;
   font-weight: 700;
+}
+
+.masked-hint {
+  margin-top: 10rpx;
+  padding: 10rpx 14rpx;
+  border-radius: 8rpx;
+  background: #f5f7fa;
+  color: #8a919f;
+  font-size: 20rpx;
+}
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18rpx;
+  gap: 16rpx;
+}
+
+.action-btn {
+  margin: 0;
+}
+
+.inline-quote {
+  margin-top: 20rpx;
+  padding: 20rpx;
+  border-top: 1rpx solid #f0f1f3;
+  background: #fafbfc;
+  border-radius: 12rpx;
+}
+
+.inline-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f6feb;
+}
+
+.inline-submit {
+  margin-top: 20rpx;
 }
 
 .login-btn,

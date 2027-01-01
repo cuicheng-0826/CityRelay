@@ -1,5 +1,4 @@
 // 司机工作台（司机端 Tab 1）：司机头部与接单状态只读、统计、资质自检清单、绑定车辆与推荐货源。
-// 仅调用既有后端接口；「已报价」统计待 GET /api/quotations/mine 上线后接入。
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const role = require('../../utils/role')
@@ -94,7 +93,7 @@ Page({
   },
 
   goQuotes() {
-    wx.showToast({ title: '「我的报价」即将开放', icon: 'none' })
+    wx.redirectTo({ url: '/pages/quote/mine' })
   },
 
   goFreightDetail(e) {
@@ -114,13 +113,15 @@ Page({
       safe(api.getDriverQualificationApi()),
       safe(api.getMyVehiclesApi(1)),
       safe(api.browseFreightsApi({ pageIndex: 1, pageSize: 2 })),
-      safe(api.getMyDealsApi(1))
+      safe(api.getMyDealsApi(1)),
+      safe(api.getMyQuotationsApi(1))
     ]).then((results) => {
       const driver = results[0]
       const qualification = results[1]
       const vehiclePage = results[2]
       const browsePage = results[3]
       const dealPage = results[4]
+      const quotationPage = results[5]
 
       if (!token.isLoggedIn()) {
         this.setData({ isLoggedIn: false, viewState: 'unauthenticated' })
@@ -142,7 +143,7 @@ Page({
           viewState: 'no-driver',
           checks: [],
           expiringCertificates: [],
-          stats: { visibleFreights: 0, quotations: '—', todayDeals: 0 }
+          stats: { visibleFreights: 0, quotations: 0, todayDeals: 0 }
         })
         return
       }
@@ -189,7 +190,7 @@ Page({
 
       const stats = {
         visibleFreights: (browsePage && browsePage.totalCount) || 0,
-        quotations: '—',
+        quotations: (quotationPage && quotationPage.totalCount) || 0,
         todayDeals: todayDeals
       }
 

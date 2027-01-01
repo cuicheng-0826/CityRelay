@@ -174,3 +174,73 @@ public class QuotationRecordDto
 
     public DateTime CreatedAt { get; set; }
 }
+
+/// <summary>
+/// 用户级「我的报价」列表项（报价字段 + 货源摘要 + 最新议价提示）。
+/// </summary>
+public class MyQuotationListItemDto
+{
+    public long Id { get; set; }
+
+    public string QuotationNo { get; set; } = string.Empty;
+
+    public long FreightId { get; set; }
+
+    /// <summary>
+    /// 货源标题。
+    /// </summary>
+    public string FreightTitle { get; set; } = string.Empty;
+
+    public string OriginProvinceCode { get; set; } = string.Empty;
+
+    public string OriginCityCode { get; set; } = string.Empty;
+
+    public string DestinationProvinceCode { get; set; } = string.Empty;
+
+    public string DestinationCityCode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 货源期望运费（可议价时为参考价）。
+    /// </summary>
+    public decimal? ExpectedPrice { get; set; }
+
+    public FreightStatus FreightStatus { get; set; }
+
+    public decimal QuotationAmount { get; set; }
+
+    public string CurrencyCode { get; set; } = string.Empty;
+
+    public QuotationStatus QuotationStatus { get; set; }
+
+    public int NegotiationRound { get; set; }
+
+    public string VehiclePlateNumberSnapshot { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 最新一条报价历史动作类型，用于判断议价归属。
+    /// </summary>
+    public QuotationActionType? LatestRecordActionType { get; set; }
+
+    /// <summary>
+    /// 最新一条报价历史对应的金额（货主还价或司机还价）。
+    /// </summary>
+    public decimal? LatestRecordAmount { get; set; }
+
+    public DateTime SubmittedAt { get; set; }
+
+    public DateTime? LastNegotiatedAt { get; set; }
+}
+
+/// <summary>
+/// 用户级「我的报价」分页结果。
+/// </summary>
+public class MyQuotationPageDto
+{
+    public IReadOnlyList<MyQuotationListItemDto> Items { get; set; } = [];
+
+    public int TotalCount { get; set; }
+
+    public int PageIndex { get; set; }
+
+    public int PageSize { get; set; }
+}

@@ -39,11 +39,22 @@ Page({
     // 司机侧
     myVehicles: [],
     driverQualification: null,
+    driverQuotation: null,
+    driverHistory: [],
+    driverDeal: null,
+    driverDealStatusLabel: '',
+    driverDealAmountText: '',
     // 报价弹层
     showQuotationForm: false,
     vehicleIndex: -1,
     quotationAmount: '',
     quotationRemark: '',
+    // 司机金额弹层（修改报价 / 再次议价）
+    showAmountForm: false,
+    amountMode: 'modify',
+    amountTargetId: 0,
+    amountValue: '',
+    amountRemark: '',
     // 货主议价弹层
     showNegotiateForm: false,
     negotiateId: 0,
@@ -101,8 +112,9 @@ Page({
             this.loadDeal()
           }
         } else if (this.data.isLoggedIn) {
-          // 司机视角：检查报价资格与车辆，支持报价。
+          // 司机视角：资格/车辆检查、当前报价与议价时间线、成交达成卡片。
           this.prepareDriverContext()
+          this.loadDriverQuotation()
         }
       })
       .catch(() => {
@@ -210,6 +222,179 @@ Page({
       .then(() => {
         this.setData({ submitting: false })
       })
+  },
+
+  // 司机视角：加载我的当前报价、议价时间线与成交达成卡片。
+  loadDriverQuotation() {
+    return api.getQuotationsByFreightApi(this.data.freightId)
+      .then((list) => {
+        const q = (list && list.length)
+          ? list.slice().sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')))[0]
+          : null
+
+        if (!q) {
+          this.setData({
+            driverQuotation: null,
+            driverHistory: [],
+            driverDeal: null
+          })
+          return
+        }
+
+        let quotationStatus = q.quotationStatus
+        return api.getQuotationHistoryApi(q.id)
+          .then((history) => {
+            const sorted = (history || []).slice().sort((a, b) =>
+              (a.sequenceNumber || 0) - (b.sequenceNumber || 0)
+            )
+            const last = sorted.length ? sorted[sorted.length - 1] : null
+            const shipperProposed = !!(last && last.actionType === 3)
+            const status = quotationStatus
+            const active = status === 1 || status === 2
+
+            let hint = ''
+            if (status === 2 && shipperProposed) {
+              hint = '货主还价：' + fmt.formatAmount(last.currentAmount, q.currencyCode) + '，等待您确认'
+            } else if (status === 2) {
+              hint = '您已提出新金额，等待货主确认'
+            } else if (status === 1) {
+              hint = '等待货主确认报价'
+            }
+
+            this.setData({
+              driverQuotation: {
+                id: q.id,
+                amountText: fmt.formatAmount(q.quotationAmount, q.currencyCode),
+                statusValue: status,
+                statusLabel: enums.labelOf(enums.QuotationStatusLabels, status),
+                negotiationRound: q.negotiationRound,
+                vehiclePlate: q.vehiclePlateNumberSnapshot,
+                submittedText: fmt.formatDateTime(q.submittedAt),
+                hint: hint,
+                canModify: active && status === 1,
+                canAcceptProposal: active && status === 2 && shipperProposed,
+                canCounterOffer: active && status === 2 && shipperProposed,
+                canWithdraw: active
+              },
+              driverHistory: sorted.map((r) => ({
+                id: r.id,
+                actionLabel: enums.labelOf(enums.QuotationActionTypeLabels, r.actionType),
+                amountText: fmt.formatAmount(r.currentAmount, q.currencyCode),
+                operatorLabel: r.operatorType === 2 ? '货主' : r.operatorType === 1 ? '司机'
+                  : r.operatorType === 4 ? '平台' : '系统',
+                timeText: fmt.formatDateTime(r.createdAt)
+              }))
+            })
+          })
+          .catch(() => {
+            this.setData({ driverHistory: [] })
+          })
+          .then(() => {
+            if (quotationStatus === 3 || quotationStatus === 7 || this.data.freight.freightStatus === 7) {
+              this.loadDriverDeal()
+            }
+          })
+      })
+      .catch(() => {
+        this.setData({ driverQuotation: null, driverHistory: [], driverDeal: null })
+      })
+  },
+
+  loadDriverDeal() {
+    api.getDealByFreightApi(this.data.freightId)
+      .then((deal) => {
+        if (!deal || !deal.id) return
+        this.setData({
+          driverDeal: deal,
+          driverDealStatusLabel: enums.labelOf(enums.DealStatusLabels, deal.dealStatus),
+          driverDealAmountText: fmt.formatAmount(deal.dealAmount, deal.currencyCode)
+        })
+      })
+      .catch(() => {})
+  },
+
+  openDriverAmountForm(e) {
+    this.setData({
+      showAmountForm: true,
+      amountMode: e.currentTarget.dataset.mode,
+      amountTargetId: Number(e.currentTarget.dataset.id),
+      amountValue: '',
+      amountRemark: ''
+    })
+  },
+
+  closeDriverAmountForm() {
+    this.setData({ showAmountForm: false })
+  },
+
+  onDriverAmountInput(e) {
+    this.setData({ amountValue: e.detail.value })
+  },
+
+  onDriverAmountRemarkInput(e) {
+    this.setData({ amountRemark: e.detail.value })
+  },
+
+  submitDriverAmount() {
+    if (this.data.submitting) return
+    const amount = Number(this.data.amountValue)
+    if (!this.data.amountValue || isNaN(amount) || amount <= 0) {
+      wx.showToast({ title: '请输入有效的金额', icon: 'none' })
+      return
+    }
+    this.setData({ submitting: true })
+    const remark = this.data.amountRemark.trim() || null
+    const task = this.data.amountMode === 'modify'
+      ? api.modifyQuotationAmountApi(this.data.amountTargetId, {
+        quotationAmount: amount,
+        remark: remark
+      })
+      : api.counterOfferQuotationApi(this.data.amountTargetId, {
+        proposedAmount: amount,
+        remark: remark
+      })
+
+    task.then(() => {
+      wx.showToast({ title: this.data.amountMode === 'modify' ? '报价已修改' : '还价已提交', icon: 'success' })
+      this.setData({ showAmountForm: false })
+      this.loadDriverQuotation()
+    })
+      .catch(() => {})
+      .then(() => this.setData({ submitting: false }))
+  },
+
+  acceptDriverProposal(e) {
+    const id = Number(e.currentTarget.dataset.id)
+    wx.showModal({
+      title: '接受货主出价',
+      content: '接受后报价金额将更新为货主出价，并回到「待货主确认」，等待货主最终确认成交。是否继续？',
+      success: (res) => {
+        if (!res.confirm) return
+        api.acceptShipperProposalApi(id)
+          .then(() => {
+            wx.showToast({ title: '已接受货主出价', icon: 'success' })
+            this.loadDriverQuotation()
+          })
+          .catch(() => {})
+      }
+    })
+  },
+
+  withdrawDriverQuotation(e) {
+    const id = Number(e.currentTarget.dataset.id)
+    wx.showModal({
+      title: '撤回报价',
+      content: '撤回后该报价不可恢复，是否继续？',
+      success: (res) => {
+        if (!res.confirm) return
+        api.withdrawQuotationApi(id)
+          .then(() => {
+            wx.showToast({ title: '报价已撤回', icon: 'success' })
+            this.loadDriverQuotation()
+          })
+          .catch(() => {})
+      }
+    })
   },
 
   // ===== 货主侧 =====

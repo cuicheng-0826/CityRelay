@@ -226,6 +226,27 @@ public sealed class QuotationController : CityRelayControllerBase
     }
 
     /// <summary>
+    /// 查询当前用户全部司机档案的报价分页列表（含货源摘要）。
+    /// </summary>
+    [HttpGet("mine")]
+    public async Task<ActionResult<MyQuotationPageDto>> GetMine(
+        [FromQuery] int pageIndex = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireUserId();
+
+        var result = await ExecuteAsync(() =>
+            _quotationService.GetMyQuotationsAsync(
+                userId,
+                pageIndex,
+                pageSize,
+                cancellationToken));
+
+        return result;
+    }
+
+    /// <summary>
     /// 查询报价历史记录。
     /// </summary>
     [HttpGet("{quotationId:long}/history")]

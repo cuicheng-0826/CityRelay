@@ -60,7 +60,6 @@
           <view class="stat-label">今日撮合</view>
         </view>
       </view>
-      <view class="stats-note">「已报价」待我的报价页上线后展示</view>
     </view>
 
     <!-- 快捷入口 -->

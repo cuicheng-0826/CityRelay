@@ -961,6 +961,113 @@ public sealed class QuotationManagementService : IQuotationManagementService
     }
 
     /// <summary>
+    /// 查询当前用户全部司机档案的报价分页列表（含货源摘要与最新议价提示）。
+    /// </summary>
+    public async Task<MyQuotationPageDto> GetMyQuotationsAsync(
+        long requesterUserId,
+        int pageIndex,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageIndex < 1)
+        {
+            throw new InvalidOperationException("页码必须大于 0。");
+        }
+
+        if (pageSize < 1 || pageSize > 50)
+        {
+            throw new InvalidOperationException("每页数量需在 1 至 50 之间。");
+        }
+
+        // 包含历史已注销司机档案下的报价，与 GetByFreightAsync 口径一致。
+        var driverIds = await _dbContext.Drivers
+            .AsNoTracking()
+            .Where(x => x.UserId == requesterUserId)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        if (driverIds.Count == 0)
+        {
+            return new MyQuotationPageDto
+            {
+                Items = [],
+                TotalCount = 0,
+                PageIndex = pageIndex,
+                PageSize = pageSize
+            };
+        }
+
+        var baseQuery = _dbContext.Quotations
+            .AsNoTracking()
+            .Where(x => driverIds.Contains(x.DriverId));
+
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
+
+        var rows = await baseQuery
+            .OrderByDescending(x => x.SubmittedAt)
+            .Skip((pageIndex - 1) * pageSize)
+            .Take(pageSize)
+            .Join(
+                _dbContext.Freights.AsNoTracking(),
+                quotation => quotation.FreightId,
+                freight => freight.Id,
+                (quotation, freight) => new { quotation, freight })
+            .ToListAsync(cancellationToken);
+
+        var quotationIds = rows
+            .Select(x => x.quotation.Id)
+            .ToList();
+
+        var latestRecords = quotationIds.Count == 0
+            ? new Dictionary<long, QuotationRecord>()
+            : (await _dbContext.QuotationRecords
+                .AsNoTracking()
+                .Where(x => quotationIds.Contains(x.QuotationId))
+                .OrderByDescending(x => x.SequenceNumber)
+                .ToListAsync(cancellationToken))
+            .GroupBy(x => x.QuotationId)
+            .ToDictionary(x => x.Key, x => x.First());
+
+        var items = rows
+            .Select(x =>
+            {
+                latestRecords.TryGetValue(x.quotation.Id, out var latest);
+                return new MyQuotationListItemDto
+                {
+                    Id = x.quotation.Id,
+                    QuotationNo = x.quotation.QuotationNo,
+                    FreightId = x.freight.Id,
+                    FreightTitle = x.freight.FreightTitle,
+                    OriginProvinceCode = x.freight.OriginProvinceCode,
+                    OriginCityCode = x.freight.OriginCityCode,
+                    DestinationProvinceCode = x.freight.DestinationProvinceCode,
+                    DestinationCityCode = x.freight.DestinationCityCode,
+                    ExpectedPrice = x.freight.ExpectedPrice,
+                    FreightStatus = x.freight.FreightStatus,
+                    QuotationAmount = x.quotation.QuotationAmount,
+                    CurrencyCode = x.quotation.CurrencyCode,
+                    QuotationStatus = x.quotation.QuotationStatus,
+                    NegotiationRound = x.quotation.NegotiationRound,
+                    VehiclePlateNumberSnapshot =
+                        x.quotation.VehiclePlateNumberSnapshot,
+                    LatestRecordActionType = latest?.ActionType,
+                    LatestRecordAmount = latest?.CurrentAmount,
+                    SubmittedAt = x.quotation.SubmittedAt,
+                    LastNegotiatedAt = x.quotation.LastNegotiatedAt
+                };
+            })
+            .ToList();
+
+        return new MyQuotationPageDto
+        {
+            Items = items,
+            TotalCount = totalCount,
+            PageIndex = pageIndex,
+            PageSize = pageSize
+        };
+    }
+
+    /// <summary>
     /// 加载可报价的货源。
     /// 必须处于招募中、审核通过且未过期。
     /// </summary>

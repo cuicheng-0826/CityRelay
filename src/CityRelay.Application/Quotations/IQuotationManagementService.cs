@@ -90,4 +90,13 @@ public interface IQuotationManagementService
         long requesterUserId,
         long freightId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询当前用户全部司机档案的报价分页列表（含货源摘要与最新议价提示）。
+    /// </summary>
+    Task<MyQuotationPageDto> GetMyQuotationsAsync(
+        long requesterUserId,
+        int pageIndex,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 }

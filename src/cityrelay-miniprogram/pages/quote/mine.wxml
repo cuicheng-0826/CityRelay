@@ -1,0 +1,74 @@
+<view class="page has-tabbar">
+  <!-- 未登录 -->
+  <view class="state-box" wx:if="{{viewState === 'unauthenticated'}}">
+    <view class="state-title">登录后查看我的报价</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'loading'}}">
+    <view class="state-title">正在加载报价…</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <view class="state-title">加载失败</view>
+    <button class="btn-plain login-btn" bindtap="handleRetry">重新加载</button>
+  </view>
+
+  <view class="empty-box" wx:elif="{{viewState === 'empty'}}">
+    <view class="state-title">暂无报价记录</view>
+    <view class="text-hint">在货源大厅或货源详情页提交报价</view>
+  </view>
+
+  <block wx:else>
+    <!-- 状态筛选 -->
+    <scroll-view class="filter-scroll" scroll-x="true">
+      <view class="filter-chips">
+        <view class="chip {{activeFilter === item.key ? 'chip-active' : ''}}" wx:for="{{filters}}" wx:key="key" data-key="{{item.key}}" bindtap="onFilterTap">{{item.label}}</view>
+      </view>
+    </scroll-view>
+
+    <view class="total-bar text-secondary">共 {{items.length}} 条报价 / 全部 {{totalCount}} 条</view>
+
+    <view class="card quote-card" wx:for="{{items}}" wx:key="id" data-id="{{item.freightId}}" bindtap="goFreightDetail">
+      <view class="quote-top">
+        <text class="quote-title">{{item.freightTitle}}</text>
+        <text class="tag {{item.statusValue === 3 || item.statusValue === 7 ? 'tag-green' : item.statusValue === 1 ? 'tag-blue' : item.statusValue === 2 ? 'tag-orange' : 'tag-gray'}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="quote-meta text-secondary">编号：{{item.quotationNo}} · {{item.freightStatusLabel}}</view>
+      <view class="quote-meta text-secondary">{{item.route}} · 期望 {{item.expectedText}}</view>
+      <view class="quote-meta text-secondary">报价车辆：{{item.vehiclePlate}} · 议价轮次：{{item.negotiationRound}}</view>
+      <view class="quote-amount-row">
+        <text class="quote-amount">{{item.amountText}}</text>
+        <text class="text-hint">我的报价 · {{item.submittedText}}</text>
+      </view>
+      <view class="quote-hint" wx:if="{{item.hint}}">{{item.hint}}</view>
+
+      <view class="quote-actions" wx:if="{{item.canModify || item.canAcceptProposal || item.canCounterOffer || item.canWithdraw || item.canViewDeal}}">
+        <button class="btn-primary action-btn" size="mini" wx:if="{{item.canAcceptProposal}}" data-id="{{item.id}}" catchtap="acceptProposal">接受货主出价</button>
+        <button class="btn-primary action-btn" size="mini" wx:if="{{item.canModify}}" data-mode="modify" data-id="{{item.id}}" catchtap="openAmountForm">修改报价</button>
+        <button class="btn-plain action-btn" size="mini" wx:if="{{item.canCounterOffer}}" data-mode="counter" data-id="{{item.id}}" catchtap="openAmountForm">再次议价</button>
+        <button class="btn-danger-plain action-btn" size="mini" wx:if="{{item.canWithdraw}}" data-id="{{item.id}}" catchtap="withdraw">撤回</button>
+        <button class="btn-plain action-btn" size="mini" wx:if="{{item.canViewDeal}}" data-id="{{item.id}}" catchtap="goDealDetail">查看成交</button>
+        <button class="btn-plain action-btn" size="mini" wx:if="{{item.statusValue === 4 || item.statusValue === 5 || item.statusValue === 6}}" data-id="{{item.freightId}}" catchtap="goFreightDetail">重新报价</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 金额弹层 -->
+  <view class="mask" wx:if="{{showAmountForm}}" bindtap="closeAmountForm">
+    <view class="sheet" catchtap="">
+      <view class="sheet-title">{{amountMode === 'modify' ? '修改报价金额' : '向货主提出新金额'}}</view>
+      <view class="form-item">
+        <label class="form-label form-label-required">金额（元）</label>
+        <input class="form-input" type="digit" placeholder="请输入新金额" value="{{amountValue}}" bindinput="onAmountInput" />
+      </view>
+      <view class="form-item">
+        <label class="form-label">备注</label>
+        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{amountRemark}}" bindinput="onAmountRemarkInput" />
+      </view>
+      <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitAmount">提交</button>
+    </view>
+  </view>
+
+  <custom-tabbar id="tabbar" active="quotes" />
+</view>

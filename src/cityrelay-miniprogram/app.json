@@ -12,6 +12,7 @@
     "pages/deal/mine",
     "pages/deal/detail",
     "pages/driver/home",
+    "pages/quote/mine",
     "pages/driver/apply",
     "pages/driver/profile",
     "pages/driver/certificates",
