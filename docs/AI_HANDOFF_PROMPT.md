@@ -2,7 +2,7 @@
 
 你现在正式接手《城际物流平台 V1.0》项目。
 
-这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）、后台角色权限（DB03 RBAC）九个后端模块的业务服务与 Web API，前端工程（`src/cityrelay-web`，核心业务主流程 + 后台独立登录与独立布局的后台管理页面 + 按权限码展示入口），以及前后端本地 Docker 容器化部署（前端 Nginx 反向代理 + 后端 API，`Dockerfile` + `docker-compose.yml`）已落地并通过验证；后台用户列表、司机列表（状态筛选与变更）与订单列表页面已补齐，后台管理员写操作（用户禁用/恢复、订单取消/解除处置）已落地；剩余待做的是前端测试与工具链、后台独立页面补齐（司机证件审核、成交解除审核、文件管理）与联调收尾。
+这是一个已完成一期业务范围收敛、R3.1 数据库基线设计与实际执行核验、EF Core 与基线结构差异归零的项目。数据库层、认证管道、车辆管理、司机管理、货源管理、报价与议价、撮合成交记录、文件与审计（DB13）、后台角色权限（DB03 RBAC）九个后端模块的业务服务与 Web API，前端工程（`src/cityrelay-web`，核心业务主流程 + 后台独立登录与独立布局的后台管理页面 + 按权限码展示入口），以及前后端本地 Docker 容器化部署（前端 Nginx 反向代理 + 后端 API，`Dockerfile` + `docker-compose.yml`）已落地并通过验证；后台用户列表、司机列表（状态筛选与变更）与订单列表页面已补齐，后台管理员写操作（用户禁用/恢复、订单取消/解除处置）、后台司机证件审核模块与司机档案/证件审核开关已落地；剩余待做的是前端测试与工具链、后台独立页面补齐（成交解除审核、文件管理）与联调收尾。
 
 你的任务是在不改变既定业务范围和数据库设计原则的前提下，继续完成一期剩余工作的开发与验证。
 
@@ -121,7 +121,7 @@
 - 行为或架构变更必须走变更流程：在 `changes/<change-name>/` 建 `proposal.md`、`tasks.md`、`specs/<capability>/spec.md` delta（必要时补 `design.md`）；完成后再归档并入基线，**不得直接改写基线规范**。
 - 变更的 `tasks.md` 勾选状态必须与真实代码和测试证据一致。
 
-## 七、当前真实进度（截至 2026-12-31 复核）
+## 七、当前真实进度（截至 2027-01-01 复核）
 
 **已完成并已实测验证：**
 
@@ -156,7 +156,7 @@
     - 司机平台侧状态：`IDriverManagementService.ChangeStatusByPlatformAsync` 与 `PUT api/drivers/{driverId}/platform-status`，仅支持禁用与恢复正常，要求 `DRIVER_AUDIT`、校验 `RowVersion`、写 `DRIVER_STATUS_CHANGE` 审计；用户侧自助入口继续拒绝这两类状态。
     - 遗留见 `changes/rbac-permission-enforcement/tasks.md` 第 8 节（前端菜单/按钮权限、权限判定无缓存、角色与权限不支持删除、报价资源权限）。
 13. **测试基线**：单元测试 **134/134 通过 0 失败 0 跳过**（含 `PasswordHasherTests` 4 项）；集成测试 **378/378 通过 0 失败 0 跳过**（较上轮 371 项新增 7 项：司机证件审核开关 7 项——默认自动通过、被拒绝重提自动通过、开关开启进入待审核、开关状态与待审核数量随配置切换、一键自动通过仅处理当前版本待审核并写审计、开关开启一键 400、无权限 403 且写失败审计；既有 4 项显式播种开关配置适配；更早较 365 新增 6 项：司机审核开关 6 项——默认自动通过、被拒绝重提自动通过、开关状态随配置切换、一键自动通过存量并写审计、开关开启一键 400、无权限 403；更早较 360 新增 5 项：资格反馈 Guidance 2 项、换发自动作废 2 项、报价被拒消息聚合 1 项；更早新增 `DriverCertificateAuditQueryTests` 10 项与 `VehicleCertificateAuditTests` 21 项：提交审核状态流转与审核信息清空、非本人/已通过/历史版本/禁用车辆/非法 `rowVersion` 拒绝、过期 `rowVersion` 并发冲突、审核通过/拒绝记录审核人与意见、拒绝缺少意见被拒、非待审核/历史版本/证件不存在/审核人禁用被拒、无 `VEHICLE_AUDIT` 权限拒绝且写 `VEHICLE`/`ACCESS_DENIED` 失败审计、被拒绝后修改清空审核字段、待审核分页与权限/参数校验；车辆证件定向 73/73（原有 52 + 新增 21）；含认证链路、车辆、用户资料、JWT 管道 6 项、司机模块、货源模块、报价模块、成交模块、DB13 文件/系统配置/审计/成交审计、DB03 RBAC、后台专用登录 6 项、后台查询 12 项；2027-01-01 本阶段（司机证件审核开关）全量复跑通过，22m32s）。
-14. **前端基线**：`src/cityrelay-web` 的 `npx vue-tsc --noEmit -p tsconfig.json` 0 错误；`npm run build` 成功（产物 `dist/`，含货源发布/编辑页货物类型选填文本与省市编码下拉联动、货源详情与我的货源「上架」入口、后台审核页车辆/司机资料审核与车辆证件审核标签页；2027-01-01 车辆证件审核阶段复跑，11.69s）；后端 http 5237 + Vite 5173 冒烟通过（首页 200、`/health` 经代理 200、`/api/vehicles` 与 `/api/rbac/roles` 未认证 401、空登录请求 400）。前端工程为独立 npm 工程，不纳入 `CityRelay.sln`。
+14. **前端基线**：`src/cityrelay-web` 的 `npx vue-tsc --noEmit -p tsconfig.json` 0 错误；`npm run build` 成功（产物 `dist/`，含货源发布/编辑页货物类型选填文本与省市编码下拉联动、货源详情与我的货源「上架」入口、后台审核页车辆/司机资料与车辆/司机证件审核标签页、车主端「车辆证件」管理页、货源详情资格明细对话框、后台司机审核与司机证件审核面板开关提示条与一键按钮、司机端证件提交自动通过提示；2027-01-01 司机证件审核开关阶段复跑，12.30s）；后端 http 5237 + Vite 5173 冒烟通过（首页 200、`/health` 经代理 200、`/api/vehicles` 与 `/api/rbac/roles` 未认证 401、空登录请求 400）。前端工程为独立 npm 工程，不纳入 `CityRelay.sln`。
 15. **本地 Docker 部署（2026-12-31）**：后端 `src/CityRelay.WebApi/Dockerfile`（基于 `mcr.microsoft.com/dotnet/aspnet:10.0`，复制宿主机 `publish/`，`cityrelay` 非 root 用户，8080 端口）、根目录 `docker-compose.yml`（`cityrelay-api`，`5237:8080`，`env_file: .env`，命名卷 `cityrelay-files`，健康检查，`host.docker.internal:host-gateway`）、`.env.example`、`.dockerignore`（白名单仅 `publish/`）；`Program.cs` 增加 `Database:ApplyMigrationsOnStartup`（默认关闭，开启时在 RBAC 种子之前 `MigrateAsync`，失败终止启动）。容器实测：迁移 `20261230091620_InitialCreate` 应用、RBAC 种子写入（2 角色 / 8 权限 / 14 映射）、`/health` 200、未认证 401、普通用户访问 `/api/rbac/roles` 403、配置 `RBAC_BOOTSTRAP_ADMIN_USER_IDS` 后管理员访问 `/api/rbac/roles` 200（返回 `PLATFORM_ADMIN` 与 `PLATFORM_AUDITOR`）。
 16. **前端容器化与 Nginx 反向代理（2026-12-31）**：`src/cityrelay-web/Dockerfile`（`nginx:1.27-alpine`，复制 `dist/` 与 `nginx/default.conf`，暴露 80）、`src/cityrelay-web/nginx/default.conf`（静态托管、SPA 路由回落、`/api/` 与 `/health` 反向代理到 `cityrelay-api:8080`、Docker DNS `127.0.0.11` 动态解析、`client_max_body_size 12m`、`/assets/` `expires 7d`、`index.html` `expires -1`、gzip、基础安全头）、`src/cityrelay-web/.dockerignore`（白名单 `dist/` 与 `nginx/`）；`docker-compose.yml` 新增 `cityrelay-web`（`8080:80`，`depends_on` 后端健康，`wget` 健康检查），后端 `5237:8080` 保留。统一入口实测：`/` 200、`/login` 与 `/vehicles/1` 回落 200、`/assets/*` 缓存头与 gzip 与安全头、`/health` 200、未认证 401、经代理注册登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403、经代理 multipart 上传 PNG 200 且下载一致（保留 `Content-Disposition`）、13 MB 上传 413。
 17. **后台管理前端页面与权限码入口（2026-12-31）**：后端新增 `MyPermissionsDto`、`IRbacService.GetMyPermissionsAsync` 与 `GET api/rbac/me/permissions`（启用角色 + 启用权限，仅要求账户正常，不写审计）；前端 `stores/auth.ts` 增加权限码加载（并发去重）与 `hasPermission`/`hasAnyPermission`，登录态切换时重置；后台路由替换占位页为 `AdminIndexView`（按权限跳转）、`AdminAuditView` + 车辆/司机审核面板 + 车辆证件审核面板（待审核分页、通过/拒绝、拒绝必填意见、司机禁用/恢复正常；货源审核面板已于 2027-01-01 移除；车辆证件审核标签页要求 `VEHICLE_AUDIT`）、`AdminRbacView`（角色/权限/用户角色）、`AdminConfigView`、`AdminAuditLogView`（多条件筛选与详情）；容器重建后经统一入口验证：管理员 `/api/rbac/me/permissions` 返回 8 个权限码、各后台接口 200，普通用户权限码为空且后台接口 403，未认证 401，`/admin/*` 路由回落 200。
@@ -172,6 +172,14 @@
 25. **货源货物类型、地区选择与自行上架调整（2027-01-01，`freight-publishing-adjust`）**：`Freight.CargoType` 改为 `string?`（`NVARCHAR(50) NULL`，迁移 `20261231170712_ChangeFreightCargoTypeToText`，差异报告第 15 节与 `15_Freights.md`）；`FreightManagementService` 货物类型去除首尾空白、纯空白归一 `NULL`、超过 50 字符 400「货物类型长度不能超过 50 个字符。」，修改货物类型递增 `FreightVersion` 并失效旧报价；`UpdateAsync` 不再重置审核状态；`ChangeStatusAsync` 支持发布人自行上架（`targetStatus=3`：草稿/下架/待审核 → 招募中，暂停 → 恢复不改变审核状态与发布时间；校验有效期未过与指定司机名单非空；首次写 `PublishedAt`、审核状态置通过、写一条 `FreightAuditRecords`：`AuditAction=Approved`、`OperatorType=NormalUser`、`AuditRemark="发布人自行上架。"`）；非发布人（含管理员）上架 404；`IFreightAuditService`/`FreightAuditService`/`FreightAuditController` 仅保留 `GET api/freight-audits/{freightId}/history`（非本人返回空），删除 `submit`/`approve`/`reject`/`pending`；前端新增 `src/cityrelay-web/src/data/regions.ts`（34 省与地级市 6 位代码），`FreightEditView.vue` 货物类型改选填输入、省市编码改可搜索下拉联动（字段名不变、区县仍选填文本），`FreightDetailView.vue` 与 `FreightMineView.vue` 新增「上架」入口并移除「提交审核」，删除 `FreightAuditPanel.vue`、`AdminAuditView` 仅留车辆/司机审核、后台审核入口仅要求 `VEHICLE_AUDIT`/`DRIVER_AUDIT`；`FREIGHT_AUDIT` 权限码与 `FreightStatus.PendingAudit` 保留兼容；新增/调整集成测试；端到端 30/30 项通过。
 
 26. **车辆证件审核链路与后台审核页（2027-01-01，`vehicle-certificate-audit`）**：`VehicleCertificateService` 新增 `SubmitAuditAsync`（本人提交，`RowVersion` 8 字节校验，仅当前版本、车辆正常、未提交/已拒绝可提交，提交后置待审核并清空审核信息）、`ApproveAsync` / `RejectAsync` / `ReviewAsync`（`VEHICLE_AUDIT` 权限，拒绝必须填写审核意见，仅当前版本待审核可审，`RowVersion` 乐观并发，记录审核人/时间/去空白意见）、`GetPendingPageAsync`（待审核分页，仅当前版本待审核，含车辆编号、车牌号、车主用户与 `HasCertificateNumber`），构造注入 `AuditLogWriter`，无权限写 `VEHICLE` / `ACCESS_DENIED` / `VEHICLE` 失败审计；`UpdateAsync` 对已拒绝证件修改后置为未提交并清空 `AuditRemark` / `AuditedByUserId` / `AuditedAt`；新增 `VehicleCertificateController`（`api/vehicle-certificates`：`POST vehicles/{vehicleId}`、`PUT {certificateId}`、`POST {certificateId}/versions`、`POST {certificateId}/audit?rowVersion=`、`GET pending`、`POST {certificateId}/approve`、`POST {certificateId}/reject`、`GET {certificateId}`、`GET vehicles/{vehicleId}`）；`RbacRules` 中 `VEHICLE_AUDIT` 说明扩展为「车辆资料与车辆证件审核」（不新增权限码）；前端 `types/enums.ts` 新增 `VehicleCertificateStatus` 与标签，`types/models.ts` 新增车辆证件 DTO 与待审核分页类型，`api/index.ts` 新增车辆证件管理与审核 API，新增 `views/admin/VehicleCertificateAuditPanel.vue` 并在 `AdminAuditView.vue` 增加「车辆证件审核」标签页（`VEHICLE_AUDIT`）；新增 `VehicleCertificateAuditTests` 集成测试 21 项；无数据库结构变更、无新迁移；端到端 46/46 项通过。
+
+27. **后台司机证件审核模块（2027-01-01，`admin-driver-certificate-audit`）**：`IAdminQueryService.GetDriverCertificatesPageAsync` 与 `GET api/admin/driver-certificates`（`DRIVER_AUDIT` 权限 + `DRIVER`/`ACCESS_DENIED` 失败审计；司机姓名模糊、完整登录身份 HMAC 精确匹配、证件状态与更新时间范围筛选、白名单排序分页，身份仅脱敏展示）；前端 `DriverCertificateAuditPanel.vue` 与后台「司机证件审核」标签页（列表、详情预览与审核记录、通过/拒绝、拒绝必填意见，`rowVersion` 透传）；审核操作复用 `api/driver-certificates` 既有端点；新增集成测试 10 项；无新迁移；端到端 30 项断言通过。
+
+28. **报价资格反馈与司机证件老版本自动作废（2027-01-01，`quotation-guidance-and-cert-auto-void`）**：`DriverQualificationCheckDto` 增 `Guidance`（13 条「未满足原因 + 补充指引」文案映射）、`DriverQualificationDto` 增 `ExpiringCertificates`（30 天内到期非阻断提醒），报价被拒消息聚合全部失败项与指引；`CreateNewVersionAsync` 换发时老版本待审核自动作废（置已拒绝、固定意见「提交新版本，老版本自动作废」、审核人空、与 `IsCurrent=false` 同事务，前端显示「系统自动」），已通过/已过期老版本不变；前端货源详情页资格明细对话框（逐项原因/指引/「前往处理」路由）、提交阻断与后端兜底提示；存量卡单（司机证件 Id 3）一次性收敛；新增集成测试 5 项；无新迁移；端到端 39 项断言通过。
+
+29. **司机档案审核开关（2027-01-01，`driver-audit-auto-approve-toggle`）**：系统配置键 `DRIVER_PROFILE_MANUAL_AUDIT_ENABLED`（分组 `AUDIT`，后台既有「系统配置」页管理，`SYSTEM_CONFIG_MANAGE`），**默认关闭（自动审核通过）**（配置缺失/禁用/取值非法或 false 一律自动通过，仅 true 且启用走人工审核）；`SystemConfigurationReader` 实时读取；`DriverAuditService.SubmitAsync` 事务内自动通过（复用 `Approved`、固定意见「无需人工审核，系统自动通过」、审核人空、单条 `Approved` 历史）；新增 `GET api/driver-audits/toggle` 与 `POST api/driver-audits/auto-approve-pending`（`DRIVER_AUDIT`，开关开启 400「人工审核开关开启时不能批量自动通过。」，写 `DRIVER_AUDIT_AUTO_APPROVE` 审计）；前端 `DriverAuditPanel` 提示条与一键按钮（二次确认）；新增集成测试 6 项（既有 6 项人工流程用例显式播种 true 配置适配）；无新迁移、无新权限码；端到端 44 项断言通过。**部署注意：需要人工审核的环境必须显式创建该配置并置 `true`。**
+
+30. **司机证件审核开关（2027-01-01，`driver-certificate-audit-auto-approve-toggle`）**：系统配置键 `DRIVER_CERTIFICATE_MANUAL_AUDIT_ENABLED`（与档案开关共用 `SystemConfigurationReader`），**默认关闭（自动审核通过）**；`DriverCertificateService.SubmitAuditAsync` 事务内自动通过（固定意见「无需人工审核，系统自动通过」、审核人空、审核时间为提交时间；未提交与被拒重提均适用，自动通过且未过期证件即时满足报价资格证件项），取值 true 时进入待审核；新增 `GET api/driver-certificates/toggle`（含 `pendingCount`）与 `POST api/driver-certificates/auto-approve-pending`（`DRIVER_AUDIT`，仅处理 `IsCurrent=true AND CertificateStatus=Pending`、开关开启 400、写 `DRIVER_CERTIFICATE_AUDIT_AUTO_APPROVE` 审计）；前端 `DriverCertificateAuditPanel` 提示条与一键按钮、司机端提交后自动通过提示；新增集成测试 7 项（既有 4 项依赖「提交→待审核」用例显式播种 true 适配）；全量集成 378/378、单元 134/134；无新迁移、无新权限码；端到端 51 项断言通过。**部署注意同上。**
 
 **已确认的业务语义（不得再反复询问）：**
 
@@ -243,7 +251,15 @@
 
 **已完成：车辆证件审核链路与后台审核页（2027-01-01，`vehicle-certificate-audit`）。** 详见 `changes/vehicle-certificate-audit/`（proposal / design / tasks / spec delta，MODIFIED `REQ-DV-009` + ADDED `REQ-DV-031/032`、`REQ-ADMIN-FE-013`，同步 `admin-management-frontend` 的 `REQ-ADMIN-FE-002`）。已落地：`VehicleCertificateService` 提交审核、通过/拒绝与待审核分页（`VEHICLE_AUDIT` 权限、`ACCESS_DENIED` 失败审计、拒绝必填意见、`RowVersion` 并发）；`VehicleCertificateController`（`api/vehicle-certificates` 九个端点）；被拒绝证件修改后清空审核字段；`RbacRules` 中 `VEHICLE_AUDIT` 说明扩展；前端 `VehicleCertificateAuditPanel.vue` 与后台「车辆证件审核」标签页；新增集成测试 21 项；无数据库结构变更、无新迁移；OpenSpec 29/29 通过；已通过容器端到端验证（46/46 项）。
 
-**下一项工作：前端测试与工具链补齐（单元测试/E2E、ESLint、Prettier），以及按需补齐后台独立页面（成交解除审核、文件管理）与 OpenSpec 变更归档（含本阶段 `quotation-guidance-and-cert-auto-void`、`driver-audit-auto-approve-toggle`、`driver-certificate-audit-auto-approve-toggle`）。**
+**已完成：后台司机证件审核模块（2027-01-01，`admin-driver-certificate-audit`）。** 详见 `changes/admin-driver-certificate-audit/`（proposal / design / tasks / spec delta，ADDED `REQ-DV-034`、`REQ-ADMIN-FE-014`）。已落地：`GET api/admin/driver-certificates`（`DRIVER_AUDIT` 权限与失败审计，姓名模糊、完整手机号 HMAC 精确匹配、状态/时间范围筛选、排序分页、身份脱敏）；前端 `DriverCertificateAuditPanel.vue` 与后台「司机证件审核」标签页（列表/详情预览与审核记录/通过/拒绝，拒绝必填意见）；审核复用既有端点；新增集成测试 10 项；无新迁移。已通过容器端到端验证（30 项断言通过）。
+
+**已完成：报价资格反馈与司机证件老版本自动作废（2027-01-01，`quotation-guidance-and-cert-auto-void`）。** 详见 `changes/quotation-guidance-and-cert-auto-void/`（proposal / design / tasks / spec delta，ADDED `REQ-QUOTATION-016`、`REQ-DV-035`，MODIFIED `REQ-DV-005`）。已落地：资格检查项 `Guidance` 两级文案与 `ExpiringCertificates` 到期提醒、报价拒绝消息聚合、换发时老版本待审核自动作废（固定意见「提交新版本，老版本自动作废」、审核人空）、前端资格明细对话框与「系统自动」标注；存量卡单（司机证件 Id 3）已收敛；新增集成测试 5 项；无新迁移。已通过容器端到端验证（39 项断言通过）。
+
+**已完成：司机档案审核开关（2027-01-01，`driver-audit-auto-approve-toggle`）。** 详见 `changes/driver-audit-auto-approve-toggle/`（proposal / design / tasks / spec delta，MODIFIED `REQ-DV-003`，ADDED `REQ-INFRA-014`）。已落地：`SystemConfigurationReader` 读取 `DRIVER_PROFILE_MANUAL_AUDIT_ENABLED`，**默认关闭（自动审核通过）**、固定意见「无需人工审核，系统自动通过」、审核人空；`GET api/driver-audits/toggle` 与 `POST api/driver-audits/auto-approve-pending`（开关开启 400、写审计）；后台面板提示条与一键按钮；新增集成测试 6 项；无新迁移。**部署注意：需要人工审核的环境必须显式创建该配置并置 `true`。** 已通过容器端到端验证（44 项断言通过）。
+
+**已完成：司机证件审核开关（2027-01-01，`driver-certificate-audit-auto-approve-toggle`）。** 详见 `changes/driver-certificate-audit-auto-approve-toggle/`（proposal / design / tasks / spec delta，ADDED `REQ-DV-037`、`REQ-INFRA-020`）。已落地：`DRIVER_CERTIFICATE_MANUAL_AUDIT_ENABLED`，**默认关闭（自动审核通过）**、固定意见「无需人工审核，系统自动通过」、审核人空；`GET api/driver-certificates/toggle`（含当前待审核数量）与 `POST api/driver-certificates/auto-approve-pending`（仅处理当前版本待审核、开关开启 400、写审计）；后台面板提示条与一键按钮、司机端提交后自动通过提示；新增集成测试 7 项；无新迁移。**部署注意同上。** 已通过容器端到端验证（51 项断言通过）。
+
+**下一项工作：前端测试与工具链补齐（单元测试/E2E、ESLint、Prettier），以及按需补齐后台独立页面（成交解除审核、文件管理）与 OpenSpec 变更归档（当前 24 个活跃变更，含 2027-01-01 的 `admin-driver-certificate-audit`、`quotation-guidance-and-cert-auto-void`、`driver-audit-auto-approve-toggle`、`driver-certificate-audit-auto-approve-toggle`）。**
 
 ## 九、必须重点保证的业务规则
 
@@ -257,6 +273,7 @@
 - 业务历史不得随意物理删除。
 - 司机档案人工审核开关（`DRIVER_PROFILE_MANUAL_AUDIT_ENABLED`）**默认关闭：自动审核通过**（2027-01-01 用户确认，`driver-audit-auto-approve-toggle`）；固定意见「无需人工审核，系统自动通过」、审核人为空；需要人工审核的环境必须在部署时创建该配置并置 `true`。
 - 司机证件人工审核开关（`DRIVER_CERTIFICATE_MANUAL_AUDIT_ENABLED`）**默认关闭：自动审核通过**（2027-01-01 用户确认，`driver-certificate-audit-auto-approve-toggle`）；固定意见「无需人工审核，系统自动通过」、审核人为空；需要人工审核的环境必须在部署时创建该配置并置 `true`；开关关闭时一键自动通过仅处理当前版本待审核证件（历史版本与其他状态不改写）。
+- 两类审核开关均由 `SystemConfigurationReader` 实时读库（无缓存）：仅配置存在、`IsEnabled=true` 且 `ConfigValue` 为 `true`/`1`（大小写不敏感）时启用人工审核，其余情形一律自动审核通过；一键自动通过仅处理当前版本待审核记录，历史版本与其他状态不改写。
 - 司机审核历史不记录独立「Submitted」动作用于自动通过场景（状态从未经过待审核），以单条 `Approved` 记录呈现。
 - 报价资格未满足时，错误消息与资格接口必须返回「未满足原因 + 补充指引」两级文案（2027-01-01 确认，`quotation-guidance-and-cert-auto-void`），前端明细对话框与后端拒绝消息文案一致。
 - 司机证件换发时，待审核老版本自动作废：置已拒绝、固定意见「提交新版本，老版本自动作废」、审核人为空（前端显示「系统自动」）；已通过/已过期老版本不作废（2027-01-01 确认，同变更）。
@@ -298,6 +315,12 @@
 14. **司机档案自 2026-12-31 起不再「按用户唯一」。** `Drivers.UserId` 只对未注销档案（`DriverStatus <> 3`）建立过滤唯一索引 `UX_Drivers_UserId_Active`，同一用户可同时存在多条已注销历史档案 + 最多一条未注销档案。**任何按用户查询司机档案的代码不得再使用 `SingleOrDefaultAsync(x => x.UserId == userId)`**（会因多条抛 `InvalidOperationException`）：当前档案用 `OrderByDescending(x => x.Id).FirstOrDefaultAsync`（`DriverManagementService.GetByUserIdAsync`、`DriverQualificationService`）；「当前有效司机身份」用 `DriverStatus != Cancelled` 的最新档案（`FreightBrowseService` 指定司机可见判定）；需要保留历史归属时用该用户全部司机档案 ID 集合（`QuotationManagementService.GetByFreightAsync`、`FreightDealService.GetByFreightAsync`）。`User.Driver` 一对一导航已移除（改为一对多 `WithMany()`）。已注销档案不可修改、不可再次变更状态、不可提交或接受审核。司机证件页需要列出本人全部档案时使用 `GetListByUserIdAsync` / `GET api/drivers/mine`，不要用 `GetByUserIdAsync`（只返回最新一份）。
 15. **密码登录上线后，旧调用方必须携带 `password`。** `LoginRequest`/`RegisterRequest` 的 `Password` 为必填位置参数（`new LoginRequest(provider, scope, identity, password)`）；登录接口对缺失密码返回 400「请输入登录密码。」、密码错误或账号未设置密码返回 400「登录账号或密码错误。」、身份不存在仍返回「登录身份不存在或凭证无效。」。`Users.PasswordHash` 为空不代表可跳过校验（一律拒绝），存量账号的初始密码由 `UserPasswordSeeder` 在启动时补齐（仅 `PasswordHash IS NULL`，已有密码不覆盖）；测试里若直接构造 `User` 后走登录，必须为其写入 `PasswordHasher.Hash(...)` 或先执行种子。
 
+16. **`AuditLogWriter` 只有 `Add` 与 `WriteAsync`，没有 `Enqueue`。** `Add()` 随业务变更同事务提交，成功路径必须用 `Add`；`WriteAsync()` 仅用于无挂起变更的失败审计路径。误用不存在的方法会在构建期报错。
+17. **MSTest 无 `Assert.Contains`。** 字符串包含断言须使用 `StringAssert.Contains(actual, expected)`；`Assert.Contains` 属于 xUnit，不要混用。
+18. **默认行为反转时必须同步适配既有测试。** 例如司机档案/证件审核开关改为默认关闭（自动通过）后，所有依赖「提交→待审核」语义的既有用例须在构造服务前显式播种开关配置 `true`（参考 `SeedManualAuditAsync`），否则提交后直接通过导致后续审核断言失败。此外 `UX_Drivers_UserId_Active` 下同一测试库需造多条活跃司机档案时，必须挂在不同用户下，避免唯一索引冲突。
+19. **后端镜像发布命令须指向 WebApi 项目而非整个解决方案。** `dotnet publish CityRelay.sln` 不会更新 `publish/` 下的 API 发布产物；变更后端代码后须执行 `dotnet publish src/CityRelay.WebApi/CityRelay.WebApi.csproj -c Release -o publish` 再构建镜像，否则 API 镜像仍运行旧代码（易误判为代码未生效）。
+20. **`sqlcmd` 执行含中文 `N'...'` 字面量的数据收敛脚本前须 `SET QUOTED_IDENTIFIER ON;`。** 否则在 sqlcmd/ODBC 默认设置下可能执行失败或语义异常（与建库脚本 DDL-001 同类问题）。
+
 ## 十一、验证环境备注
 
 - .NET SDK 10.0.400；OpenSpec CLI 2.2.0（校验命令在 `docs/openspec` 目录执行）。
@@ -311,14 +334,14 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| `dotnet build CityRelay.sln --no-incremental` | 0 错误 0 警告（2027-01-01 车辆证件审核阶段复跑，46.89s） |
-| `CityRelay.UnitTests` | 134 / 134 通过，0 失败 0 跳过（须传 `--settings src/CityRelay.IntegrationTests/.runsettings`；含 `RbacRulesTests` 6 项、`PasswordHasherTests` 4 项；2027-01-01 车辆证件审核阶段复跑通过，11s） |
+| `dotnet build CityRelay.sln --no-incremental` | 0 错误 0 警告（2027-01-01 司机证件审核开关阶段复跑；更早车辆证件审核阶段 `--no-incremental` 复跑 46.89s） |
+| `CityRelay.UnitTests` | 134 / 134 通过，0 失败 0 跳过（须传 `--settings src/CityRelay.IntegrationTests/.runsettings`；含 `RbacRulesTests` 6 项、`PasswordHasherTests` 4 项；2027-01-01 司机证件审核开关阶段复跑通过，12s） |
 | `CityRelay.IntegrationTests` | 378 / 378 通过，0 失败 0 跳过（较上轮 371 项新增 7 项：司机证件审核开关 7 项；既有 4 项适配；含 RBAC、后台专用登录 6 项、后台查询 12 项；2027-01-01 本阶段全量复跑通过，22m32s） |
 | 前端 `npx vue-tsc --noEmit -p tsconfig.json`（`src/cityrelay-web`） | 0 错误（2027-01-01 司机证件审核开关阶段复验，12s） |
 | 前端 `npm run build`（`src/cityrelay-web`） | 成功（类型检查 + Vite 构建，产物 `dist/`，含后台司机证件审核面板开关提示条与一键自动通过按钮、司机端证件提交自动通过提示；2027-01-01 司机证件审核开关阶段复跑，12.30s） |
 | 前端开发代理冒烟（后端 http 5237 + Vite 5173） | 首页 200；`/health` 经代理返回 `Healthy`；未认证接口 401；空登录请求 400 |
-| 后端 Docker 镜像与容器（`cityrelay-api`，5237→8080，Production） | 车辆证件审核阶段重新发布并重建镜像成功；容器 `healthy`；启动日志「No migrations were applied. The database is already up to date.」（既有三条迁移已应用，本轮无结构变更）；`GET /health` 200、未认证 `GET /api/vehicle-certificates/pending` 401；RBAC 种子与存量账号初始密码种子无错误；`/health` 200；未认证 401；普通用户 `/api/rbac/roles` 403；bootstrap 管理员 200（`PLATFORM_ADMIN`、`PLATFORM_AUDITOR`） |
-| 前端 Docker 镜像与容器（`cityrelay-web`，8080→80，统一入口 `http://localhost:8080`） | 车辆证件审核阶段镜像 `cityrelay-web:local` 重建成功（`nginx:1.27-alpine`，仅 `dist/` 与 `nginx/default.conf`）；容器 `healthy`；`/` 200、`/admin/audits` 200、产物含「车辆证件审核」与 `vehicle-certificates/pending`；`/login`、`/vehicles/1` 回落 200；`/assets/*` 200（`Cache-Control: max-age=604800`、gzip、安全头）；`/health` 经代理 200；未认证 401；经代理注册登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403；经代理 multipart 上传 PNG 200 且下载一致；13 MB 上传 413 |
+| 后端 Docker 镜像与容器（`cityrelay-api`，5237→8080，Production） | 司机证件审核开关阶段重新发布并重建镜像成功（须先 `dotnet publish src/CityRelay.WebApi/CityRelay.WebApi.csproj -c Release -o publish`）；容器 `healthy`；启动日志「No migrations were applied. The database is already up to date.」（既有三条迁移已应用，本轮无结构变更）；`GET /health` 200、未认证 `GET /api/vehicle-certificates/pending` 401；RBAC 种子与存量账号初始密码种子无错误；`/api/driver-certificates/toggle` 与 `/api/driver-audits/toggle` 可用；普通用户 `/api/rbac/roles` 403；bootstrap 管理员 200（`PLATFORM_ADMIN`、`PLATFORM_AUDITOR`） |
+| 前端 Docker 镜像与容器（`cityrelay-web`，8080→80，统一入口 `http://localhost:8080`） | 司机证件审核开关阶段镜像 `cityrelay-web:local` 重建成功（`nginx:1.27-alpine`，仅 `dist/` 与 `nginx/default.conf`）；容器 `healthy`；`/` 200、`/admin/audits` 200、产物含「车辆证件审核」「司机证件审核」「无需人工审核」「一键自动通过」「已提交，证件已自动审核通过」与 `vehicle-certificates/pending`；`/login`、`/vehicles/1` 回落 200；`/assets/*` 200（`Cache-Control: max-age=604800`、gzip、安全头）；`/health` 经代理 200；未认证 401；经代理注册登录 200、携带令牌 `/api/vehicles` 200、普通用户 `/api/rbac/roles` 403；经代理 multipart 上传 PNG 200 且下载一致；13 MB 上传 413 |
 | 后台管理联调（统一入口，2026-12-31） | 管理员（`13800138000`）`/api/rbac/me/permissions` 返回 8 个权限码；`/api/rbac/roles`、`/api/rbac/permissions`、三类 `/pending`、`/api/system-configs`、`/api/audit-logs`、`/api/rbac/roles/1/permissions`、`/api/rbac/users/5/roles` 均 200；普通用户（`13800138001`，userId=6）权限码为空且 `/api/rbac/roles`、`/api/audit-logs`、`/api/vehicle-audits/pending` 403；未认证 `/api/rbac/me/permissions` 401；`/admin`、`/admin/audits`、`/admin/rbac`、`/admin/configs`、`/admin/audit-logs` 回落 200 |
 | 后台独立登录联调（统一入口，2026-12-31） | `POST /api/auth/admin/login`：管理员（`13800138000`，userId=5）200、普通用户（`13800138001`）403（「当前账号不具备后台管理权限，无法登录后台。」）、未知身份 400；管理员令牌 `GET /api/rbac/me/permissions` 200（8 个权限码）、`GET /api/rbac/roles` 200；`POST /api/auth/login` 对普通用户与管理员均 200；`/admin`、`/admin/login`、`/admin/audits`、`/admin/rbac`、`/admin/configs`、`/admin/audit-logs` 回落 200；入口 JS 含 `/api/auth/admin/login` 与后台登录路由 |
 | 司机注销后重新建立档案端到端（统一入口，2026-12-31） | 新用户 `13987543233`（userId=7）：`POST /api/drivers` 200（driverId=2，`D20261231115306F8354DB686`）→ 注销 204 → `current` 状态 3 → 资格不通过（失败项含「司机状态正常」）→ 再次 `POST /api/drivers` 200（driverId=3，新 DriverNo，状态 1、审核 1）→ 资格失败项不含「司机状态正常」→ 未注销时重复建立 400「该用户已存在司机主资料，不能重复建立。」→ 旧档案 `GET /api/drivers/2` 200 且仍为已注销状态；`current` 返回新档案 |
@@ -338,4 +361,4 @@
 
 最终目标：
 
-在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成一期信息撮合平台的开发与验证（后端业务服务与 Web API、前端核心主流程与后台管理页面、本地容器化部署均已落地，剩余前端测试与工具链及按需页面补齐）。
+在完整遵守《城际物流平台 V1.0》既定业务范围、OpenSpec 与 R3.1 数据库基线的前提下，完成一期信息撮合平台的开发与验证（后端业务服务与 Web API、前端核心主流程与后台管理页面、本地容器化部署均已落地，剩余前端测试与工具链及后台独立页面（成交解除审核、文件管理）补齐）。
