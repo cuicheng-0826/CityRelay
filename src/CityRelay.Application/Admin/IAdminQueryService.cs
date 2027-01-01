@@ -43,4 +43,13 @@ public interface IAdminQueryService
         long operatorUserId,
         AdminDealQueryRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 分页查询司机证件审核列表（含历史版本；支持司机姓名、手机号、证件状态与更新时间范围筛选）。
+    /// 要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    Task<AdminDriverCertificatePageDto> GetDriverCertificatesPageAsync(
+        long operatorUserId,
+        AdminDriverCertificateQueryRequest request,
+        CancellationToken cancellationToken = default);
 }

@@ -284,6 +284,41 @@ export interface PendingVehicleCertificateAuditPageDto {
   totalCount: number
 }
 
+// ===== 后台司机证件审核列表 =====
+
+export interface AdminDriverCertificateListItemDto {
+  id: number
+  certificateNo: string
+  driverId: number
+  driverNo: string
+  driverName: string
+  driverUserId: number
+  userNo: string
+  userNickname: string
+  maskedPhone: string | null
+  certificateType: number
+  hasCertificateNumber: boolean
+  frontFileId: number | null
+  backFileId: number | null
+  issueDate: string | null
+  expiryDate: string | null
+  isCurrent: boolean
+  certificateStatus: number
+  auditRemark: string | null
+  auditedByUserId: number | null
+  auditedAt: string | null
+  createdAt: string
+  updatedAt: string
+  rowVersion: string
+}
+
+export interface AdminDriverCertificatePageDto {
+  items: AdminDriverCertificateListItemDto[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+}
+
 // ===== 货源 =====
 
 export interface FreightDto {

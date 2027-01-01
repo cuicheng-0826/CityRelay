@@ -102,6 +102,24 @@ public sealed class AdminController : CityRelayControllerBase
     }
 
     /// <summary>
+    /// 分页查询司机证件审核列表（含历史版本；支持司机姓名、手机号、证件状态与更新时间范围筛选）。
+    /// 要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    [HttpGet("driver-certificates")]
+    public Task<ActionResult<AdminDriverCertificatePageDto>> GetDriverCertificates(
+        [FromQuery] AdminDriverCertificateQueryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return ExecuteAsync(() =>
+            _adminQueryService.GetDriverCertificatesPageAsync(
+                operatorUserId,
+                request,
+                cancellationToken));
+    }
+
+    /// <summary>
     /// 后台变更用户账户状态（禁用、恢复正常与代用户注销）。
     /// 要求操作人持有 RBAC_MANAGE 权限；请求须携带并发令牌 rowVersion。
     /// </summary>

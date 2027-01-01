@@ -15,6 +15,9 @@
         <el-tab-pane v-if="canDriverAudit" label="司机审核" name="driver">
           <DriverAuditPanel v-if="activeTab === 'driver'" />
         </el-tab-pane>
+        <el-tab-pane v-if="canDriverAudit" label="司机证件审核" name="driverCertificate">
+          <DriverCertificateAuditPanel v-if="activeTab === 'driverCertificate'" />
+        </el-tab-pane>
         <el-tab-pane v-if="canVehicleAudit" label="车辆证件审核" name="vehicleCertificate">
           <VehicleCertificateAuditPanel v-if="activeTab === 'vehicleCertificate'" />
         </el-tab-pane>
@@ -30,6 +33,7 @@ import { PermissionCodes } from '@/types/enums'
 import VehicleAuditPanel from './VehicleAuditPanel.vue'
 import DriverAuditPanel from './DriverAuditPanel.vue'
 import VehicleCertificateAuditPanel from './VehicleCertificateAuditPanel.vue'
+import DriverCertificateAuditPanel from './DriverCertificateAuditPanel.vue'
 
 const auth = useAuthStore()
 const activeTab = ref('')

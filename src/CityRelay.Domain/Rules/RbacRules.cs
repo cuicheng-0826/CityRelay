@@ -79,7 +79,7 @@ public static class RbacRules
             PlatformPermissionCodes.DriverAudit,
             "司机资料审核与状态处置",
             "DRIVER",
-            "审核司机资料与司机证件，执行司机禁用与恢复正常。"),
+            "审核司机资料与司机证件（通过/拒绝），查询司机证件审核列表，执行司机禁用与恢复正常。"),
         new(
             PlatformPermissionCodes.FreightAudit,
             "货源资料审核",

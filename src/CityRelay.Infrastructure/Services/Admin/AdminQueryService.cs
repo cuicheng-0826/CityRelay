@@ -37,6 +37,11 @@ public sealed class AdminQueryService : IAdminQueryService
         "id", "dealNo", "dealAmount", "dealStatus", "acceptedAt", "createdAt", "updatedAt"
     ];
 
+    private static readonly string[] DriverCertificateSortFields =
+    [
+        "id", "driverNo", "driverName", "certificateType", "certificateStatus", "updatedAt", "createdAt"
+    ];
+
     private readonly CityRelayDbContext _dbContext;
     private readonly AuditLogWriter _auditLogWriter;
     private readonly SecurityCryptoService _crypto;
@@ -515,6 +520,188 @@ public sealed class AdminQueryService : IAdminQueryService
         };
     }
 
+    public async Task<AdminDriverCertificatePageDto> GetDriverCertificatesPageAsync(
+        long operatorUserId,
+        AdminDriverCertificateQueryRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        ValidatePaging(request.PageNumber, request.PageSize);
+        ValidateOptionalEnum(request.CertificateStatus);
+        var (sortField, descending) = ResolveSort(
+            request.SortBy,
+            request.SortOrder,
+            DriverCertificateSortFields,
+            "id");
+
+        await EnsureQueryPermissionAsync(
+            operatorUserId,
+            PlatformPermissionCodes.DriverAudit,
+            AuditLogCodes.Modules.Driver,
+            AuditLogCodes.ResourceTypes.Driver,
+            "无权查询司机证件审核列表。",
+            "无权查询司机证件审核列表（缺少 DRIVER_AUDIT 权限），已拒绝。",
+            cancellationToken);
+
+        var query =
+            from certificate in _dbContext.DriverCertificates.AsNoTracking()
+            join driver in _dbContext.Drivers.AsNoTracking()
+                on certificate.DriverId equals driver.Id
+            join user in _dbContext.Users.AsNoTracking()
+                on driver.UserId equals user.Id
+            select new DriverCertificateProjection
+            {
+                Certificate = certificate,
+                DriverNo = driver.DriverNo,
+                DriverName = driver.DriverName,
+                DriverUserId = driver.UserId,
+                UserNo = user.UserNo,
+                UserNickname = user.Nickname
+            };
+
+        var driverName = NormalizeKeyword(request.DriverName);
+        if (driverName is not null)
+        {
+            query = query.Where(x => x.DriverName.Contains(driverName));
+        }
+
+        var phone = NormalizeKeyword(request.Phone);
+        if (phone is not null)
+        {
+            // 登录身份原值以密文保存，仅支持按完整号码计算 HMAC 摘要后精确检索。
+            var phoneHash = ComputeIdentityHash(phone);
+
+            if (phoneHash is null)
+            {
+                // 关键字不满足手机号格式时直接返回空集。
+                return new AdminDriverCertificatePageDto
+                {
+                    PageNumber = request.PageNumber,
+                    PageSize = request.PageSize,
+                    TotalCount = 0
+                };
+            }
+
+            query = query.Where(x => _dbContext.UserIdentities
+                .Any(i => i.UserId == x.DriverUserId
+                    && i.IdentityValueHash == phoneHash));
+        }
+
+        if (request.CertificateStatus.HasValue)
+        {
+            var status = request.CertificateStatus.Value;
+            query = query.Where(x => x.Certificate.CertificateStatus == status);
+        }
+
+        if (request.UpdatedFrom.HasValue)
+        {
+            var from = request.UpdatedFrom.Value;
+            query = query.Where(x => x.Certificate.UpdatedAt >= from);
+        }
+
+        if (request.UpdatedTo.HasValue)
+        {
+            var to = request.UpdatedTo.Value;
+            query = query.Where(x => x.Certificate.UpdatedAt <= to);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var ordered = ApplyDriverCertificateSort(query, sortField, descending);
+
+        var rows = await ordered
+            .Skip((request.PageNumber - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .Select(x => new
+            {
+                x.Certificate.Id,
+                x.Certificate.CertificateNo,
+                x.Certificate.DriverId,
+                x.DriverNo,
+                x.DriverName,
+                x.DriverUserId,
+                x.UserNo,
+                x.UserNickname,
+                x.Certificate.CertificateType,
+                HasCertificateNumber = x.Certificate.CertificateNumberCiphertext != null,
+                x.Certificate.FrontFileId,
+                x.Certificate.BackFileId,
+                x.Certificate.IssueDate,
+                x.Certificate.ExpiryDate,
+                x.Certificate.IsCurrent,
+                x.Certificate.CertificateStatus,
+                x.Certificate.AuditRemark,
+                x.Certificate.AuditedByUserId,
+                x.Certificate.AuditedAt,
+                x.Certificate.CreatedAt,
+                x.Certificate.UpdatedAt,
+                x.Certificate.RowVersion
+            })
+            .ToListAsync(cancellationToken);
+
+        // 批量脱敏所属用户手机号（仅 PHONE 身份）。
+        var userIds = rows.Select(x => x.DriverUserId).Distinct().ToList();
+
+        var phoneByUser = new Dictionary<long, string>();
+        var phoneIdentities = await _dbContext.UserIdentities
+            .AsNoTracking()
+            .Where(x => userIds.Contains(x.UserId)
+                && x.ProviderCode == "PHONE"
+                && x.IdentityValueCiphertext != null)
+            .OrderBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var identity in phoneIdentities)
+        {
+            if (!phoneByUser.ContainsKey(identity.UserId))
+            {
+                phoneByUser[identity.UserId] = MaskIdentityValue(
+                    identity.ProviderCode,
+                    identity.IdentityValueCiphertext);
+            }
+        }
+
+        var items = rows
+            .Select(x => new AdminDriverCertificateListItemDto
+            {
+                Id = x.Id,
+                CertificateNo = x.CertificateNo,
+                DriverId = x.DriverId,
+                DriverNo = x.DriverNo,
+                DriverName = x.DriverName,
+                DriverUserId = x.DriverUserId,
+                UserNo = x.UserNo,
+                UserNickname = x.UserNickname,
+                MaskedPhone = phoneByUser.TryGetValue(x.DriverUserId, out var masked)
+                    ? masked
+                    : null,
+                CertificateType = x.CertificateType,
+                HasCertificateNumber = x.HasCertificateNumber,
+                FrontFileId = x.FrontFileId,
+                BackFileId = x.BackFileId,
+                IssueDate = x.IssueDate,
+                ExpiryDate = x.ExpiryDate,
+                IsCurrent = x.IsCurrent,
+                CertificateStatus = x.CertificateStatus,
+                AuditRemark = x.AuditRemark,
+                AuditedByUserId = x.AuditedByUserId,
+                AuditedAt = x.AuditedAt,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt,
+                RowVersion = x.RowVersion
+            })
+            .ToList();
+
+        return new AdminDriverCertificatePageDto
+        {
+            Items = items,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
+
     private async Task EnsureQueryPermissionAsync(
         long operatorUserId,
         string permissionCode,
@@ -734,6 +921,37 @@ public sealed class AdminQueryService : IAdminQueryService
         };
     }
 
+    private static IOrderedQueryable<DriverCertificateProjection> ApplyDriverCertificateSort(
+        IQueryable<DriverCertificateProjection> query,
+        string sortField,
+        bool descending)
+    {
+        return sortField switch
+        {
+            "driverNo" => descending
+                ? query.OrderByDescending(x => x.DriverNo).ThenByDescending(x => x.Certificate.Id)
+                : query.OrderBy(x => x.DriverNo).ThenBy(x => x.Certificate.Id),
+            "driverName" => descending
+                ? query.OrderByDescending(x => x.DriverName).ThenByDescending(x => x.Certificate.Id)
+                : query.OrderBy(x => x.DriverName).ThenBy(x => x.Certificate.Id),
+            "certificateType" => descending
+                ? query.OrderByDescending(x => x.Certificate.CertificateType).ThenByDescending(x => x.Certificate.Id)
+                : query.OrderBy(x => x.Certificate.CertificateType).ThenBy(x => x.Certificate.Id),
+            "certificateStatus" => descending
+                ? query.OrderByDescending(x => x.Certificate.CertificateStatus).ThenByDescending(x => x.Certificate.Id)
+                : query.OrderBy(x => x.Certificate.CertificateStatus).ThenBy(x => x.Certificate.Id),
+            "updatedAt" => descending
+                ? query.OrderByDescending(x => x.Certificate.UpdatedAt).ThenByDescending(x => x.Certificate.Id)
+                : query.OrderBy(x => x.Certificate.UpdatedAt).ThenBy(x => x.Certificate.Id),
+            "createdAt" => descending
+                ? query.OrderByDescending(x => x.Certificate.CreatedAt).ThenByDescending(x => x.Certificate.Id)
+                : query.OrderBy(x => x.Certificate.CreatedAt).ThenBy(x => x.Certificate.Id),
+            _ => descending
+                ? query.OrderByDescending(x => x.Certificate.Id)
+                : query.OrderBy(x => x.Certificate.Id)
+        };
+    }
+
     private byte[]? ComputeIdentityHash(string keyword)
     {
         try
@@ -802,6 +1020,24 @@ public sealed class AdminQueryService : IAdminQueryService
     private sealed class DriverProjection
     {
         public Driver Driver { get; set; } = null!;
+
+        public string UserNo { get; set; } = string.Empty;
+
+        public string UserNickname { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 司机证件审核列表查询的中间投影（与 EF 查询形状一致，供排序方法复用）。
+    /// </summary>
+    private sealed class DriverCertificateProjection
+    {
+        public DriverCertificate Certificate { get; set; } = null!;
+
+        public string DriverNo { get; set; } = string.Empty;
+
+        public string DriverName { get; set; } = string.Empty;
+
+        public long DriverUserId { get; set; }
 
         public string UserNo { get; set; } = string.Empty;
 

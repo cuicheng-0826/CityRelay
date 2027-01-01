@@ -387,6 +387,150 @@ public sealed class AdminDriverCertificateDto
 }
 
 /// <summary>
+/// 后台司机证件审核列表查询请求。
+/// </summary>
+public sealed class AdminDriverCertificateQueryRequest
+{
+    /// <summary>
+    /// 页码，从 1 开始。
+    /// </summary>
+    public int PageNumber { get; init; } = 1;
+
+    /// <summary>
+    /// 每页数量，1 至 100。
+    /// </summary>
+    public int PageSize { get; init; } = 20;
+
+    /// <summary>
+    /// 司机姓名（模糊匹配）。
+    /// </summary>
+    public string? DriverName { get; init; }
+
+    /// <summary>
+    /// 手机号（登录身份密文保存，仅支持按完整号码精确匹配）。
+    /// </summary>
+    public string? Phone { get; init; }
+
+    /// <summary>
+    /// 证件审核状态筛选：1 未提交、2 待审核、3 已通过、4 已拒绝、5 已过期。
+    /// 未指定时返回全部状态。
+    /// </summary>
+    public DriverCertificateStatus? CertificateStatus { get; init; }
+
+    /// <summary>
+    /// 时间范围起点（含），按证件更新时间（提交/审核动作时间）过滤。
+    /// </summary>
+    public DateTime? UpdatedFrom { get; init; }
+
+    /// <summary>
+    /// 时间范围终点（含），按证件更新时间（提交/审核动作时间）过滤。
+    /// </summary>
+    public DateTime? UpdatedTo { get; init; }
+
+    /// <summary>
+    /// 排序字段：id、driverNo、driverName、certificateType、certificateStatus、updatedAt、createdAt。
+    /// 未指定时默认按 id 倒序。
+    /// </summary>
+    public string? SortBy { get; init; }
+
+    /// <summary>
+    /// 排序方向：asc 或 desc，默认 desc。
+    /// </summary>
+    public string? SortOrder { get; init; }
+}
+
+/// <summary>
+/// 后台司机证件审核列表项（含司机与所属用户摘要；不含证件号码明文、密文与摘要）。
+/// </summary>
+public sealed class AdminDriverCertificateListItemDto
+{
+    public long Id { get; init; }
+
+    public string CertificateNo { get; init; } = string.Empty;
+
+    public long DriverId { get; init; }
+
+    public string DriverNo { get; init; } = string.Empty;
+
+    public string DriverName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 司机所属用户 ID。
+    /// </summary>
+    public long DriverUserId { get; init; }
+
+    public string UserNo { get; init; } = string.Empty;
+
+    public string UserNickname { get; init; } = string.Empty;
+
+    /// <summary>
+    /// 所属用户手机号（脱敏展示，如 138****8000；未登记时为 null）。
+    /// </summary>
+    public string? MaskedPhone { get; init; }
+
+    /// <summary>
+    /// 证件类型：1 身份证、2 驾驶证、3 从业资格证。
+    /// </summary>
+    public DriverCertificateType CertificateType { get; init; }
+
+    /// <summary>
+    /// 是否已设置证件号码。
+    /// </summary>
+    public bool HasCertificateNumber { get; init; }
+
+    public long? FrontFileId { get; init; }
+
+    public long? BackFileId { get; init; }
+
+    public DateOnly? IssueDate { get; init; }
+
+    public DateOnly? ExpiryDate { get; init; }
+
+    /// <summary>
+    /// 是否为当前版本。
+    /// </summary>
+    public bool IsCurrent { get; init; }
+
+    /// <summary>
+    /// 证件审核状态：1 未提交、2 待审核、3 已通过、4 已拒绝、5 已过期。
+    /// </summary>
+    public DriverCertificateStatus CertificateStatus { get; init; }
+
+    /// <summary>
+    /// 最近审核意见（证件行仅保留最近一条审核信息）。
+    /// </summary>
+    public string? AuditRemark { get; init; }
+
+    public long? AuditedByUserId { get; init; }
+
+    public DateTime? AuditedAt { get; init; }
+
+    public DateTime CreatedAt { get; init; }
+
+    public DateTime UpdatedAt { get; init; }
+
+    /// <summary>
+    /// 并发令牌；审核通过/拒绝请求须原样回传。
+    /// </summary>
+    public byte[] RowVersion { get; init; } = [];
+}
+
+/// <summary>
+/// 后台司机证件审核列表分页结果。
+/// </summary>
+public sealed class AdminDriverCertificatePageDto
+{
+    public IReadOnlyList<AdminDriverCertificateListItemDto> Items { get; init; }
+        = Array.Empty<AdminDriverCertificateListItemDto>();
+
+    public int PageNumber { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int TotalCount { get; init; }
+}
+
+/// <summary>
 /// 后台司机详情（司机档案、所属用户摘要与关联证件列表）。
 /// </summary>
 public sealed class AdminDriverDetailDto

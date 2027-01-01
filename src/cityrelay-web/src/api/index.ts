@@ -2,6 +2,7 @@ import { get, post, put, del } from './http'
 import type {
   AdminDealPageDto,
   AdminDriverDetailDto,
+  AdminDriverCertificatePageDto,
   AdminDriverPageDto,
   AdminUserPageDto,
   AuditLogPageDto,
@@ -191,6 +192,21 @@ export function submitDriverCertificateAuditApi(
   return post<void>(`/api/driver-certificates/${certificateId}/audit`, undefined, {
     params: { rowVersion }
   })
+}
+
+// 后台司机证件审核（要求 DRIVER_AUDIT 权限）。
+export function approveDriverCertificateAuditApi(
+  certificateId: number,
+  payload: ReviewRequest
+): Promise<void> {
+  return post<void>(`/api/driver-certificates/${certificateId}/approve`, payload)
+}
+
+export function rejectDriverCertificateAuditApi(
+  certificateId: number,
+  payload: ReviewRequest
+): Promise<void> {
+  return post<void>(`/api/driver-certificates/${certificateId}/reject`, payload)
 }
 
 export function getDriverCertificateApi(certificateId: number): Promise<DriverCertificateDto> {
@@ -743,6 +759,30 @@ export function getAdminDriversApi(params: {
 
 export function getAdminDriverDetailApi(driverId: number): Promise<AdminDriverDetailDto> {
   return get<AdminDriverDetailDto>(`/api/admin/drivers/${driverId}`)
+}
+
+export function getAdminDriverCertificatesApi(params: {
+  pageNumber: number
+  pageSize: number
+  driverName?: string
+  phone?: string
+  certificateStatus?: number | null
+  updatedFrom?: string | null
+  updatedTo?: string | null
+  sortBy?: string
+  sortOrder?: string
+}): Promise<AdminDriverCertificatePageDto> {
+  return get<AdminDriverCertificatePageDto>('/api/admin/driver-certificates', {
+    pageNumber: params.pageNumber,
+    pageSize: params.pageSize,
+    driverName: params.driverName || undefined,
+    phone: params.phone || undefined,
+    certificateStatus: params.certificateStatus ?? undefined,
+    updatedFrom: params.updatedFrom || undefined,
+    updatedTo: params.updatedTo || undefined,
+    sortBy: params.sortBy || undefined,
+    sortOrder: params.sortOrder || undefined
+  })
 }
 
 export function changeUserStatusApi(
