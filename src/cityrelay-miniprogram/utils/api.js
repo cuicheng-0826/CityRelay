@@ -50,6 +50,32 @@ function updateProfileApi(data) {
   return request({ path: '/api/users/me', method: 'PUT', data })
 }
 
+// 本人已绑定的登录身份（不含敏感身份值）。
+function getUserIdentitiesApi() {
+  return request({ path: '/api/users/me/identities' })
+}
+
+// 注销本人账户。
+function deactivateAccountApi() {
+  return request({ path: '/api/users/me/deactivate', method: 'POST' })
+}
+
+// ===== 文件 =====
+
+// 本人上传文件列表（分类/状态筛选，仅本人数据）。
+function getFilesApi(query) {
+  const q = query || {}
+  const data = { pageNumber: q.pageNumber || 1, pageSize: q.pageSize || 20 }
+  if (q.category != null) data.category = q.category
+  if (q.status != null) data.status = q.status
+  return request({ path: '/api/files', data })
+}
+
+// 逻辑删除本人文件（存在业务引用时后端拒绝）。
+function deleteFileApi(fileId) {
+  return request({ path: '/api/files/' + fileId, method: 'DELETE' })
+}
+
 // ===== 货源 =====
 
 // 司机浏览可报价货源（需登录）。
@@ -214,6 +240,19 @@ function getDriverQualificationApi() {
   return request({ path: '/api/drivers/qualification' })
 }
 
+// 司机本人注销档案（自助注销允许）。
+function deactivateDriverApi(driverId, rowVersion) {
+  return request({
+    path: '/api/drivers/' + driverId + '/status?targetStatus=3&rowVersion=' + encodeURIComponent(rowVersion),
+    method: 'PUT'
+  })
+}
+
+// 提交司机资料审核。
+function submitDriverAuditApi(driverId, rowVersion) {
+  return request({ path: '/api/driver-audits/' + driverId + '/submit', method: 'POST', data: { rowVersion } })
+}
+
 // ===== 车辆 =====
 
 function getMyVehiclesApi(pageIndex) {
@@ -277,6 +316,10 @@ module.exports = {
   logoutApi,
   getProfileApi,
   updateProfileApi,
+  getUserIdentitiesApi,
+  deactivateAccountApi,
+  getFilesApi,
+  deleteFileApi,
   browseFreightsApi,
   getFreightDetailApi,
   createFreightApi,
@@ -308,6 +351,8 @@ module.exports = {
   createDriverApi,
   updateDriverApi,
   getDriverQualificationApi,
+  deactivateDriverApi,
+  submitDriverAuditApi,
   getMyVehiclesApi,
   getVehicleDetailApi,
   createVehicleApi,

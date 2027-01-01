@@ -1,0 +1,85 @@
+<view class="page">
+  <view class="state-box" wx:if="{{!isLoggedIn}}">
+    <view class="state-title">登录后申请成为司机</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'loading'}}">
+    <view class="state-title">正在载入申请进度…</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <view class="state-title">载入失败</view>
+    <button class="btn-plain retry-btn" bindtap="refresh">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="intro-card">
+      <view class="intro-title">申请成为司机</view>
+      <view class="intro-desc">一步总览 · 完善基本档案 → 提交证件核验 → 绑定可用车辆</view>
+    </view>
+
+    <!-- 三步状态条 -->
+    <view class="card">
+      <view class="step-bar">
+        <view class="step" wx:for="{{steps}}" wx:key="num" data-path="{{item.path}}" bindtap="goStep">
+          <view class="step-dot {{item.statusType === 'done' ? 'step-done' : item.statusType === 'auditing' ? 'step-auditing' : 'step-pending'}}">
+            {{item.statusType === 'done' ? '✓' : item.num}}
+          </view>
+          <view class="step-title">{{item.title}}</view>
+          <view class="step-status">{{item.statusText}}</view>
+        </view>
+      </view>
+
+      <view class="step-detail" wx:for="{{steps}}" wx:key="num" data-path="{{item.path}}" bindtap="goStep">
+        <view class="step-detail-head">
+          <text class="step-detail-title">{{item.num}}. {{item.title}}</text>
+          <text class="tag {{item.statusType === 'done' ? 'tag-green' : item.statusType === 'auditing' ? 'tag-orange' : 'tag-gray'}}">{{item.statusText}}</text>
+        </view>
+        <view class="text-secondary step-detail-desc">{{item.desc}}</view>
+        <view class="step-link" wx:if="{{item.path}}">前往维护 →</view>
+      </view>
+    </view>
+
+    <!-- 基本档案摘要 -->
+    <view class="card">
+      <view class="section-title">基本档案</view>
+      <view class="kv-row"><text class="kv-label">司机姓名</text><text class="kv-value">{{driverName || '未建立档案'}}</text></view>
+      <view class="kv-row"><text class="kv-label">手机号码</text><text class="kv-value">{{phoneBoundText}}</text></view>
+      <view class="kv-row" wx:if="{{driver}}"><text class="kv-label">资料审核</text><text class="kv-value">{{auditLabel}}</text></view>
+    </view>
+
+    <!-- 必备证件状态 -->
+    <view class="card" wx:if="{{driver}}">
+      <view class="section-title">必备证件上传</view>
+      <view class="cert-row" wx:for="{{certificateRows}}" wx:key="type" bindtap="goCertificates">
+        <text class="cert-name">{{item.typeLabel}}</text>
+        <text class="tag {{item.statusValue === 3 ? 'tag-green' : item.statusValue === 2 ? 'tag-orange' : 'tag-gray'}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="notice-bar notice-warning" wx:if="{{certificateRows.length > 0}}">证件审核由平台处理，审核通过前无法报价</view>
+    </view>
+
+    <!-- 绑定车辆 -->
+    <view class="card" wx:if="{{driver}}">
+      <view class="section-title">绑定准运车辆</view>
+      <view class="kv-row"><text class="kv-label">当前车辆</text><text class="kv-value">{{vehicleSummary}}</text></view>
+      <view class="kv-row" wx:if="{{vehicleAuditLabel}}"><text class="kv-label">车辆审核</text><text class="kv-value">{{vehicleAuditLabel}}</text></view>
+      <button class="btn-plain more-btn" bindtap="goVehicles">管理绑定车辆</button>
+    </view>
+
+    <!-- 协议与提交 -->
+    <view class="card" wx:if="{{driver}}">
+      <checkbox-group bindchange="onAgreementChange">
+        <label class="agreement">
+          <checkbox value="agree" checked="{{agreed}}" color="#1f6feb" />
+          <text class="agreement-text">我已阅读并同意《司机入驻与城际撮合服务协议》</text>
+        </label>
+      </checkbox-group>
+
+      <button class="btn-primary submit-btn" loading="{{submitting}}" disabled="{{!canSubmit}}" bindtap="submitApply">
+        {{driver.auditStatus === 2 ? '资料审核中' : driver.auditStatus === 3 ? '司机资料已通过审核' : '提交申请并等待审核'}}
+      </button>
+      <button class="btn-plain cancel-btn" bindtap="goBack">暂不申请</button>
+    </view>
+  </block>
+</view>

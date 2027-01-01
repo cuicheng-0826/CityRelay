@@ -1,0 +1,74 @@
+/* 账户与资质设置 */
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #eef1f6;
+}
+
+.setting-row:last-of-type {
+  border-bottom: none;
+}
+
+.setting-label {
+  font-size: 26rpx;
+  color: #4a5568;
+  flex-shrink: 0;
+}
+
+.setting-value {
+  font-size: 24rpx;
+  color: #7a869a;
+  text-align: right;
+  flex: 1;
+}
+
+.setting-input {
+  flex: 1;
+  font-size: 26rpx;
+  color: #1c2438;
+  text-align: right;
+}
+
+.setting-right {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.avatar-mini {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+}
+
+.setting-link {
+  font-size: 24rpx;
+  color: #1f6feb;
+}
+
+.danger-row {
+  align-items: center;
+}
+
+.setting-danger {
+  font-size: 26rpx;
+  color: #e34d59;
+}
+
+.setting-hint {
+  font-size: 22rpx;
+  color: #e34d59;
+  opacity: 0.85;
+}
+
+.submit-btn {
+  margin-top: 24rpx;
+}
+
+.logout-btn {
+  margin-top: 16rpx;
+}

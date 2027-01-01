@@ -1,0 +1,287 @@
+/* 司机工作台 */
+
+.driver-hero {
+  background: linear-gradient(135deg, #1f6feb, #3b8bf5);
+  color: #fff;
+  padding: 28rpx 28rpx 24rpx;
+  border-radius: 0 0 24rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.hero-name-row {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+
+.avatar {
+  width: 76rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.hero-identity {
+  flex: 1;
+}
+
+.hero-name {
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.hero-sub {
+  font-size: 22rpx;
+  opacity: 0.85;
+  margin-top: 6rpx;
+}
+
+.hero-vehicle {
+  font-size: 26rpx;
+  margin-top: 18rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 10rpx;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+
+.hero-badge {
+  font-size: 22rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 20rpx;
+}
+
+.hero-hint {
+  font-size: 20rpx;
+  opacity: 0.75;
+  margin-top: 12rpx;
+}
+
+.stats-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx 16rpx 18rpx;
+  margin-bottom: 20rpx;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+}
+
+.stat-cell {
+  flex: 1;
+  text-align: center;
+  border-right: 1rpx solid #e8edf5;
+}
+
+.stat-cell:last-child {
+  border-right: none;
+}
+
+.stat-num {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #1c2438;
+  line-height: 1.2;
+}
+
+.stat-label {
+  font-size: 22rpx;
+  color: #7a869a;
+  margin-top: 6rpx;
+}
+
+.stats-note {
+  font-size: 20rpx;
+  color: #99a4b5;
+  text-align: center;
+  margin-top: 14rpx;
+}
+
+.quick-grid {
+  display: flex;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 20rpx 0;
+  margin-bottom: 20rpx;
+}
+
+.quick-item {
+  flex: 1;
+  text-align: center;
+}
+
+.quick-icon {
+  width: 64rpx;
+  height: 64rpx;
+  line-height: 64rpx;
+  margin: 0 auto;
+  border-radius: 18rpx;
+  background: #eaf2ff;
+  color: #1f6feb;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.quick-text {
+  font-size: 22rpx;
+  color: #4a5568;
+  margin-top: 10rpx;
+}
+
+.check-item {
+  border-top: 1rpx solid #eef1f6;
+  padding: 18rpx 0 6rpx;
+}
+
+.check-item:first-of-type {
+  border-top: none;
+}
+
+.check-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.check-icon {
+  width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  text-align: center;
+  border-radius: 50%;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #fff;
+}
+
+.check-pass {
+  background: #22a06b;
+}
+
+.check-fail {
+  background: #e8890c;
+}
+
+.check-name {
+  flex: 1;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1c2438;
+}
+
+.check-msg,
+.check-guidance {
+  font-size: 24rpx;
+  color: #7a869a;
+  margin-top: 10rpx;
+  line-height: 1.5;
+}
+
+.check-guidance {
+  color: #d47b00;
+}
+
+.check-link {
+  font-size: 24rpx;
+  color: #1f6feb;
+  margin-top: 10rpx;
+}
+
+.vehicle-card {
+  border: 1rpx solid #e8edf5;
+  border-radius: 12rpx;
+  padding: 18rpx 20rpx;
+  margin-top: 16rpx;
+}
+
+.vehicle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vehicle-plate {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1c2438;
+}
+
+.vehicle-meta {
+  font-size: 24rpx;
+  margin-top: 10rpx;
+}
+
+.vehicle-actions {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 18rpx;
+}
+
+.action-btn {
+  margin: 0;
+}
+
+.freight-card {
+  border: 1rpx solid #e8edf5;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  margin-top: 18rpx;
+}
+
+.freight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.route-line {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f6feb;
+  margin: 12rpx 0;
+}
+
+.kv-row {
+  display: flex;
+  font-size: 24rpx;
+  margin-top: 8rpx;
+}
+
+.kv-label {
+  width: 140rpx;
+  color: #7a869a;
+}
+
+.kv-value {
+  flex: 1;
+  color: #1c2438;
+}
+
+.kv-value.amount {
+  color: #e34d59;
+  font-weight: 700;
+}
+
+.card-link {
+  font-size: 24rpx;
+  color: #1f6feb;
+  margin-top: 12rpx;
+  text-align: right;
+}
+
+.more-btn {
+  margin-top: 20rpx;
+}

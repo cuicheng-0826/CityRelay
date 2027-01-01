@@ -21,7 +21,7 @@ Page({
       // 已登录用户访问首页：进入当前身份对应端首页。
       const driverAvailable = role.getDriverAvailable()
       const target = role.getRole() === 'driver' && driverAvailable !== false
-        ? '/pages/index/index'
+        ? '/pages/driver/home'
         : '/pages/shipper/home'
       wx.redirectTo({ url: target })
       return
@@ -35,7 +35,7 @@ Page({
   loadHotFreights() {
     this.setData({ hotState: 'loading' })
     request({
-      path: '/api/freights/browse',
+      path: '/api/freight-browse',
       method: 'GET',
       data: { pageIndex: 1, pageSize: HOT_PAGE_SIZE },
       silent: true

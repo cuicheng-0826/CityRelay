@@ -1,0 +1,152 @@
+/* 申请成为司机 */
+
+.intro-card {
+  background: linear-gradient(135deg, #1f6feb, #3b8bf5);
+  color: #fff;
+  padding: 32rpx 28rpx;
+  border-radius: 0 0 24rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.intro-title {
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.intro-desc {
+  font-size: 24rpx;
+  opacity: 0.88;
+  margin-top: 10rpx;
+}
+
+.step-bar {
+  display: flex;
+  padding: 12rpx 0 24rpx;
+  border-bottom: 1rpx solid #eef1f6;
+}
+
+.step {
+  flex: 1;
+  text-align: center;
+}
+
+.step-dot {
+  width: 48rpx;
+  height: 48rpx;
+  line-height: 48rpx;
+  margin: 0 auto;
+  border-radius: 50%;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #fff;
+}
+
+.step-done {
+  background: #22a06b;
+}
+
+.step-auditing {
+  background: #e8890c;
+}
+
+.step-pending {
+  background: #b8c2d1;
+}
+
+.step-title {
+  font-size: 24rpx;
+  color: #1c2438;
+  margin-top: 10rpx;
+}
+
+.step-status {
+  font-size: 20rpx;
+  color: #7a869a;
+  margin-top: 4rpx;
+}
+
+.step-detail {
+  border-bottom: 1rpx solid #eef1f6;
+  padding: 20rpx 0 6rpx;
+}
+
+.step-detail:last-child {
+  border-bottom: none;
+}
+
+.step-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.step-detail-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1c2438;
+}
+
+.step-detail-desc {
+  font-size: 24rpx;
+  margin-top: 8rpx;
+}
+
+.step-link {
+  font-size: 24rpx;
+  color: #1f6feb;
+  margin-top: 10rpx;
+}
+
+.kv-row {
+  display: flex;
+  font-size: 26rpx;
+  margin-top: 14rpx;
+}
+
+.kv-label {
+  width: 160rpx;
+  color: #7a869a;
+}
+
+.kv-value {
+  flex: 1;
+  color: #1c2438;
+}
+
+.cert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #eef1f6;
+}
+
+.cert-name {
+  font-size: 26rpx;
+  color: #1c2438;
+}
+
+.more-btn {
+  margin-top: 18rpx;
+}
+
+.agreement {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  font-size: 24rpx;
+  color: #4a5568;
+  line-height: 1.5;
+}
+
+.agreement-text {
+  flex: 1;
+}
+
+.submit-btn {
+  margin-top: 24rpx;
+}
+
+.cancel-btn {
+  margin-top: 16rpx;
+}

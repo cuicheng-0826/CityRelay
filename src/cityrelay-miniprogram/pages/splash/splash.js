@@ -22,9 +22,9 @@ Page({
     if (loggedIn) {
       const currentRole = role.getRole()
       const driverAvailable = role.getDriverAvailable()
-      // 司机端首页 = 货源大厅（Tab 1）；货主端首页 = 发货（Tab 1，货主工作台）。
+      // 司机端首页 = 司机工作台（Tab 1）；货主端首页 = 发货（Tab 1，货主工作台）。
       if (currentRole === 'driver' && driverAvailable !== false) {
-        target = '/pages/index/index'
+        target = '/pages/driver/home'
       } else {
         target = '/pages/shipper/home'
       }

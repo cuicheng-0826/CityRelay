@@ -11,11 +11,15 @@
     "pages/freight/mine",
     "pages/deal/mine",
     "pages/deal/detail",
+    "pages/driver/home",
+    "pages/driver/apply",
     "pages/driver/profile",
     "pages/driver/certificates",
     "pages/vehicle/list",
     "pages/vehicle/edit",
-    "pages/vehicle/certificates"
+    "pages/vehicle/certificates",
+    "pages/account/settings",
+    "pages/file/list"
   ],
   "window": {
     "navigationBarTitleText": "城际物流",

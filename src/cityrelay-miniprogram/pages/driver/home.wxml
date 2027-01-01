@@ -1,0 +1,146 @@
+<view class="page has-tabbar">
+  <!-- 未登录 -->
+  <view class="state-box" wx:if="{{!isLoggedIn}}">
+    <view class="state-title">登录后进入司机工作台</view>
+    <view class="text-hint">查看资质自检、绑定车辆与可报价货源</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <!-- 未建立司机档案（身份回落货主端） -->
+  <block wx:elif="{{viewState === 'no-driver'}}">
+    <view class="state-box">
+      <view class="state-title">尚未建立司机档案</view>
+      <view class="text-hint">请创建司机档案并提交证件与车辆资料，审核通过后方可报价</view>
+      <button class="btn-primary login-btn" bindtap="goDriverProfile">申请成为司机</button>
+    </view>
+  </block>
+
+  <block wx:elif="{{viewState === 'loading'}}">
+    <view class="state-box"><view class="state-title">正在载入司机工作台…</view></view>
+  </block>
+
+  <block wx:elif="{{viewState === 'error'}}">
+    <view class="state-box">
+      <view class="state-title">工作台载入失败</view>
+      <button class="btn-plain retry-btn" bindtap="handleRetry">重新加载</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <!-- 司机头部 -->
+    <view class="driver-hero">
+      <view class="hero-name-row">
+        <view class="avatar">司</view>
+        <view class="hero-identity">
+          <view class="hero-name">{{driverName}}</view>
+          <view class="hero-sub">个人司机 | 司机编号：{{driverNo}}</view>
+        </view>
+      </view>
+      <view class="hero-vehicle">{{vehicleSummary}}</view>
+      <view class="hero-badges">
+        <text class="hero-badge {{qualificationBadgeClass}}">{{qualificationBadge}}</text>
+        <text class="hero-badge {{acceptClass}}">接单状态：{{acceptText}}</text>
+      </view>
+      <view class="hero-hint">接单状态由平台管理，司机端不可自助切换</view>
+    </view>
+
+    <!-- 统计 -->
+    <view class="stats-card">
+      <view class="stats-row">
+        <view class="stat-cell">
+          <view class="stat-num">{{stats.visibleFreights}}</view>
+          <view class="stat-label">可看货源</view>
+        </view>
+        <view class="stat-cell">
+          <view class="stat-num">{{stats.quotations}}</view>
+          <view class="stat-label">已报价</view>
+        </view>
+        <view class="stat-cell">
+          <view class="stat-num">{{stats.todayDeals}}</view>
+          <view class="stat-label">今日撮合</view>
+        </view>
+      </view>
+      <view class="stats-note">「已报价」待我的报价页上线后展示</view>
+    </view>
+
+    <!-- 快捷入口 -->
+    <view class="quick-grid">
+      <view class="quick-item" bindtap="goHall">
+        <view class="quick-icon">货</view>
+        <view class="quick-text">货源大厅</view>
+      </view>
+      <view class="quick-item" bindtap="goQuotes">
+        <view class="quick-icon">报</view>
+        <view class="quick-text">我的报价</view>
+      </view>
+      <view class="quick-item" bindtap="goDeals">
+        <view class="quick-icon">单</view>
+        <view class="quick-text">成交记录</view>
+      </view>
+      <view class="quick-item" bindtap="goCertificates">
+        <view class="quick-icon">证</view>
+        <view class="quick-text">证件管理</view>
+      </view>
+    </view>
+
+    <!-- 30 天内到期证件提醒（非阻断） -->
+    <view class="notice-bar notice-warning" wx:if="{{expiringCertificates.length > 0}}">
+      <view>30 天内即将到期的证件：</view>
+      <view wx:for="{{expiringCertificates}}" wx:key="*this">{{item}}</view>
+    </view>
+
+    <!-- 资质自检清单 -->
+    <view class="card">
+      <view class="section-title">资质自检清单</view>
+      <view class="empty-hint" wx:if="{{checks.length === 0}}">暂无资格判定数据</view>
+      <view class="check-item" wx:for="{{checks}}" wx:key="code">
+        <view class="check-head">
+          <text class="check-icon {{item.passed ? 'check-pass' : 'check-fail'}}">{{item.passed ? '✓' : '!'}}</text>
+          <text class="check-name">{{item.name}}</text>
+          <text class="tag {{item.passed ? 'tag-green' : 'tag-orange'}}">{{item.passed ? '已通过' : '待完善'}}</text>
+        </view>
+        <view class="check-msg" wx:if="{{item.message}}">{{item.message}}</view>
+        <view class="check-guidance" wx:if="{{item.guidance}}">{{item.guidance}}</view>
+        <view class="check-link" wx:if="{{!item.passed && item.targetPath}}" data-path="{{item.targetPath}}" bindtap="goCheckTarget">{{item.targetText}} →</view>
+      </view>
+    </view>
+
+    <!-- 绑定车辆管理 -->
+    <view class="card">
+      <view class="section-title">绑定车辆管理</view>
+      <view class="empty-hint" wx:if="{{vehicles.length === 0}}">暂未绑定可用车辆，请新增车辆并完善车辆证件</view>
+      <view class="vehicle-card" wx:for="{{vehicles}}" wx:key="id">
+        <view class="vehicle-top">
+          <text class="vehicle-plate">{{item.plateNumber}}</text>
+          <text class="tag tag-blue">{{item.auditLabel}}</text>
+        </view>
+        <view class="text-secondary vehicle-meta">{{item.vehicleTypeLabel}} · {{item.lengthLabel}} · 载重 {{item.loadWeight}}</view>
+      </view>
+      <view class="vehicle-actions">
+        <button class="btn-primary action-btn" size="mini" bindtap="goVehicleEdit">新增车辆</button>
+        <button class="btn-plain action-btn" size="mini" bindtap="goVehicleList">管理车辆</button>
+      </view>
+    </view>
+
+    <!-- 推荐货源 -->
+    <view class="card">
+      <view class="section-title">货源大厅 · 有权查看货源</view>
+      <view class="empty-hint" wx:if="{{recommended.length === 0}}">暂无可报价货源</view>
+      <view class="freight-card" wx:for="{{recommended}}" wx:key="id" data-id="{{item.id}}" bindtap="goFreightDetail">
+        <view class="freight-top">
+          <text class="tag tag-green">公开货源 · 招募中</text>
+          <text class="text-hint" wx:if="{{item.isAssignedDriver}}">指定司机优先</text>
+          <text class="text-hint" wx:else>编号：{{item.freightNo}}</text>
+        </view>
+        <view class="route-line">{{item.route}}</view>
+        <view class="kv-row"><text class="kv-label">货物</text><text class="kv-value">{{item.cargoName}}</text></view>
+        <view class="kv-row"><text class="kv-label">装货时间</text><text class="kv-value">{{item.loadingTimeLabel}}</text></view>
+        <view class="kv-row"><text class="kv-label">期望运费</text><text class="kv-value amount">{{item.amountText}}</text></view>
+        <view class="card-link">查看详情与报价 →</view>
+      </view>
+      <button class="btn-plain more-btn" bindtap="goHall">进入货源大厅</button>
+    </view>
+  </block>
+
+  <custom-tabbar id="tabbar" active="hall" />
+</view>

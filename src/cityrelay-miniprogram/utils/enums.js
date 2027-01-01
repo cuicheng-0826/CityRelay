@@ -67,6 +67,9 @@ const VehicleCertificateTypeLabels = { 1: '机动车登记证书', 2: '行驶证
 const VehicleCertificateStatus = { NotSubmitted: 1, Pending: 2, Approved: 3, Rejected: 4, Expired: 5 }
 const VehicleCertificateStatusLabels = { 1: '未提交', 2: '待审核', 3: '已通过', 4: '已拒绝', 5: '已过期' }
 
+const FileCategoryLabels = { 1: '用户头像', 2: '司机证件', 3: '车辆证件', 4: '货源图片', 5: '货源其他资料' }
+const FileStatusLabels = { 1: '正常', 2: '已删除', 3: '存储异常' }
+
 function labelOf(labels, value) {
   return labels[value] || String(value == null ? '-' : value)
 }
@@ -104,5 +107,7 @@ module.exports = {
   VehicleCertificateTypeLabels,
   VehicleCertificateStatus,
   VehicleCertificateStatusLabels,
+  FileCategoryLabels,
+  FileStatusLabels,
   labelOf
 }

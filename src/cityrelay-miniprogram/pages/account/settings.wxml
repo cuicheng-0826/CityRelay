@@ -1,0 +1,69 @@
+<view class="page">
+  <view class="state-box" wx:if="{{!isLoggedIn}}">
+    <view class="state-title">登录后查看账户设置</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <block wx:elif="{{loading}}">
+    <view class="state-box"><view class="state-title">正在载入账户信息…</view></view>
+  </block>
+
+  <block wx:else>
+    <view class="card">
+      <view class="section-title">基本资料</view>
+      <view class="setting-row" bindtap="changeAvatar">
+        <text class="setting-label">头像</text>
+        <view class="setting-right">
+          <image class="avatar-mini" wx:if="{{avatarPath}}" src="{{avatarPath}}" mode="aspectFill" />
+          <text class="setting-link">更换头像 ›</text>
+        </view>
+      </view>
+      <view class="setting-row">
+        <text class="setting-label">昵称</text>
+        <input class="setting-input" value="{{nickname}}" maxlength="30" placeholder="请输入昵称" bindinput="onNicknameInput" />
+      </view>
+      <view class="setting-row">
+        <text class="setting-label">用户编号</text>
+        <text class="setting-value">{{userNo}}</text>
+      </view>
+      <view class="setting-row">
+        <text class="setting-label">绑定手机</text>
+        <text class="setting-value">已绑定（后端加密保存，不回显）</text>
+      </view>
+      <view class="setting-row">
+        <text class="setting-label">登录密码</text>
+        <text class="setting-value">已设置（暂不支持修改）</text>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{identityRows.length > 0}}">
+      <view class="section-title">登录身份</view>
+      <view class="setting-row" wx:for="{{identityRows}}" wx:key="scope">
+        <text class="setting-label">{{item.providerLabel}}</text>
+        <text class="setting-value">{{item.verifiedLabel}} · {{item.scope}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">资质与证件核验</view>
+      <view class="setting-row" wx:for="{{qualificationRows}}" wx:key="label">
+        <text class="setting-label">{{item.label}}</text>
+        <text class="setting-value">{{item.value}}</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">安全与账户退出</view>
+      <view class="setting-row danger-row" bindtap="confirmDeactivate">
+        <text class="setting-danger">注销个人账户</text>
+        <text class="setting-hint">不可恢复 ›</text>
+      </view>
+      <view class="setting-row">
+        <text class="setting-label">会话管理</text>
+        <text class="setting-value">退出当前登录</text>
+      </view>
+      <button class="btn-primary submit-btn" loading="{{saving}}" disabled="{{saving}}" bindtap="saveProfile">保存资料</button>
+      <button class="btn-danger-plain logout-btn" bindtap="handleLogout">退出当前账号</button>
+    </view>
+  </block>
+</view>

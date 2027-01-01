@@ -75,7 +75,7 @@ Page({
     app.resetDriverCache()
 
     const activeRole = role.applyAfterLogin()
-    const homePath = activeRole === 'driver' ? '/pages/index/index' : '/pages/shipper/home'
+    const homePath = activeRole === 'driver' ? '/pages/driver/home' : '/pages/shipper/home'
 
     if (this.redirectTo) {
       wx.redirectTo({ url: this.redirectTo })

@@ -1,0 +1,48 @@
+<view class="mask" wx:if="{{showDrawer}}" bindtap="close">
+  <view class="drawer" catchtap="">
+    <view class="drawer-head">
+      <text class="drawer-title">切换当前身份 / 视角</text>
+      <text class="drawer-close" bindtap="close">×</text>
+    </view>
+    <view class="drawer-sub">身份切换仅影响界面视角，不改变账号权限</view>
+
+    <!-- 当前身份卡片 -->
+    <view class="role-card role-current">
+      <view class="role-row">
+        <view class="role-icon {{currentRole === 'driver' ? 'role-icon-driver' : 'role-icon-shipper'}}">
+          {{currentRole === 'driver' ? '司' : '货'}}
+        </view>
+        <view class="role-body">
+          <view class="role-name">
+            {{currentRole === 'driver' ? '个人司机' : '个人货主'}}
+            <text class="role-current-tag">当前身份</text>
+          </view>
+          <view class="role-desc">{{currentRole === 'driver' ? driverSummary : shipperSummary}}</view>
+        </view>
+        <text class="role-check">✓</text>
+      </view>
+    </view>
+
+    <view class="or-line">OR</view>
+
+    <!-- 目标身份卡片 -->
+    <view class="role-card" bindtap="onTargetTap">
+      <view class="role-row">
+        <view class="role-icon {{targetRole === 'driver' ? 'role-icon-driver' : 'role-icon-shipper'}}">
+          {{targetRole === 'driver' ? '司' : '货'}}
+        </view>
+        <view class="role-body">
+          <view class="role-name">{{targetRole === 'driver' ? '个人司机' : '个人货主'}}</view>
+          <view class="role-desc">
+            {{targetRole === 'driver' ? driverSummary : shipperSummary}}
+          </view>
+          <view class="role-hint" wx:if="{{targetRole === 'driver' && !hasDriver}}">申请成为司机 →</view>
+        </view>
+      </view>
+    </view>
+
+    <button class="btn-primary drawer-submit" bindtap="confirmSwitch">
+      {{targetRole === 'driver' && !hasDriver ? '申请成为司机' : '确认切换为' + (targetRole === 'driver' ? '个人司机' : '个人货主')}}
+    </button>
+  </view>
+</view>

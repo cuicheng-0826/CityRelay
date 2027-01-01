@@ -1,3 +1,5 @@
+/* 双版个人中心 */
+
 .page {
   padding-bottom: 60rpx;
   min-height: 100vh;
@@ -7,12 +9,12 @@
   display: flex;
   align-items: center;
   background: #1f6feb;
-  padding: 60rpx 40rpx 50rpx;
+  padding: 48rpx 32rpx 44rpx;
 }
 
 .avatar {
-  width: 110rpx;
-  height: 110rpx;
+  width: 108rpx;
+  height: 108rpx;
   border-radius: 50%;
   background: #ffffff;
   color: #1f6feb;
@@ -22,6 +24,11 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.avatar-img {
+  display: block;
 }
 
 .avatar-empty {
@@ -31,11 +38,91 @@
 .user-info {
   margin-left: 24rpx;
   color: #ffffff;
+  flex: 1;
+  min-width: 0;
+}
+
+.nickname-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .nickname {
-  font-size: 36rpx;
+  font-size: 34rpx;
   font-weight: 600;
+}
+
+.role-badge {
+  font-size: 20rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 14rpx;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.user-no {
+  font-size: 22rpx;
+  margin-top: 6rpx;
+}
+
+.identity-line {
+  font-size: 22rpx;
+  opacity: 0.85;
+  margin-top: 6rpx;
+}
+
+.switch-entry {
+  font-size: 22rpx;
+  color: #ffffff;
+  border: 1rpx solid rgba(255, 255, 255, 0.45);
+  border-radius: 20rpx;
+  padding: 8rpx 16rpx;
+  flex-shrink: 0;
+}
+
+.switch-banner {
+  margin: 16rpx 24rpx 0;
+}
+
+.stats-card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  margin: 20rpx 24rpx;
+  padding: 24rpx 12rpx 18rpx;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+}
+
+.stat-cell {
+  flex: 1;
+  text-align: center;
+  border-right: 1rpx solid #e8edf5;
+}
+
+.stat-cell:last-child {
+  border-right: none;
+}
+
+.stat-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #1c2438;
+}
+
+.stat-label {
+  font-size: 22rpx;
+  color: #7a869a;
+  margin-top: 6rpx;
+}
+
+.stats-note {
+  font-size: 20rpx;
+  color: #99a4b5;
+  text-align: center;
+  margin-top: 14rpx;
 }
 
 .menu-card {
@@ -46,11 +133,18 @@
   overflow: hidden;
 }
 
+.menu-title {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #7a869a;
+  padding: 22rpx 32rpx 10rpx;
+}
+
 .menu-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 30rpx 32rpx;
+  padding: 28rpx 32rpx;
   border-bottom: 1rpx solid #f0f1f3;
 }
 
@@ -63,9 +157,13 @@
   color: #1f2329;
 }
 
-.menu-arrow {
+.menu-danger {
+  color: #e34d59;
+}
+
+.menu-right {
   color: #b8bcc4;
-  font-size: 32rpx;
+  font-size: 24rpx;
 }
 
 .submit-area {
