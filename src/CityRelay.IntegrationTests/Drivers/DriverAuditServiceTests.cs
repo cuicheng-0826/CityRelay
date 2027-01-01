@@ -1,7 +1,10 @@
 using CityRelay.Application.Drivers.Models;
+using CityRelay.Domain.Constants;
+using CityRelay.Domain.Entities.Infrastructure;
 using CityRelay.Domain.Entities.Users;
 using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
+using CityRelay.Infrastructure.Services.Configs;
 using CityRelay.Infrastructure.Services.Drivers;
 using CityRelay.IntegrationTests.Infrastructure;
 using CityRelay.IntegrationTests.Rbac;
@@ -22,7 +25,29 @@ public sealed class DriverAuditServiceTests
     {
         return new DriverAuditService(
             dbContext,
-            RbacTestHelper.CreateAuditWriter(dbContext));
+            RbacTestHelper.CreateAuditWriter(dbContext),
+            new SystemConfigurationReader(dbContext));
+    }
+
+    private static async Task SeedManualAuditAsync(
+        CityRelayDbContext dbContext,
+        string configValue = "true")
+    {
+        var now = DateTime.UtcNow;
+
+        dbContext.SystemConfigurations.Add(new SystemConfiguration
+        {
+            ConfigKey = SystemConfigurationReader.DriverProfileManualAuditKey,
+            ConfigValue = configValue,
+            ConfigGroup = "AUDIT",
+            ConfigDescription = "司机档案人工审核开关",
+            IsEnabled = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
     }
 
     private static async Task<long> CreateUserAsync(
@@ -93,6 +118,7 @@ public sealed class DriverAuditServiceTests
 
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext);
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
@@ -181,6 +207,7 @@ public sealed class DriverAuditServiceTests
 
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext);
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
@@ -288,6 +315,7 @@ public sealed class DriverAuditServiceTests
 
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext);
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
@@ -355,6 +383,7 @@ public sealed class DriverAuditServiceTests
 
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext);
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
@@ -462,6 +491,7 @@ public sealed class DriverAuditServiceTests
 
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext);
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
@@ -505,6 +535,7 @@ public sealed class DriverAuditServiceTests
 
         await using var testDb = await SqlServerTestDatabase.CreateAsync();
         var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext);
         var service = CreateService(dbContext);
 
         var ownerUserId = await CreateUserAsync(dbContext);
@@ -581,5 +612,288 @@ public sealed class DriverAuditServiceTests
 
         Assert.IsNotNull(history);
         Assert.AreEqual(1, history.Items.Count);
+    }
+
+    [TestMethod]
+    public async Task Submit_WhenManualAuditDisabled_ShouldAutoApprove()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        // 默认状态：无配置行 → 自动审核通过。
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(dbContext, ownerUserId);
+
+        await service.SubmitAsync(
+            ownerUserId,
+            driverId,
+            new SubmitDriverAuditRequest
+            {
+                RowVersion = await GetRowVersionAsync(dbContext, driverId)
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        var driver = await dbContext.Drivers.SingleAsync(x => x.Id == driverId);
+
+        Assert.AreEqual(DriverAuditStatus.Approved, driver.AuditStatus);
+        Assert.AreEqual(DriverAuditService.AutoApproveRemark, driver.LastAuditRemark);
+        Assert.IsNull(driver.LastAuditedByUserId);
+        Assert.IsNotNull(driver.LastAuditedAt);
+
+        var records = await dbContext.DriverAuditRecords
+            .Where(x => x.DriverId == driverId)
+            .ToListAsync();
+
+        Assert.AreEqual(1, records.Count);
+        Assert.AreEqual(AuditActionType.Approved, records[0].AuditAction);
+        Assert.AreEqual(
+            DriverAuditStatus.NotSubmitted,
+            records[0].PreviousAuditStatus);
+        Assert.AreEqual(
+            DriverAuditStatus.Approved,
+            records[0].CurrentAuditStatus);
+        Assert.AreEqual(DriverAuditService.AutoApproveRemark, records[0].AuditRemark);
+        Assert.AreEqual(ownerUserId, records[0].OperatorUserId);
+        Assert.AreEqual(AuditOperatorType.NormalUser, records[0].OperatorType);
+    }
+
+    [TestMethod]
+    public async Task Resubmit_WhenManualAuditDisabled_ShouldAutoApprove()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var driverId = await CreateDriverAsync(
+            dbContext,
+            ownerUserId,
+            DriverAuditStatus.Rejected);
+
+        await service.SubmitAsync(
+            ownerUserId,
+            driverId,
+            new SubmitDriverAuditRequest
+            {
+                RowVersion = await GetRowVersionAsync(dbContext, driverId)
+            });
+
+        dbContext.ChangeTracker.Clear();
+
+        var driver = await dbContext.Drivers.SingleAsync(x => x.Id == driverId);
+
+        Assert.AreEqual(DriverAuditStatus.Approved, driver.AuditStatus);
+        Assert.AreEqual(DriverAuditService.AutoApproveRemark, driver.LastAuditRemark);
+
+        var records = await dbContext.DriverAuditRecords
+            .Where(x => x.DriverId == driverId)
+            .ToListAsync();
+
+        Assert.AreEqual(1, records.Count);
+        Assert.AreEqual(
+            DriverAuditStatus.Rejected,
+            records[0].PreviousAuditStatus);
+        Assert.AreEqual(
+            DriverAuditStatus.Approved,
+            records[0].CurrentAuditStatus);
+    }
+
+    [TestMethod]
+    public async Task GetToggleState_ShouldReflectConfiguration()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        // 默认：无配置 → 人工审核关闭。
+        var state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+
+        // 配置为 true → 人工审核开启。
+        await SeedManualAuditAsync(dbContext, "true");
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsTrue(state.ManualAuditEnabled);
+
+        // 配置值非法 → 按默认关闭处理。
+        var config = await dbContext.SystemConfigurations.SingleAsync();
+        config.ConfigValue = "abc";
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+
+        // 配置禁用 → 按默认关闭处理。
+        config.IsEnabled = false;
+        config.ConfigValue = "true";
+        await dbContext.SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        state = await service.GetToggleStateAsync(auditorUserId);
+        Assert.IsFalse(state.ManualAuditEnabled);
+    }
+
+    [TestMethod]
+    public async Task AutoApprovePending_ShouldApproveAllAndWriteAuditLog()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var ownerUserId = await CreateUserAsync(dbContext);
+        var otherOwnerUserId = await CreateUserAsync(dbContext, "另一司机");
+        var thirdOwnerUserId = await CreateUserAsync(dbContext, "第三司机");
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        var pendingDriverId = await CreateDriverAsync(
+            dbContext,
+            ownerUserId,
+            DriverAuditStatus.Pending);
+        var anotherPendingDriverId = await CreateDriverAsync(
+            dbContext,
+            otherOwnerUserId,
+            DriverAuditStatus.Pending);
+
+        // 已注销的待审核档案不参与自动通过。
+        var cancelledDriverId = await CreateDriverAsync(
+            dbContext,
+            thirdOwnerUserId,
+            DriverAuditStatus.Pending);
+        await dbContext.Drivers
+            .Where(x => x.Id == cancelledDriverId)
+            .ExecuteUpdateAsync(x => x.SetProperty(
+                d => d.DriverStatus,
+                DriverStatus.Cancelled));
+        dbContext.ChangeTracker.Clear();
+
+        var result = await service.AutoApprovePendingAsync(auditorUserId);
+
+        Assert.AreEqual(2, result.ApprovedCount);
+
+        dbContext.ChangeTracker.Clear();
+
+        var approvedDrivers = await dbContext.Drivers
+            .Where(x => x.Id == pendingDriverId
+                || x.Id == anotherPendingDriverId)
+            .ToListAsync();
+
+        Assert.IsTrue(approvedDrivers.All(
+            x => x.AuditStatus == DriverAuditStatus.Approved
+            && x.LastAuditRemark == DriverAuditService.AutoApproveRemark
+            && x.LastAuditedByUserId == null));
+
+        var records = await dbContext.DriverAuditRecords
+            .Where(x => x.DriverId == pendingDriverId
+                || x.DriverId == anotherPendingDriverId)
+            .ToListAsync();
+
+        Assert.AreEqual(2, records.Count);
+        Assert.IsTrue(records.All(
+            x => x.AuditAction == AuditActionType.Approved
+            && x.PreviousAuditStatus == DriverAuditStatus.Pending
+            && x.OperatorType == AuditOperatorType.PlatformAdmin
+            && x.OperatorUserId == auditorUserId));
+
+        var cancelledDriver = await dbContext.Drivers.SingleAsync(
+            x => x.Id == cancelledDriverId);
+
+        Assert.AreEqual(DriverAuditStatus.Pending, cancelledDriver.AuditStatus);
+
+        var auditLog = await dbContext.AuditLogs
+            .SingleAsync(x => x.ActionCode
+                == AuditLogCodes.Actions.DriverAuditAutoApprove);
+
+        Assert.AreEqual(AuditActionResult.Success, auditLog.ActionResult);
+        Assert.AreEqual(auditorUserId, auditLog.ActorUserId);
+        StringAssert.Contains(auditLog.ActionSummary, "2");
+    }
+
+    [TestMethod]
+    public async Task AutoApprovePending_WhenManualAuditEnabled_ShouldThrow()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        await SeedManualAuditAsync(dbContext, "true");
+        var service = CreateService(dbContext);
+
+        var auditorUserId = await RbacTestHelper.CreateAuditorAsync(dbContext);
+
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(
+            () => service.AutoApprovePendingAsync(auditorUserId));
+
+        Assert.AreEqual(
+            0,
+            await dbContext.DriverAuditRecords.CountAsync());
+    }
+
+    [TestMethod]
+    public async Task AutoApprovePending_WithoutPermission_ShouldDenyAndWriteFailureAudit()
+    {
+        if (!SqlServerTestDatabase.IsConfigured)
+        {
+            Assert.Inconclusive("未配置 SQL Server 测试库连接。");
+            return;
+        }
+
+        await using var testDb = await SqlServerTestDatabase.CreateAsync();
+        var dbContext = testDb.DbContext;
+        var service = CreateService(dbContext);
+
+        var normalUserId = await CreateUserAsync(dbContext, "普通用户");
+        var ownerUserId = await CreateUserAsync(dbContext, "司机");
+        await CreateDriverAsync(
+            dbContext,
+            ownerUserId,
+            DriverAuditStatus.Pending);
+
+        await Assert.ThrowsExceptionAsync<UnauthorizedAccessException>(
+            () => service.AutoApprovePendingAsync(normalUserId));
+
+        dbContext.ChangeTracker.Clear();
+
+        var failureAudit = await dbContext.AuditLogs
+            .SingleAsync(x => x.ActionCode
+                == AuditLogCodes.Actions.AccessDenied);
+
+        Assert.AreEqual(AuditActionResult.Failure, failureAudit.ActionResult);
+        Assert.AreEqual(normalUserId, failureAudit.ActorUserId);
+        StringAssert.Contains(failureAudit.ActionSummary, "DRIVER_AUDIT");
+
+        Assert.AreEqual(
+            0,
+            await dbContext.DriverAuditRecords.CountAsync());
     }
 }

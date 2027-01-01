@@ -122,6 +122,37 @@ public sealed class DriverAuditController : CityRelayControllerBase
                 cancellationToken));
     }
 
+    /// <summary>
+    /// 查询司机档案人工审核开关状态。要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    [HttpGet("toggle")]
+    public async Task<ActionResult<DriverAuditToggleStateDto>> GetToggle(
+        CancellationToken cancellationToken)
+    {
+        var auditorUserId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _driverAuditService.GetToggleStateAsync(
+                auditorUserId,
+                cancellationToken));
+    }
+
+    /// <summary>
+    /// 一键自动通过全部存量待审核司机档案。
+    /// 仅当人工审核开关未启用时允许执行。要求操作人持有 DRIVER_AUDIT 权限。
+    /// </summary>
+    [HttpPost("auto-approve-pending")]
+    public async Task<ActionResult<AutoApprovePendingResultDto>> AutoApprovePending(
+        CancellationToken cancellationToken)
+    {
+        var operatorUserId = RequireUserId();
+
+        return await ExecuteAsync(() =>
+            _driverAuditService.AutoApprovePendingAsync(
+                operatorUserId,
+                cancellationToken));
+    }
+
     private long RequireUserId()
     {
         var userId = _currentUser.UserId;

@@ -25,6 +25,8 @@ import type {
   LoginRequest,
   MyPermissionsDto,
   PendingDriverAuditPageDto,
+  DriverAuditToggleStateDto,
+  AutoApprovePendingResultDto,
   PendingVehicleAuditPageDto,
   PendingVehicleCertificateAuditPageDto,
   VehicleCertificateDto,
@@ -553,6 +555,14 @@ export function approveDriverAuditApi(driverId: number, payload: ReviewRequest):
 
 export function rejectDriverAuditApi(driverId: number, payload: ReviewRequest): Promise<void> {
   return post<void>(`/api/driver-audits/${driverId}/reject`, payload)
+}
+
+export function getDriverAuditToggleApi(): Promise<DriverAuditToggleStateDto> {
+  return get<DriverAuditToggleStateDto>('/api/driver-audits/toggle')
+}
+
+export function autoApprovePendingDriversApi(): Promise<AutoApprovePendingResultDto> {
+  return post<AutoApprovePendingResultDto>('/api/driver-audits/auto-approve-pending')
 }
 
 export function getPendingVehicleCertificateAuditsApi(

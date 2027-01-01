@@ -670,6 +670,16 @@ export interface PendingDriverAuditPageDto {
   totalCount: number
 }
 
+/** 司机档案人工审核开关状态（false 表示自动审核通过，默认状态）。 */
+export interface DriverAuditToggleStateDto {
+  manualAuditEnabled: boolean
+}
+
+/** 一键自动通过存量待审核司机档案结果。 */
+export interface AutoApprovePendingResultDto {
+  approvedCount: number
+}
+
 /** 车辆/司机审核处理请求（审核拒绝时 auditRemark 必填）。 */
 export interface ReviewRequest {
   rowVersion: string

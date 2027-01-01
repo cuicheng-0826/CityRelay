@@ -96,6 +96,7 @@ builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
 builder.Services.AddScoped<AuditLogWriter>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<ISystemConfigurationService, SystemConfigurationService>();
+builder.Services.AddScoped<SystemConfigurationReader>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IRbacService, RbacService>();
 

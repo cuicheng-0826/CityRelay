@@ -7,6 +7,7 @@ using CityRelay.Domain.Enums;
 using CityRelay.Infrastructure.Persistence;
 using CityRelay.Infrastructure.Security;
 using CityRelay.Infrastructure.Services.Audits;
+using CityRelay.Infrastructure.Services.Configs;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityRelay.Infrastructure.Services.Drivers;
@@ -18,18 +19,28 @@ namespace CityRelay.Infrastructure.Services.Drivers;
 /// 司机主表状态更新与审核历史新增必须在同一事务内完成，
 /// 审核历史只新增，不允许覆盖既有记录。
 /// 审核通过与拒绝、待审核分页查询要求操作人持有 DRIVER_AUDIT 权限。
+/// 人工审核开关（DRIVER_PROFILE_MANUAL_AUDIT_ENABLED）未启用时（默认状态），
+/// 提交资料免人工审核自动审核通过。
 /// </remarks>
 public sealed class DriverAuditService : IDriverAuditService
 {
+    /// <summary>
+    /// 人工审核未启用时自动通过的固定审核意见。
+    /// </summary>
+    public const string AutoApproveRemark = "无需人工审核，系统自动通过";
+
     private readonly CityRelayDbContext _dbContext;
     private readonly AuditLogWriter _auditLogWriter;
+    private readonly SystemConfigurationReader _configurationReader;
 
     public DriverAuditService(
         CityRelayDbContext dbContext,
-        AuditLogWriter auditLogWriter)
+        AuditLogWriter auditLogWriter,
+        SystemConfigurationReader configurationReader)
     {
         _dbContext = dbContext;
         _auditLogWriter = auditLogWriter;
+        _configurationReader = configurationReader;
     }
 
     public async Task SubmitAsync(
@@ -81,6 +92,39 @@ public sealed class DriverAuditService : IDriverAuditService
             .OriginalValue = request.RowVersion;
 
         var now = DateTime.UtcNow;
+        var manualAuditEnabled =
+            await _configurationReader.IsDriverProfileManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (!manualAuditEnabled)
+        {
+            // 人工审核未启用（默认状态）：提交即自动审核通过，
+            // 不经过待审核态，主表更新与审核历史在同一事务内完成。
+            driver.AuditStatus = DriverAuditStatus.Approved;
+            driver.LastAuditRemark = AutoApproveRemark;
+            driver.LastAuditedByUserId = null;
+            driver.LastAuditedAt = now;
+            driver.UpdatedAt = now;
+
+            var autoRecord = new DriverAuditRecord
+            {
+                AuditRecordNo = GenerateNo("DAR"),
+                DriverId = driver.Id,
+                AuditAction = AuditActionType.Approved,
+                PreviousAuditStatus = previousStatus,
+                CurrentAuditStatus = DriverAuditStatus.Approved,
+                AuditRemark = AutoApproveRemark,
+                OperatorUserId = userId,
+                OperatorType = AuditOperatorType.NormalUser,
+                CreatedAt = now
+            };
+
+            _dbContext.DriverAuditRecords.Add(autoRecord);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return;
+        }
 
         driver.AuditStatus = DriverAuditStatus.Pending;
         driver.LastAuditRemark = null;
@@ -244,6 +288,102 @@ public sealed class DriverAuditService : IDriverAuditService
         {
             DriverId = driverId,
             Items = records
+        };
+    }
+
+    public async Task<DriverAuditToggleStateDto> GetToggleStateAsync(
+        long auditorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureDriverAuditPermissionAsync(
+            auditorUserId,
+            "查询司机审核开关状态",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsDriverProfileManualAuditEnabledAsync(
+                cancellationToken);
+
+        return new DriverAuditToggleStateDto
+        {
+            ManualAuditEnabled = manualAuditEnabled
+        };
+    }
+
+    public async Task<AutoApprovePendingResultDto> AutoApprovePendingAsync(
+        long operatorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureDriverAuditPermissionAsync(
+            operatorUserId,
+            "一键自动通过待审核司机",
+            null,
+            cancellationToken);
+
+        var manualAuditEnabled =
+            await _configurationReader.IsDriverProfileManualAuditEnabledAsync(
+                cancellationToken);
+
+        if (manualAuditEnabled)
+        {
+            throw new InvalidOperationException(
+                "人工审核开关开启时不能批量自动通过。");
+        }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var pendingDrivers = await _dbContext.Drivers
+            .Where(x =>
+                x.AuditStatus == DriverAuditStatus.Pending
+                && x.DriverStatus != DriverStatus.Cancelled)
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+
+        foreach (var driver in pendingDrivers)
+        {
+            driver.AuditStatus = DriverAuditStatus.Approved;
+            driver.LastAuditRemark = AutoApproveRemark;
+            driver.LastAuditedByUserId = null;
+            driver.LastAuditedAt = now;
+            driver.UpdatedAt = now;
+
+            _dbContext.DriverAuditRecords.Add(new DriverAuditRecord
+            {
+                AuditRecordNo = GenerateNo("DAR"),
+                DriverId = driver.Id,
+                AuditAction = AuditActionType.Approved,
+                PreviousAuditStatus = DriverAuditStatus.Pending,
+                CurrentAuditStatus = DriverAuditStatus.Approved,
+                AuditRemark = AutoApproveRemark,
+                OperatorUserId = operatorUserId,
+                OperatorType = AuditOperatorType.PlatformAdmin,
+                CreatedAt = now
+            });
+        }
+
+        _auditLogWriter.Add(new AuditLogEntry
+        {
+            ActorUserId = operatorUserId,
+            ActorType = AuditOperatorType.PlatformAdmin,
+            ModuleCode = AuditLogCodes.Modules.Driver,
+            ActionCode = AuditLogCodes.Actions.DriverAuditAutoApprove,
+            ResourceType = AuditLogCodes.ResourceTypes.Driver,
+            ResourceId = null,
+            ActionResult = AuditActionResult.Success,
+            ActionSummary = $"人工审核未启用，一键自动通过 {pendingDrivers.Count} 条待审核司机档案。"
+        });
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new AutoApprovePendingResultDto
+        {
+            ApprovedCount = pendingDrivers.Count
         };
     }
 

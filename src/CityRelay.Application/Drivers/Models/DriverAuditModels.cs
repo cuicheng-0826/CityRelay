@@ -90,3 +90,26 @@ public sealed class PendingDriverAuditPageDto
 
     public int TotalCount { get; init; }
 }
+
+/// <summary>
+/// 司机档案人工审核开关状态。
+/// </summary>
+public sealed class DriverAuditToggleStateDto
+{
+    /// <summary>
+    /// 人工审核是否开启。
+    /// false 表示自动审核通过（默认状态）。
+    /// </summary>
+    public bool ManualAuditEnabled { get; init; }
+}
+
+/// <summary>
+/// 一键自动通过存量待审核司机档案结果。
+/// </summary>
+public sealed class AutoApprovePendingResultDto
+{
+    /// <summary>
+    /// 本次自动通过的档案数量。
+    /// </summary>
+    public int ApprovedCount { get; init; }
+}
