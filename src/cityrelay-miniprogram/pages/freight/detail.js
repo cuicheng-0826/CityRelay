@@ -82,7 +82,9 @@ Page({
 
     this.setData({ loading: true, loadError: false })
 
-    api.getFreightDetailApi(this.data.freightId)
+    // 浏览详情接口：发布人任意状态可见完整信息，司机仅可见招募中且审核通过的脱敏数据；
+    // 本人接口仅覆盖发布人自身货源，司机从大厅/报价/成交进入时必然 404。
+    api.getFreightBrowseDetailApi(this.data.freightId)
       .then((freight) => {
         const user = token.getUser()
         const isPublisher = !!(user && user.userId === freight.publisherUserId)
@@ -177,6 +179,9 @@ Page({
   closeQuotationForm() {
     this.setData({ showQuotationForm: false })
   },
+
+  // 弹层内容点击占位：拦截冒泡，避免遮罩关闭。
+  noop() {},
 
   onVehicleChange(e) {
     this.setData({ vehicleIndex: Number(e.detail.value) })

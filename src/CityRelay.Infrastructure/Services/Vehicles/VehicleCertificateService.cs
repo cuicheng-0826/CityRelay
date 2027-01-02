@@ -847,29 +847,39 @@ public sealed class VehicleCertificateService
     }
 
     /// <summary>
-    /// 查询车辆证件人工审核开关状态与当前待审核数量。
+    /// <summary>
+    /// 查询车辆证件人工审核开关状态。
+    /// 任何账户正常的已认证调用者均可读取开关状态（证件页按开关提示审核口径）；
+    /// 当前待审核数量仅对持有 VEHICLE_AUDIT 权限的调用者返回，其余调用者返回 0。
     /// </summary>
     public async Task<VehicleCertificateToggleStateDto> GetToggleStateAsync(
         long auditorUserId,
         CancellationToken cancellationToken = default)
     {
-        await EnsureVehicleAuditPermissionAsync(
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
             auditorUserId,
-            "查询车辆证件审核开关状态",
-            null,
             cancellationToken);
 
         var manualAuditEnabled =
             await _configurationReader.IsVehicleCertificateManualAuditEnabledAsync(
                 cancellationToken);
 
-        var pendingCount = await _dbContext.VehicleCertificates
-            .AsNoTracking()
-            .CountAsync(
-                x =>
-                    x.IsCurrent &&
-                    x.CertificateStatus == (byte)VehicleCertificateStatus.Pending,
-                cancellationToken);
+        var hasAuditPermission = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            auditorUserId,
+            PlatformPermissionCodes.VehicleAudit,
+            cancellationToken);
+
+        var pendingCount = hasAuditPermission
+            ? await _dbContext.VehicleCertificates
+                .AsNoTracking()
+                .CountAsync(
+                    x =>
+                        x.IsCurrent &&
+                        x.CertificateStatus == (byte)VehicleCertificateStatus.Pending,
+                    cancellationToken)
+            : 0;
 
         return new VehicleCertificateToggleStateDto
         {

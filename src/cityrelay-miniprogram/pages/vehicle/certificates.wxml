@@ -36,7 +36,7 @@
 
   <!-- 证件表单弹层 -->
   <view class="mask" wx:if="{{showForm}}" bindtap="closeForm">
-    <view class="sheet" catchtap="">
+    <view class="sheet" catchtap="noop">
       <view class="sheet-title">{{isUpdate ? '更新证件' : '提交证件'}}</view>
 
       <view class="form-item" wx:if="{{!isUpdate}}">

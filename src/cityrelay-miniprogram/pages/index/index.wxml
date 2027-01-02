@@ -100,7 +100,7 @@
       </view>
 
       <!-- 卡片内联报价表单 -->
-      <view class="inline-quote" wx:if="{{canQuote && activeQuoteId === item.id}}" catchtap="">
+      <view class="inline-quote" wx:if="{{canQuote && activeQuoteId === item.id}}" catchtap="noop">
         <view class="inline-title">内联报价</view>
         <view class="form-item">
           <label class="form-label form-label-required">报价车辆</label>

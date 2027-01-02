@@ -128,6 +128,9 @@ Page({
     this.setData({ showCloseForm: false })
   },
 
+  // 弹层内容点击占位：拦截冒泡，避免遮罩关闭。
+  noop() {},
+
   toggleCloseReason(e) {
     const index = Number(e.currentTarget.dataset.index)
     const options = this.data.closeReasonOptions.slice()

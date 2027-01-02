@@ -188,8 +188,9 @@ public sealed class DriverCertificateController : CityRelayControllerBase
     }
 
     /// <summary>
-    /// 查询司机证件人工审核开关状态与当前待审核数量。
-    /// 要求操作人持有 DRIVER_AUDIT 权限。
+    /// 查询司机证件人工审核开关状态。
+    /// 任何账户正常的已认证调用者均可读取开关状态；
+    /// 当前待审核数量仅对持有 DRIVER_AUDIT 权限的调用者返回。
     /// </summary>
     [HttpGet("toggle")]
     public async Task<ActionResult<DriverCertificateToggleStateDto>> GetToggle(

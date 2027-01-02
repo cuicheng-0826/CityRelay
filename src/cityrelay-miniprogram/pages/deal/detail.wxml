@@ -80,7 +80,7 @@
 
   <!-- 解除申请弹层（原因多选映射） -->
   <view class="mask" wx:if="{{showCloseForm}}" bindtap="closeCloseForm">
-    <view class="sheet" catchtap="">
+    <view class="sheet" catchtap="noop">
       <view class="sheet-title">申请解除成交</view>
       <view class="form-item">
         <label class="form-label form-label-required">解除原因（可多选）</label>

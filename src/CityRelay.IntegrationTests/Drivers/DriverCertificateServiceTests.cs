@@ -1218,6 +1218,11 @@ public sealed class DriverCertificateServiceTests
         Assert.IsFalse(state.ManualAuditEnabled);
         Assert.AreEqual(2, state.PendingCount);
 
+        // 普通用户（无 DRIVER_AUDIT）：可读取开关状态，待审核数量返回 0。
+        var normalState = await service.GetToggleStateAsync(ownerUserId);
+        Assert.IsFalse(normalState.ManualAuditEnabled);
+        Assert.AreEqual(0, normalState.PendingCount);
+
         // 配置为 true → 人工审核开启。
         await SeedManualAuditAsync(dbContext, "true");
         state = await service.GetToggleStateAsync(auditorUserId);

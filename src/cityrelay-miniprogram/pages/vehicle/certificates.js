@@ -122,6 +122,9 @@ Page({
     this.setData({ showForm: false })
   },
 
+  // 弹层内容点击占位：拦截冒泡，避免遮罩关闭。
+  noop() {},
+
   onTypeChange(e) {
     this.setData({ typeIndex: Number(e.detail.value) })
   },

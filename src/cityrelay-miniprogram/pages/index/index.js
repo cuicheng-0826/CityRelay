@@ -9,6 +9,9 @@ const fmt = require('../../utils/format')
 const PAGE_SIZE = 10
 
 Page({
+  // 卡片内联报价区点击占位：拦截冒泡，避免触发卡片跳转。
+  noop() {},
+
   data: {
     isLoggedIn: false,
     canQuote: false,

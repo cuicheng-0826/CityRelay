@@ -162,7 +162,7 @@
 
   <!-- 报价弹层 -->
   <view class="mask" wx:if="{{showQuotationForm}}" bindtap="closeQuotationForm">
-    <view class="sheet" catchtap="">
+    <view class="sheet" catchtap="noop">
       <view class="sheet-title">提交报价</view>
 
       <view class="form-item">
@@ -190,7 +190,7 @@
 
   <!-- 货主议价弹层 -->
   <view class="mask" wx:if="{{showNegotiateForm}}" bindtap="closeNegotiateForm">
-    <view class="sheet" catchtap="">
+    <view class="sheet" catchtap="noop">
       <view class="sheet-title">向司机发起议价</view>
       <view class="form-item">
         <label class="form-label form-label-required">议价金额（元）</label>
@@ -206,7 +206,7 @@
 
   <!-- 司机金额弹层（修改报价 / 再次议价） -->
   <view class="mask" wx:if="{{showAmountForm}}" bindtap="closeDriverAmountForm">
-    <view class="sheet" catchtap="">
+    <view class="sheet" catchtap="noop">
       <view class="sheet-title">{{amountMode === 'modify' ? '修改报价金额' : '向货主提出新金额'}}</view>
       <view class="form-item">
         <label class="form-label form-label-required">金额（元）</label>

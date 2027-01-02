@@ -98,6 +98,15 @@ function getFreightDetailApi(freightId, options) {
   })
 }
 
+// 货源浏览详情（司机/发布人通用）：发布人可见全部敏感信息，
+// 司机仅可见招募中且审核通过的货源并脱敏返回。
+function getFreightBrowseDetailApi(freightId, options) {
+  return request({
+    path: '/api/freight-browse/' + freightId,
+    silent: !!(options && options.silent)
+  })
+}
+
 // 货主：发布货源。
 function createFreightApi(data) {
   return request({ path: '/api/freights', method: 'POST', data })
@@ -342,6 +351,7 @@ module.exports = {
   deleteFileApi,
   browseFreightsApi,
   getFreightDetailApi,
+  getFreightBrowseDetailApi,
   createFreightApi,
   updateFreightApi,
   updateFreightStatusApi,

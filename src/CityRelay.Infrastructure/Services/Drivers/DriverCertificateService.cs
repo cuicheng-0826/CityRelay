@@ -633,27 +633,39 @@ public sealed class DriverCertificateService : IDriverCertificateService
         };
     }
 
+    /// <summary>
+    /// 查询司机证件人工审核开关状态。
+    /// 任何账户正常的已认证调用者均可读取开关状态（证件页按开关提示审核口径）；
+    /// 当前待审核数量仅对持有 DRIVER_AUDIT 权限的调用者返回，其余调用者返回 0。
+    /// </summary>
     public async Task<DriverCertificateToggleStateDto> GetToggleStateAsync(
         long auditorUserId,
         CancellationToken cancellationToken = default)
     {
-        await EnsureDriverAuditPermissionAsync(
+        await PlatformRoleAuthorization.EnsureActiveOperatorAsync(
+            _dbContext,
             auditorUserId,
-            "查询司机证件审核开关状态",
-            null,
             cancellationToken);
 
         var manualAuditEnabled =
             await _configurationReader.IsDriverCertificateManualAuditEnabledAsync(
                 cancellationToken);
 
-        var pendingCount = await _dbContext.DriverCertificates
-            .AsNoTracking()
-            .CountAsync(
-                x =>
-                    x.IsCurrent &&
-                    x.CertificateStatus == DriverCertificateStatus.Pending,
-                cancellationToken);
+        var hasAuditPermission = await PlatformRoleAuthorization.HasPermissionAsync(
+            _dbContext,
+            auditorUserId,
+            PlatformPermissionCodes.DriverAudit,
+            cancellationToken);
+
+        var pendingCount = hasAuditPermission
+            ? await _dbContext.DriverCertificates
+                .AsNoTracking()
+                .CountAsync(
+                    x =>
+                        x.IsCurrent &&
+                        x.CertificateStatus == DriverCertificateStatus.Pending,
+                    cancellationToken)
+            : 0;
 
         return new DriverCertificateToggleStateDto
         {
