@@ -83,7 +83,7 @@ public sealed class ReviewDriverCertificateRequest
 
 /// <summary>
 /// 司机证件详情。
-/// 不返回证件号码密文或 HMAC 原始数据。
+/// 仅返回脱敏后的证件号码，不返回明文、密文或 HMAC 原始数据。
 /// </summary>
 public sealed class DriverCertificateDto
 {
@@ -105,6 +105,12 @@ public sealed class DriverCertificateDto
     /// 是否已设置证件号码。
     /// </summary>
     public bool HasCertificateNumber { get; init; }
+
+    /// <summary>
+    /// 脱敏后的证件号码（如 110101********1234）；未设置时为 null。
+    /// 仅用于展示，不得作为再次提交的输入值。
+    /// </summary>
+    public string? MaskedCertificateNumber { get; init; }
 
     public long? FrontFileId { get; init; }
 

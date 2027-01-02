@@ -260,7 +260,16 @@ page {
 }
 
 .sheet-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
   margin-top: 24rpx;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  text-align: center;
 }
 
 /* 证件照片 + 号上传占位（司机证件 / 车辆证件 / 车辆详情共用） */

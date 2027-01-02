@@ -170,6 +170,14 @@ public sealed class DriverCertificateServiceTests
         var rawText = System.Text.Encoding.UTF8.GetString(raw);
 
         Assert.IsFalse(rawText.Contains(plainNumber));
+
+        // 查询接口仅回显脱敏号码，不返回明文。
+        var list = await service.GetByDriverAsync(userId, driverId);
+        Assert.IsNotNull(list);
+        var dto = list.Items.Single(x => x.Id == certificateId);
+        Assert.IsTrue(dto.HasCertificateNumber);
+        Assert.AreEqual("110101********1234", dto.MaskedCertificateNumber);
+        Assert.IsFalse(dto.MaskedCertificateNumber!.Contains(plainNumber));
     }
 
     [TestMethod]

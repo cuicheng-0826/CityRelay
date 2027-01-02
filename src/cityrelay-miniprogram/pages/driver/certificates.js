@@ -1,36 +1,34 @@
-// 司机证件：列表展示与提交/更新（图片上传 + 审核开关提示）。
+// 我的证件：按身份证 / 驾驶证 / 从业资格证分组展示，点击分组进入对应证件详情。
 const api = require('../../utils/api')
-const upload = require('../../utils/upload')
 const token = require('../../utils/token')
 const enums = require('../../utils/enums')
 const fmt = require('../../utils/format')
+
+const CERT_DEFS = [
+  { type: 1, label: '身份证', optional: false, extraLabel: '有效期限' },
+  { type: 2, label: '驾驶证', optional: false, extraLabel: '准驾车型' },
+  { type: 3, label: '从业资格证', optional: true, extraLabel: '从业类别' }
+]
+
+function statusOf(cert) {
+  if (!cert) return { text: '未生成', cls: 'st-idle' }
+  const status = cert.certificateStatus
+  if (status === 3) return { text: '已认证', cls: 'st-approved' }
+  if (status === 2) return { text: '待审核', cls: 'st-pending' }
+  if (status === 4) return { text: '已拒绝', cls: 'st-rejected' }
+  if (status === 5) return { text: '已过期', cls: 'st-rejected' }
+  return { text: '未提交', cls: 'st-idle' }
+}
 
 Page({
   data: {
     loading: true,
     hasDriver: false,
-    driverId: 0,
-    toggleEnabled: null, // null 表示未加载；true 需人工审核，false 自动审核通过
-    certificates: [],
-    // 提交弹层
-    showForm: false,
-    isUpdate: false,
-    editCertificate: null,
-    typeIndex: 0,
-    types: [
-      enums.DriverCertificateTypeLabels[1],
-      enums.DriverCertificateTypeLabels[2],
-      enums.DriverCertificateTypeLabels[3]
-    ],
-    certificateNumber: '',
-    issueDate: '',
-    expiryDate: '',
-    frontFileId: null,
-    frontFileName: '',
-    backFileId: null,
-    backFileName: '',
-    submitting: false,
-    uploading: false
+    driverName: '',
+    toggleEnabled: null,
+    noticeText: '您尚未生成任何证件，生成后可提交审核',
+    certGroups: [],
+    hasAnyCert: false
   },
 
   onShow() {
@@ -43,15 +41,50 @@ Page({
       .then((driver) => {
         const app = getApp()
         app.setCurrentDriver(driver)
-        this.setData({ hasDriver: true, driverId: driver.id })
+        // 详情页修改后回跳或重新进入本页时，强制清除刷新标记并重新拉取。
+        app.globalData.certificatesDirty = false
+        this.setData({ hasDriver: true, driverName: driver.driverName || '' })
         return Promise.all([
           api.getDriverCertificatesApi(driver.id),
           api.getDriverCertificateToggleApi().catch(() => null)
         ]).then((results) => {
+          const items = (results[0] && results[0].items) || []
           const toggle = results[1]
+          const groups = CERT_DEFS.map((def) => {
+            const matched = items.filter((c) => c.certificateType === def.type)
+            const current = matched.filter((c) => c.isCurrent === true)
+            const cert = current.length ? current[current.length - 1] : null
+            const st = statusOf(cert)
+            let extraText = '--'
+            if (def.type === 1 && cert && cert.issueDate && cert.expiryDate) {
+              extraText = fmt.formatDate(cert.issueDate) + ' ~ ' + fmt.formatDate(cert.expiryDate)
+            }
+            return {
+              type: def.type,
+              label: def.label,
+              optional: def.optional,
+              extraLabel: def.extraLabel,
+              hasCert: !!cert,
+              statusText: st.text,
+              statusClass: st.cls,
+              nameText: this.data.driverName || '--',
+              numberText: cert && cert.maskedCertificateNumber
+                ? cert.maskedCertificateNumber
+                : (cert && cert.hasCertificateNumber ? '已填写' : '--'),
+              extraText: extraText
+            }
+          })
+          const hasAnyCert = groups.some((g) => g.hasCert)
+          const noticeText = hasAnyCert
+            ? (toggle && toggle.manualAuditEnabled === false
+                ? '证件人工审核未启用：提交后将自动审核通过'
+                : '证件需人工审核：提交后请等待审核结果')
+            : '您尚未生成任何证件，生成后可提交审核'
           this.setData({
             toggleEnabled: toggle ? toggle.manualAuditEnabled : null,
-            certificates: this.mapCertificates(results[0].items),
+            certGroups: groups,
+            hasAnyCert: hasAnyCert,
+            noticeText: noticeText,
             loading: false
           })
         })
@@ -65,163 +98,17 @@ Page({
       })
   },
 
-  mapCertificates(items) {
-    return items.map((c) => ({
-      id: c.id,
-      certificateType: c.certificateType,
-      typeLabel: enums.labelOf(enums.DriverCertificateTypeLabels, c.certificateType),
-      statusLabel: enums.labelOf(enums.DriverCertificateStatusLabels, c.certificateStatus),
-      statusValue: c.certificateStatus,
-      isCurrent: c.isCurrent,
-      hasNumber: c.hasCertificateNumber,
-      issueDate: c.issueDate ? fmt.formatDate(c.issueDate) : '-',
-      expiryDate: c.expiryDate ? fmt.formatDate(c.expiryDate) : '-',
-      auditRemark: c.auditRemark,
-      frontFileId: c.frontFileId,
-      backFileId: c.backFileId,
-      rowVersion: c.rowVersion,
-      canUpdate: c.isCurrent
-    }))
-  },
-
   goDriverProfile() {
     wx.navigateTo({ url: '/pages/driver/profile' })
   },
 
-  // 打开提交弹层（新增）。
-  openCreate() {
-    this.setData({
-      showForm: true,
-      isUpdate: false,
-      editCertificate: null,
-      typeIndex: 0,
-      certificateNumber: '',
-      issueDate: '',
-      expiryDate: '',
-      frontFileId: null,
-      frontFileName: '',
-      backFileId: null,
-      backFileName: ''
-    })
+  goDetail(e) {
+    const type = Number(e.currentTarget.dataset.type)
+    if (!type) return
+    wx.navigateTo({ url: '/pages/driver/certificate-detail?type=' + type })
   },
 
-  // 打开更新弹层（编辑当前版本证件）。
-  openUpdate(e) {
-    const cert = this.data.certificates.filter((c) => c.id === e.currentTarget.dataset.id)[0]
-    if (!cert) return
-    const typeIndex = cert.certificateType - 1
-    this.setData({
-      showForm: true,
-      isUpdate: true,
-      editCertificate: cert,
-      typeIndex: typeIndex,
-      certificateNumber: '',
-      issueDate: cert.issueDate === '-' ? '' : cert.issueDate,
-      expiryDate: cert.expiryDate === '-' ? '' : cert.expiryDate,
-      frontFileId: cert.frontFileId,
-      frontFileName: cert.frontFileId ? '已上传正面（保留）' : '',
-      backFileId: cert.backFileId,
-      backFileName: cert.backFileId ? '已上传反面（保留）' : ''
-    })
-  },
-
-  closeForm() {
-    this.setData({ showForm: false })
-  },
-
-  // 弹层内容点击占位：拦截冒泡，避免遮罩关闭。
-  noop() {},
-
-  onTypeChange(e) {
-    this.setData({ typeIndex: Number(e.detail.value) })
-  },
-
-  onNumberInput(e) {
-    this.setData({ certificateNumber: e.detail.value })
-  },
-
-  onIssueDateChange(e) {
-    this.setData({ issueDate: e.detail.value })
-  },
-
-  onExpiryDateChange(e) {
-    this.setData({ expiryDate: e.detail.value })
-  },
-
-  chooseFront() {
-    if (this.data.uploading) return
-    this.setData({ uploading: true })
-    upload.chooseAndUpload(2)
-      .then((file) => {
-        this.setData({ frontFileId: file.id, frontFileName: file.originalFileName })
-      })
-      .catch(() => {})
-      .then(() => this.setData({ uploading: false }))
-  },
-
-  chooseBack() {
-    if (this.data.uploading) return
-    this.setData({ uploading: true })
-    upload.chooseAndUpload(2)
-      .then((file) => {
-        this.setData({ backFileId: file.id, backFileName: file.originalFileName })
-      })
-      .catch(() => {})
-      .then(() => this.setData({ uploading: false }))
-  },
-
-  validate() {
-    if (!this.data.certificateNumber.trim()) {
-      return '请输入证件号码'
-    }
-    if (!this.data.issueDate) {
-      return '请选择签发日期'
-    }
-    if (!this.data.expiryDate) {
-      return '请选择有效期至'
-    }
-    if (this.data.expiryDate <= this.data.issueDate) {
-      return '有效期需晚于签发日期'
-    }
-    return null
-  },
-
-  handleSubmit() {
-    if (this.data.submitting) {
-      return
-    }
-    const error = this.validate()
-    if (error) {
-      wx.showToast({ title: error, icon: 'none' })
-      return
-    }
-
-    this.setData({ submitting: true })
-    const payload = {
-      certificateNumber: this.data.certificateNumber.trim(),
-      issueDate: this.data.issueDate,
-      expiryDate: this.data.expiryDate,
-      frontFileId: this.data.frontFileId,
-      backFileId: this.data.backFileId
-    }
-
-    const promise = this.data.isUpdate
-      ? api.updateDriverCertificateApi(this.data.editCertificate.id, Object.assign(payload, {
-          rowVersion: this.data.editCertificate.rowVersion
-        }))
-      : api.createDriverCertificateApi(this.data.driverId, Object.assign(payload, {
-          certificateType: this.data.typeIndex + 1
-        }))
-
-    promise
-      .then(() => {
-        wx.showToast({ title: '提交成功', icon: 'success' })
-        this.setData({ showForm: false })
-        this.onShow()
-      })
-      .catch(() => {})
-      .then(() => {
-        this.setData({ submitting: false })
-      })
+  goService() {
+    wx.showToast({ title: '请通过平台官方渠道联系客服', icon: 'none' })
   }
 })

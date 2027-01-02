@@ -16,6 +16,7 @@
     "pages/driver/apply",
     "pages/driver/profile",
     "pages/driver/certificates",
+    "pages/driver/certificate-detail",
     "pages/vehicle/list",
     "pages/vehicle/edit",
     "pages/vehicle/detail",

@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "证件详情",
+  "navigationBarBackgroundColor": "#1f6feb",
+  "navigationBarTextStyle": "white",
+  "usingComponents": {
+    "sprite-icon": "/components/sprite-icon/index"
+  }
+}

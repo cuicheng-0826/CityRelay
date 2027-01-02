@@ -958,9 +958,9 @@ public sealed class DriverCertificateService : IDriverCertificateService
 
     /// <summary>
     /// 将证件实体映射为详情 DTO。
-    /// 不返回证件号码密文及 HMAC。
+    /// 仅返回脱敏证件号码，不返回明文、密文及 HMAC。
     /// </summary>
-    private static DriverCertificateDto MapToDto(DriverCertificate certificate)
+    private DriverCertificateDto MapToDto(DriverCertificate certificate)
     {
         return new DriverCertificateDto
         {
@@ -970,6 +970,7 @@ public sealed class DriverCertificateService : IDriverCertificateService
             CertificateType = certificate.CertificateType,
             HasCertificateNumber =
                 certificate.CertificateNumberCiphertext is not null,
+            MaskedCertificateNumber = MaskCertificateNumber(certificate.CertificateNumberCiphertext),
             FrontFileId = certificate.FrontFileId,
             BackFileId = certificate.BackFileId,
             IssueDate = certificate.IssueDate,
@@ -983,5 +984,49 @@ public sealed class DriverCertificateService : IDriverCertificateService
             UpdatedAt = certificate.UpdatedAt,
             RowVersion = certificate.RowVersion
         };
+    }
+
+    /// <summary>
+    /// 解密并对证件号码脱敏展示：18 位身份证保留前 6 后 4，其余以星号替代；
+    /// 短号码按长度保留首尾字符。解密失败不暴露异常细节，也不返回明文或密文。
+    /// </summary>
+    private string? MaskCertificateNumber(byte[]? ciphertext)
+    {
+        if (ciphertext is null || ciphertext.Length == 0)
+        {
+            return null;
+        }
+
+        string plain;
+        try
+        {
+            plain = _cryptoService.DecryptSensitive(ciphertext).Trim();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        if (plain.Length == 0)
+        {
+            return null;
+        }
+
+        if (plain.Length <= 4)
+        {
+            return new string('*', plain.Length);
+        }
+
+        if (plain.Length <= 8)
+        {
+            return plain[..1] + new string('*', plain.Length - 2) + plain[^1..];
+        }
+
+        if (plain.Length < 11)
+        {
+            return plain[..3] + new string('*', plain.Length - 5) + plain[^2..];
+        }
+
+        return plain[..6] + new string('*', plain.Length - 10) + plain[^4..];
     }
 }
