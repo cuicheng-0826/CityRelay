@@ -17,7 +17,7 @@
     <view class="role-card role-card-driver" bindtap="goLoginAsDriver">
       <view class="role-icon">🚚</view>
       <view class="role-name">我是个体司机</view>
-      <view class="role-desc">浏览货源、摘要报价、撮合成交</view>
+      <view class="role-desc">浏览货源、摘要报价、成交记录</view>
       <view class="role-cta">查看货源大厅 →</view>
     </view>
   </view>

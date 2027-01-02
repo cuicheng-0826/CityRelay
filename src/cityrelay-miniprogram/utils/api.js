@@ -91,8 +91,11 @@ function browseFreightsApi(query) {
   return request({ path: '/api/freight-browse', data })
 }
 
-function getFreightDetailApi(freightId) {
-  return request({ path: '/api/freights/' + freightId })
+function getFreightDetailApi(freightId, options) {
+  return request({
+    path: '/api/freights/' + freightId,
+    silent: !!(options && options.silent)
+  })
 }
 
 // 货主：发布货源。
@@ -194,8 +197,13 @@ function counterOfferQuotationApi(quotationId, data) {
 }
 
 // 本人全部司机档案的报价分页列表（含货源摘要与最新议价提示）。
-function getMyQuotationsApi(pageIndex) {
-  return request({ path: '/api/quotations/mine', data: { pageIndex: pageIndex || 1, pageSize: 10 } })
+// options.silent 为 true 时失败不弹全局提示。
+function getMyQuotationsApi(pageIndex, options) {
+  return request({
+    path: '/api/quotations/mine',
+    data: { pageIndex: pageIndex || 1, pageSize: 10 },
+    silent: !!(options && options.silent)
+  })
 }
 
 // 报价详情与议价历史（用于判断最新议价归属）。

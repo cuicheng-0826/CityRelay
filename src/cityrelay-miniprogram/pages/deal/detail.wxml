@@ -12,7 +12,7 @@
     <!-- 成交单据横幅 -->
     <view class="deal-banner">
       <view class="banner-top">
-        <text class="banner-title">撮合成交单据</text>
+        <text class="banner-title">成交单据</text>
         <text class="tag {{statusValue === 1 ? 'tag-green' : statusValue === 2 ? 'tag-orange' : 'tag-gray'}}">{{dealStatusLabel}}</text>
       </view>
       <view class="banner-no">成交编号：{{deal.dealNo}}</view>

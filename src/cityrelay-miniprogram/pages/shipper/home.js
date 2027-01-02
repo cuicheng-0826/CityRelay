@@ -5,10 +5,12 @@ const token = require('../../utils/token')
 const enums = require('../../utils/enums')
 const regions = require('../../utils/regions')
 const fmt = require('../../utils/format')
+const freightCard = require('../../utils/freight-card')
 
 Page({
   data: {
     isLoggedIn: false,
+    nickname: '货主用户',
     viewState: 'loading', // loading / ready / empty / error / unauthenticated
     activeTab: 'freights', // freights / quotations
     stats: { published: 0, quotations: 0, deals: 0 },
@@ -28,7 +30,11 @@ Page({
       this.setData({ isLoggedIn: false, viewState: 'unauthenticated' })
       return
     }
-    this.setData({ isLoggedIn: true })
+    const user = token.getUser() || {}
+    this.setData({
+      isLoggedIn: true,
+      nickname: (user.nickname || '').trim() || '货主用户'
+    })
     this.refresh()
   },
 
@@ -73,18 +79,7 @@ Page({
         const items = freightPage.items || []
         const deals = dealPage.items || []
 
-        const recruiting = items
-          .filter((f) => f.freightStatus === 3)
-          .map((f) => ({
-            id: f.id,
-            freightNo: f.freightNo,
-            title: f.freightTitle,
-            cargoName: f.cargoName,
-            route: regions.cityNameOf(f.originCityCode) + ' → ' + regions.cityNameOf(f.destinationCityCode),
-            amountText: fmt.formatAmount(f.expectedPrice, f.currencyCode),
-            visibilityLabel: enums.labelOf(enums.VisibilityTypeLabels, f.visibilityType),
-            loadingTimeLabel: enums.labelOf(enums.LoadingTimeTypeLabels, f.loadingTimeType)
-          }))
+        const recruitFreights = items.filter((f) => f.freightStatus === 3)
 
         const myDealsCount = deals.filter((d) => d.AsShipper === true || d.asShipper === true).length
         const stats = {
@@ -93,10 +88,18 @@ Page({
           deals: myDealsCount > 0 ? myDealsCount : dealPage.totalCount || 0
         }
 
-        this.setData({ stats, recruiting })
-        return this.loadQuotationGroups(items.filter((f) => f.freightStatus === 3 || f.freightStatus === 4))
+        this.setData({
+          stats,
+          recruiting: recruitFreights.map((f) => this.buildRecruitCard(f, null))
+        })
+        return Promise.all([
+          this.enrichRecruiting(recruitFreights),
+          this.loadQuotationGroups(items.filter((f) => f.freightStatus === 3 || f.freightStatus === 4))
+        ])
       })
-      .then((groups) => {
+      .then((result) => {
+        const recruiting = result[0]
+        const groups = result[1]
         const all = []
         let pending = 0
         groups.forEach((g) => {
@@ -106,10 +109,11 @@ Page({
           })
         })
         this.setData({
+          recruiting,
           groupedQuotations: groups.filter((g) => g.items.length > 0),
           pendingCount: pending,
           stats: Object.assign({}, this.data.stats, { quotations: all.length }),
-          viewState: this.data.recruiting.length === 0 && groups.every((g) => g.items.length === 0) ? 'empty' : 'ready'
+          viewState: recruiting.length === 0 && groups.every((g) => g.items.length === 0) ? 'empty' : 'ready'
         })
       })
       .catch((err) => {
@@ -119,6 +123,18 @@ Page({
         }
         this.setData({ viewState: 'error' })
       })
+  },
+
+  // 逐条查询招募中货源详情，补齐区县、规格与装货时间；单条失败回退列表字段。
+  enrichRecruiting(freights) {
+    return freightCard
+      .enrichFreightCards(freights, (id) => api.getFreightDetailApi(id, { silent: true }))
+      .then((cards) => cards.map((card) => card.view))
+  },
+
+  // 招募中货源卡片：路线（城市 + 区县）、规格行、期望运价与装货时间。
+  buildRecruitCard(freight, detail) {
+    return freightCard.buildCardView(freight, detail)
   },
 
   // 按本人活跃货源逐货源拉取报价，合并为按货源分组的列表。

@@ -2,8 +2,7 @@
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const enums = require('../../utils/enums')
-const regions = require('../../utils/regions')
-const fmt = require('../../utils/format')
+const freightCard = require('../../utils/freight-card')
 
 const PAGE_SIZE = 10
 
@@ -40,31 +39,44 @@ Page({
   loadPage(pageIndex, reset) {
     return api.getMyFreightsApi(pageIndex)
       .then((page) => {
-        const mapped = page.items.map((item) => ({
+        const baseItems = (page.items || []).map((item) => ({
           id: item.id,
           freightNo: item.freightNo,
           title: item.freightTitle,
           cargoName: item.cargoName,
-          rowVersion: item.rowVersion,
-          route: regions.cityNameOf(item.originCityCode) + ' → ' + regions.cityNameOf(item.destinationCityCode),
+          // 列表字段用于详情补充失败时回退卡片展示。
+          originCityCode: item.originCityCode,
+          destinationCityCode: item.destinationCityCode,
+          expectedPrice: item.expectedPrice,
+          currencyCode: item.currencyCode,
+          loadingTimeType: item.loadingTimeType,
+          pricingType: item.pricingType,
           statusLabel: enums.labelOf(enums.FreightStatusLabels, item.freightStatus),
           statusValue: item.freightStatus,
           auditLabel: enums.labelOf(enums.FreightAuditStatusLabels, item.auditStatus),
           auditValue: item.auditStatus,
-          amountText: fmt.formatAmount(item.expectedPrice, item.currencyCode),
           canOnShelf: item.freightStatus === 1 || item.freightStatus === 2 || item.freightStatus === 5,
           canOffShelf: item.freightStatus === 1 || item.freightStatus === 2 || item.freightStatus === 3 || item.freightStatus === 4,
           canPause: item.freightStatus === 3,
-          canResume: item.freightStatus === 4
+          canResume: item.freightStatus === 4,
+          rowVersion: null
         }))
-        const items = reset ? mapped : this.data.items.concat(mapped)
-        this.setData({
-          items: items,
-          totalCount: page.totalCount,
-          pageIndex: pageIndex,
-          hasMore: items.length < page.totalCount,
-          viewState: items.length === 0 ? 'empty' : 'ready'
-        })
+        // 列表项不含区县、规格、装货开始时间与并发令牌：逐条静默查询详情补全，失败回退列表字段。
+        return freightCard
+          .enrichFreightCards(baseItems, (id) => api.getFreightDetailApi(id, { silent: true }))
+          .then((cards) => {
+            const mapped = baseItems.map((item, index) => Object.assign({}, item, cards[index].view, {
+              rowVersion: cards[index].rowVersion
+            }))
+            const items = reset ? mapped : this.data.items.concat(mapped)
+            this.setData({
+              items: items,
+              totalCount: page.totalCount,
+              pageIndex: pageIndex,
+              hasMore: items.length < page.totalCount,
+              viewState: items.length === 0 ? 'empty' : 'ready'
+            })
+          })
       })
       .catch((err) => {
         if (err && err.status === 401) {
@@ -91,18 +103,24 @@ Page({
   // 上架（3）/暂停（4）/下架（5），口径与 Web 端一致。
   changeStatus(e) {
     const id = e.currentTarget.dataset.id
-    const target = e.currentTarget.dataset.target
+    const target = Number(e.currentTarget.dataset.target)
     const item = this.data.items.filter((it) => it.id === id)[0]
     if (!item) return
 
-    const actionText = target === 3 ? '上架' : target === 4 ? '暂停' : '下架'
+    // dataset 取值为字符串，动作文案以 data-action 为准，数字兜底仅作防御。
+    const actionText = e.currentTarget.dataset.action || (target === 3 ? '上架' : target === 4 ? '暂停' : '下架')
     wx.showModal({
       title: '确认' + actionText,
       content: '确定要将「' + item.title + '」' + actionText + '吗？',
       success: (res) => {
         if (!res.confirm) return
         this.setData({ operatingId: id })
-        api.updateFreightStatusApi(id, target, item.rowVersion)
+        // 卡片已缓存详情中的并发令牌，缺失时（详情补充失败）再读取详情兜底。
+        const ready = item.rowVersion
+          ? Promise.resolve(item.rowVersion)
+          : api.getFreightDetailApi(id).then((detail) => detail.rowVersion)
+        ready
+          .then((rowVersion) => api.updateFreightStatusApi(id, target, rowVersion))
           .then(() => {
             wx.showToast({ title: actionText + '成功', icon: 'success' })
             this.refresh()

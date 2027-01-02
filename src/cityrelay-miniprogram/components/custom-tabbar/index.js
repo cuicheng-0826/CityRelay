@@ -6,31 +6,34 @@
 const role = require('../../utils/role')
 const token = require('../../utils/token')
 
+// 图标位于 assets/tabbar/：未选中灰色、选中蓝色（与设计图底部导航一致）。
+const ICON_BASE = '/assets/tabbar/'
+
 const TAB_SETS = {
   shipper: [
-    { key: 'shipper-home', text: '发货', path: '/pages/shipper/home' },
-    { key: 'mine-freights', text: '我的货源', path: '/pages/freight/mine' },
-    { key: 'deals', text: '撮合成交', path: '/pages/deal/mine' },
-    { key: 'profile', text: '我的', path: '/pages/profile/profile' }
+    { key: 'shipper-home', text: '发货', path: '/pages/shipper/home', icon: ICON_BASE + 'truck.png', iconActive: ICON_BASE + 'truck-active.png' },
+    { key: 'mine-freights', text: '我的货源', path: '/pages/freight/mine', icon: ICON_BASE + 'list.png', iconActive: ICON_BASE + 'list-active.png' },
+    { key: 'deals', text: '成交记录', path: '/pages/deal/mine', icon: ICON_BASE + 'handshake.png', iconActive: ICON_BASE + 'handshake-active.png' },
+    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: ICON_BASE + 'user.png', iconActive: ICON_BASE + 'user-active.png' }
   ],
   driver: [
-    { key: 'hall', text: '货源大厅', path: '/pages/driver/home' },
-    { key: 'quotes', text: '我的报价', path: '/pages/quote/mine' },
-    { key: 'deals', text: '成交记录', path: '/pages/deal/mine' },
-    { key: 'profile', text: '个人中心', path: '/pages/profile/profile' }
+    { key: 'hall', text: '货源大厅', path: '/pages/driver/home', icon: ICON_BASE + 'shop.png', iconActive: ICON_BASE + 'shop-active.png' },
+    { key: 'quotes', text: '我的报价', path: '/pages/quote/mine', icon: ICON_BASE + 'list.png', iconActive: ICON_BASE + 'list-active.png' },
+    { key: 'deals', text: '成交记录', path: '/pages/deal/mine', icon: ICON_BASE + 'clock.png', iconActive: ICON_BASE + 'clock-active.png' },
+    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: ICON_BASE + 'user.png', iconActive: ICON_BASE + 'user-active.png' }
   ],
   guest: [
-    { key: 'home', text: '首页', path: '/pages/home/home' },
-    { key: 'hall', text: '货源大厅', path: '/pages/index/index' },
-    { key: 'login', text: '登录', path: '/pages/auth/login' },
-    { key: 'profile', text: '我的', path: '/pages/profile/profile' }
+    { key: 'home', text: '首页', path: '/pages/home/home', icon: ICON_BASE + 'home.png', iconActive: ICON_BASE + 'home-active.png' },
+    { key: 'hall', text: '货源大厅', path: '/pages/index/index', icon: ICON_BASE + 'shop.png', iconActive: ICON_BASE + 'shop-active.png' },
+    { key: 'login', text: '登录', path: '/pages/auth/login', icon: ICON_BASE + 'key.png', iconActive: ICON_BASE + 'key-active.png' },
+    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: ICON_BASE + 'user.png', iconActive: ICON_BASE + 'user-active.png' }
   ]
 }
 
 // 共用页面按身份切换标题。
 const SHARED_TITLES = {
-  deals: { shipper: '撮合成交', driver: '成交记录', guest: '成交记录' },
-  profile: { shipper: '我的', driver: '个人中心', guest: '我的' }
+  deals: { shipper: '成交记录', driver: '成交记录', guest: '成交记录' },
+  profile: { shipper: '个人中心', driver: '个人中心', guest: '个人中心' }
 }
 
 Component({
@@ -46,6 +49,13 @@ Component({
     tabs: [],
     current: '',
     setKey: 'guest'
+  },
+
+  observers: {
+    // 页面传入的 active 变化时同步高亮项。
+    active(val) {
+      this.setData({ current: val })
+    }
   },
 
   lifetimes: {

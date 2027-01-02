@@ -24,13 +24,30 @@
 
     <view class="freight-card" wx:for="{{items}}" wx:key="id">
       <view class="freight-main" data-id="{{item.id}}" bindtap="goDetail">
+        <!-- 头部：货源标题与状态 -->
         <view class="freight-top">
           <text class="freight-title">{{item.title}}</text>
           <text class="tag {{item.statusValue === 3 ? 'tag-green' : item.statusValue === 2 || item.statusValue === 4 ? 'tag-orange' : item.statusValue === 7 ? 'tag-blue' : 'tag-gray'}}">{{item.statusLabel}}</text>
         </view>
-        <view class="freight-route text-secondary">{{item.route}}</view>
-        <view class="freight-bottom">
-          <text class="freight-amount">{{item.amountText}}</text>
+        <view class="freight-divider"></view>
+        <!-- 路线：城市 + 区县 -->
+        <view class="freight-route">
+          <text class="freight-city">{{item.originText}}</text>
+          <text class="freight-arrow">→</text>
+          <text class="freight-city">{{item.destText}}</text>
+        </view>
+        <!-- 规格：货物 · 重量 · 体积 · 需车长车型 -->
+        <view class="freight-spec" wx:if="{{item.specText}}">{{item.specText}}</view>
+        <view class="freight-divider"></view>
+        <!-- 底部：期望运价 | 装货时间 -->
+        <view class="freight-foot">
+          <view class="freight-foot-item">期望运价：<text class="kv-value amount">{{item.amountText}}</text>{{item.pricingText}}</view>
+          <text class="freight-foot-sep">|</text>
+          <text class="freight-foot-item">装货时间：{{item.loadingText}}</text>
+        </view>
+        <!-- 编号与审核状态 -->
+        <view class="freight-meta">
+          <text class="freight-no">编号：{{item.freightNo}}</text>
           <text class="tag {{item.auditValue === 2 ? 'tag-orange' : item.auditValue === 3 ? 'tag-green' : item.auditValue === 4 ? 'tag-red' : 'tag-gray'}}">{{item.auditLabel}}</text>
         </view>
       </view>
@@ -41,6 +58,7 @@
           size="mini"
           data-id="{{item.id}}"
           data-target="3"
+          data-action="上架"
           disabled="{{operatingId === item.id}}"
           bindtap="changeStatus">上架</button>
         <button
@@ -49,6 +67,7 @@
           size="mini"
           data-id="{{item.id}}"
           data-target="4"
+          data-action="暂停"
           disabled="{{operatingId === item.id}}"
           bindtap="changeStatus">暂停</button>
         <button
@@ -57,6 +76,7 @@
           size="mini"
           data-id="{{item.id}}"
           data-target="3"
+          data-action="恢复"
           disabled="{{operatingId === item.id}}"
           bindtap="changeStatus">恢复</button>
         <button
@@ -65,9 +85,9 @@
           size="mini"
           data-id="{{item.id}}"
           data-target="5"
+          data-action="下架"
           disabled="{{operatingId === item.id}}"
           bindtap="changeStatus">下架</button>
-        <button class="btn-plain action-btn" size="mini" data-id="{{item.id}}" bindtap="goDetail">查看详情</button>
       </view>
     </view>
 

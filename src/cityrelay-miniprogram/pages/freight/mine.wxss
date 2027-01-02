@@ -7,19 +7,20 @@
   padding: 16rpx 28rpx 4rpx;
 }
 
+/* 货源卡片：与货主工作台招募卡片同口径（头部 / 路线 / 规格 / 期望运价 | 装货时间） */
 .freight-card {
   background: #ffffff;
   border-radius: 16rpx;
   padding: 26rpx 28rpx;
   margin: 16rpx 24rpx;
-  box-shadow: 0 2rpx 8rpx rgba(31, 35, 41, 0.04);
+  box-shadow: 0 2rpx 10rpx rgba(31, 35, 41, 0.05);
 }
 
 .freight-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10rpx;
+  gap: 12rpx;
 }
 
 .freight-title {
@@ -27,26 +28,70 @@
   font-weight: 600;
   color: #1f2329;
   flex: 1;
-  margin-right: 16rpx;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.freight-route {
-  margin-bottom: 12rpx;
+.freight-divider {
+  height: 1rpx;
+  background: #eef1f6;
+  margin: 18rpx 0;
 }
 
-.freight-bottom {
+.freight-route {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1f2329;
+  line-height: 1.4;
+}
+
+.freight-city {
+  color: #1f2329;
+}
+
+.freight-arrow {
+  color: #1f6feb;
+  font-weight: 600;
+  margin: 0 14rpx;
+}
+
+.freight-spec {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #5a6678;
+  line-height: 1.5;
+}
+
+.freight-foot {
+  display: flex;
+  align-items: center;
+  font-size: 20rpx;
+  color: #5a6678;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.freight-foot-sep {
+  margin: 0 12rpx;
+  color: #d5dbe5;
+  flex-shrink: 0;
+}
+
+.freight-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 14rpx;
 }
 
-.freight-amount {
-  color: #d47b00;
-  font-size: 30rpx;
-  font-weight: 700;
+.freight-no {
+  font-size: 22rpx;
+  color: #8a919f;
 }
 
 .freight-actions {
@@ -64,4 +109,10 @@
 .login-btn {
   margin-top: 40rpx;
   width: 320rpx;
+}
+
+.kv-value.amount {
+  color: #d47b00;
+  font-weight: 700;
+  font-size: 30rpx;
 }

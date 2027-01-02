@@ -5,6 +5,8 @@ const role = require('../../utils/role')
 Page({
   data: {
     mode: 'login', // login：手机号密码登录；register：手机号密码注册
+    // 手机号密码表单默认折叠，点击「手机号密码登录」后展开。
+    formVisible: false,
     phone: '',
     nickname: '',
     password: '',
@@ -26,6 +28,10 @@ Page({
       : role.getPreferredRole()
     role.setPreferredRole(preferred)
     this.setData({ preferredRole: preferred })
+  },
+
+  toggleForm() {
+    this.setData({ formVisible: !this.data.formVisible })
   },
 
   switchMode() {

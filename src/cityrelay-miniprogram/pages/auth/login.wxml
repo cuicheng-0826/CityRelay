@@ -1,61 +1,49 @@
 <view class="login-page has-tabbar">
-  <view class="login-header">
-    <view class="login-logo">🚚</view>
+  <!-- 顶部品牌插画：城际楼群与货运卡车 -->
+  <view class="login-hero">
+    <image class="login-hero-img" src="/assets/images/login-hero.png" mode="widthFix" />
+  </view>
+
+  <view class="login-heading">
     <view class="login-title">欢迎来到 CityRelay 城际物流</view>
     <view class="login-subtitle">为个人货主与个人司机提供城际货运信息撮合服务</view>
   </view>
 
-  <view class="card">
-    <!-- 使用身份偏好（登录后可自由切换） -->
-    <view class="role-preference">
-      <view class="role-preference-label">请选择你的使用身份</view>
-      <view class="role-chips">
-        <view
-          class="role-chip {{preferredRole === 'shipper' ? 'role-chip-active' : ''}}"
-          data-role="shipper"
-          bindtap="selectRole">
-          <text class="role-chip-icon">📦</text>
-          <text>个人货主</text>
-          <text class="role-chip-hint">{{preferredRole === 'shipper' ? '当前选择' : ''}}</text>
-        </view>
-        <view
-          class="role-chip {{preferredRole === 'driver' ? 'role-chip-active' : ''}}"
-          data-role="driver"
-          bindtap="selectRole">
-          <text class="role-chip-icon">🚚</text>
-          <text>个人司机</text>
-          <text class="role-chip-hint">{{preferredRole === 'driver' ? '当前选择' : ''}}</text>
-        </view>
-      </view>
-      <view class="form-hint">登录后可在「我的」页自由切换身份</view>
-    </view>
-
-    <button class="btn-primary wechat-btn" loading="{{wechatLoading}}" disabled="{{wechatLoading}}" bindtap="handleWechatLogin">微信一键登录</button>
-    <view class="divider">
-      <text class="divider-text">或使用手机号密码</text>
-    </view>
-
-    <view class="form-item">
-      <label class="form-label form-label-required">手机号</label>
-      <input class="form-input" type="number" maxlength="11" placeholder="请输入手机号" value="{{phone}}" bindinput="onPhoneInput" />
-    </view>
-
-    <view class="form-item" wx:if="{{mode === 'register'}}">
-      <label class="form-label form-label-required">昵称</label>
-      <input class="form-input" maxlength="30" placeholder="请输入昵称" value="{{nickname}}" bindinput="onNicknameInput" />
-    </view>
-
-    <view class="form-item">
-      <label class="form-label form-label-required">密码</label>
-      <input class="form-input" password maxlength="64" placeholder="{{mode === 'login' ? '请输入密码' : '设置密码（6-64 位）'}}" value="{{password}}" bindinput="onPasswordInput" />
-    </view>
-
-    <button class="btn-primary submit-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">
-      {{mode === 'login' ? '登录' : '注册并登录'}}
+  <view class="login-card">
+    <!-- 微信一键登录主入口 -->
+    <button class="btn-wechat" loading="{{wechatLoading}}" disabled="{{wechatLoading}}" bindtap="handleWechatLogin">
+      <image class="wechat-icon" src="/assets/icons/wechat.png" mode="aspectFit" />
+      <text>微信手机号一键登录</text>
     </button>
 
-    <view class="switch-mode" bindtap="switchMode">
-      <text class="text-primary">{{mode === 'login' ? '没有账号？立即注册' : '已有账号？直接登录'}}</text>
+    <!-- 手机号密码登录：点击展开/收起表单（一期仅保留手机号密码登录） -->
+    <button class="btn-outline" bindtap="toggleForm">
+      {{formVisible ? '收起手机号密码登录' : '手机号密码登录'}}
+    </button>
+
+    <view class="login-form" wx:if="{{formVisible}}">
+      <view class="form-item">
+        <label class="form-label form-label-required">手机号</label>
+        <input class="form-input" type="number" maxlength="11" placeholder="请输入手机号" value="{{phone}}" bindinput="onPhoneInput" />
+      </view>
+
+      <view class="form-item" wx:if="{{mode === 'register'}}">
+        <label class="form-label form-label-required">昵称</label>
+        <input class="form-input" maxlength="30" placeholder="请输入昵称" value="{{nickname}}" bindinput="onNicknameInput" />
+      </view>
+
+      <view class="form-item">
+        <label class="form-label form-label-required">密码</label>
+        <input class="form-input" password maxlength="64" placeholder="{{mode === 'login' ? '请输入密码' : '设置密码（6-64 位）'}}" value="{{password}}" bindinput="onPasswordInput" />
+      </view>
+
+      <button class="btn-primary form-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">
+        {{mode === 'login' ? '登录' : '注册并登录'}}
+      </button>
+
+      <view class="switch-mode" bindtap="switchMode">
+        <text class="text-primary">{{mode === 'login' ? '没有账号？立即注册' : '已有账号？直接登录'}}</text>
+      </view>
     </view>
 
     <!-- 协议勾选：未勾选不可登录或注册 -->
@@ -65,9 +53,27 @@
         我已阅读并同意<text class="text-primary">《用户协议》</text>、<text class="text-primary">《隐私政策》</text>及<text class="text-primary">《撮合信息服务条款》</text>
       </view>
     </view>
+
+    <view class="card-divider"></view>
+
+    <!-- 使用身份偏好（登录后可自由切换） -->
+    <view class="role-label">请选择您的常用身份：</view>
+    <view class="role-options">
+      <view class="role-option" data-role="shipper" bindtap="selectRole">
+        <view class="role-checkbox {{preferredRole === 'shipper' ? 'role-checked' : ''}}">{{preferredRole === 'shipper' ? '✓' : ''}}</view>
+        <text>个人货主</text>
+      </view>
+      <view class="role-option" data-role="driver" bindtap="selectRole">
+        <view class="role-checkbox {{preferredRole === 'driver' ? 'role-checked' : ''}}">{{preferredRole === 'driver' ? '✓' : ''}}</view>
+        <text>个人司机<text class="role-option-note">（登录后可自由切换）</text></text>
+      </view>
+    </view>
   </view>
 
-  <view class="login-footer text-hint">一期仅提供货运信息撮合，成交记录仅代表撮合达成</view>
+  <view class="login-footer">
+    <view class="footer-info-icon">i</view>
+    <view class="login-footer-text">一期仅提供货运信息撮合，成交记录仅代表撮合达成</view>
+  </view>
 
   <custom-tabbar id="tabbar" active="login" />
 </view>

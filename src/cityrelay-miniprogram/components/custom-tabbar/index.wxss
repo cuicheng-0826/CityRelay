@@ -1,3 +1,4 @@
+/* 底部导航：白底、图标在上文字在下；未选中灰色，选中蓝色（底色/文字/图标同步）。 */
 .tabbar {
   position: fixed;
   left: 0;
@@ -12,26 +13,27 @@
 
 .tabbar-item {
   flex: 1;
-  text-align: center;
-  padding: 18rpx 0 14rpx;
-  font-size: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14rpx 0 10rpx;
   color: #8a919f;
-  position: relative;
 }
 
-.tabbar-item.active {
+.tabbar-icon {
+  width: 48rpx;
+  height: 48rpx;
+  margin-bottom: 4rpx;
+}
+
+.tabbar-text {
+  font-size: 20rpx;
+  line-height: 28rpx;
+  color: #8a919f;
+}
+
+.tabbar-item.active .tabbar-text {
   color: #1f6feb;
   font-weight: 600;
-}
-
-.tabbar-item.active::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 48rpx;
-  height: 6rpx;
-  border-radius: 0 0 6rpx 6rpx;
-  background: #1f6feb;
 }

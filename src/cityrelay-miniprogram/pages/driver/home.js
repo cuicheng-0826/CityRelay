@@ -114,7 +114,7 @@ Page({
       safe(api.getMyVehiclesApi(1)),
       safe(api.browseFreightsApi({ pageIndex: 1, pageSize: 2 })),
       safe(api.getMyDealsApi(1)),
-      safe(api.getMyQuotationsApi(1))
+      safe(api.getMyQuotationsApi(1, { silent: true }))
     ]).then((results) => {
       const driver = results[0]
       const qualification = results[1]

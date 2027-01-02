@@ -76,18 +76,16 @@ Page({
       safe(api.getCurrentDriverApi()),
       safe(api.getUserIdentitiesApi()),
       safe(api.getMyFreightsApi(1)),
-      safe(api.getMyDealsApi(1)),
-      safe(api.getMyQuotationsApi(1))
+      safe(api.getMyDealsApi(1))
     ]).then((results) => {
       if (!token.isLoggedIn()) {
         this.setData({ isLoggedIn: false, driverChecked: false })
-        return
+        return null
       }
       const driver = results[0]
       const identities = results[1] || []
       const freightPage = results[2]
       const dealPage = results[3]
-      const quotationPage = results[4]
       const hasDriver = Boolean(driver)
 
       getApp().setCurrentDriver(driver || null)
@@ -106,7 +104,16 @@ Page({
       })
       this.buildMenus(hasDriver, effectiveRole)
       this.refreshTabbar()
-      this.loadStats(effectiveRole, freightPage, dealPage, quotationPage)
+
+      // 我的报价仅司机身份需要；货主端不请求 /api/quotations/mine。
+      if (!hasDriver) {
+        this.loadStats(effectiveRole, freightPage, dealPage, null)
+        return null
+      }
+      return safe(api.getMyQuotationsApi(1, { silent: true }))
+        .then((quotationPage) => {
+          this.loadStats(effectiveRole, freightPage, dealPage, quotationPage)
+        })
     })
   },
 
@@ -140,7 +147,7 @@ Page({
         { value: draftCount, label: '草稿货源' },
         { value: recruitingCount, label: '招募中' },
         { value: '—', label: '收到报价' },
-        { value: shipperDeals, label: '已撮合' }
+        { value: shipperDeals, label: '已成交' }
       ],
       statsNote: '统计基于已加载的最近货源与成交记录'
     })
@@ -179,7 +186,7 @@ Page({
                   { key: 'driver-certs', text: '司机证件管理', path: '/pages/driver/certificates' },
                   { key: 'vehicles', text: '车辆绑定与授权', path: '/pages/vehicle/list' },
                   { key: 'quote-history', text: '我的报价历史', path: 'tab:/pages/quote/mine' },
-                  { key: 'driver-deals', text: '撮合成交记录', path: 'tab:/pages/deal/mine' }
+                  { key: 'driver-deals', text: '成交记录', path: 'tab:/pages/deal/mine' }
                 ]
               : [
                   { key: 'driver-apply', text: '申请成为司机', path: '/pages/driver/apply' }
@@ -200,10 +207,10 @@ Page({
             key: 'shipper',
             title: '货主核心管理',
             items: [
-              { key: 'my-freights', text: '我的货源管理', path: '/pages/freight/mine' },
+              { key: 'my-freights', text: '我的货源管理', path: 'tab:/pages/freight/mine' },
               { key: 'received-quotes', text: '收到的司机报价', path: 'tab:/pages/shipper/home' },
               { key: 'shipper-deals', text: '我的成交单据', path: 'tab:/pages/deal/mine' },
-              { key: 'freight-attachments', text: '我的货源附件', path: '/pages/freight/mine', note: '货源详情内维护' }
+              { key: 'freight-attachments', text: '我的货源附件', path: 'tab:/pages/freight/mine', note: '货源详情内维护' }
             ]
           },
           {

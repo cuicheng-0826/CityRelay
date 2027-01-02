@@ -1723,8 +1723,27 @@ Object.keys(CityOptionsByProvince).forEach(function (provinceCode) {
   })
 })
 
+var MUNICIPAL_PLACEHOLDER_NAMES = {
+  '市辖区': true,
+  '县': true,
+  '省直辖县级行政区划': true,
+  '自治区直辖县级行政区划': true
+}
+
 function cityNameOf(code) {
-  return CityNameByCode[code] || code || '-'
+  if (!code) return '-'
+  var key = String(code)
+  var name = CityNameByCode[key]
+  // 兼容 4 位短码（如 3101 等价 310100）。
+  if (!name && /^\d{4}$/.test(key)) {
+    name = CityNameByCode[key + '00']
+  }
+  // 直辖市/省直辖市的占位名称回退省级名称（如 310100 市辖区 → 上海市）。
+  if (name && MUNICIPAL_PLACEHOLDER_NAMES[name]) {
+    var provinceName = ProvinceNameByCode[key.slice(0, 2) + '0000']
+    if (provinceName) return provinceName
+  }
+  return name || key
 }
 
 module.exports = {

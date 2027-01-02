@@ -18,56 +18,79 @@
   </block>
 
   <block wx:else>
-    <!-- 统计头部 -->
-    <view class="stats-card">
-      <view class="stats-title">货主工作台</view>
-      <view class="stats-row">
-        <view class="stat-cell">
-          <view class="stat-num">{{stats.published}}</view>
-          <view class="stat-label">已发布</view>
+    <!-- 个人信息头部：头像、昵称与身份、统计与自主发布审核状态 -->
+    <view class="profile-header">
+      <view class="profile-main">
+        <view class="avatar-ring">
+          <image class="avatar-img" src="/assets/images/default-avatar.png" mode="aspectFill" />
         </view>
-        <view class="stat-cell">
-          <view class="stat-num">{{stats.quotations}}</view>
-          <view class="stat-label">收到报价</view>
-        </view>
-        <view class="stat-cell">
-          <view class="stat-num">{{stats.deals}}</view>
-          <view class="stat-label">已撮合</view>
+        <view class="profile-info">
+          <view class="profile-name-row">
+            <text class="profile-name">{{nickname}}</text>
+            <text class="profile-role">（个人货主）</text>
+          </view>
+          <view class="profile-stats">
+            <view class="profile-stat">
+              <text class="profile-stat-label">已发布</text>
+              <text class="profile-stat-num">{{stats.published}}</text>
+            </view>
+            <view class="profile-stat-sep"></view>
+            <view class="profile-stat">
+              <text class="profile-stat-label">收到报价</text>
+              <text class="profile-stat-num">{{stats.quotations}}</text>
+            </view>
+            <view class="profile-stat-sep"></view>
+            <view class="profile-stat">
+              <text class="profile-stat-label">已成交</text>
+              <text class="profile-stat-num">{{stats.deals}}</text>
+            </view>
+          </view>
         </view>
       </view>
-      <button class="btn-primary publish-btn" bindtap="goPublish">+ 发布新货源</button>
+      <view class="profile-divider"></view>
+      <view class="pass-badge">
+        <view class="pass-icon">✓</view>
+        <text>自主发布审核已通过</text>
+      </view>
+    </view>
+
+    <!-- 发布新货源入口 -->
+    <view class="publish-btn" bindtap="goPublish">
+      <view class="publish-left">
+        <view class="publish-plus-circle">+</view>
+        <text class="publish-text">发布新货源</text>
+      </view>
+      <text class="publish-right-plus">+</text>
     </view>
 
     <!-- 页签 -->
     <view class="tabs">
-      <view class="tab {{activeTab === 'freights' ? 'tab-active' : ''}}" data-tab="freights" bindtap="switchTab">我的货源</view>
+      <view class="tab {{activeTab === 'freights' ? 'tab-active' : ''}}" data-tab="freights" bindtap="switchTab">我的货源（{{recruiting.length}}）</view>
       <view class="tab {{activeTab === 'quotations' ? 'tab-active' : ''}}" data-tab="quotations" bindtap="switchTab">
         收到的报价<text class="tab-badge" wx:if="{{pendingCount > 0}}">{{pendingCount}}</text>
       </view>
       <view class="tab" bindtap="goDeals">成交记录</view>
     </view>
 
-    <!-- 我的货源：招募中卡片 -->
+    <!-- 我的货源：招募中货源卡片（头部标题 / 路线 / 规格 / 期望运价 | 装货时间） -->
     <block wx:if="{{activeTab === 'freights'}}">
-      <view class="card">
-        <view class="section-title">招募中货源</view>
-        <view class="empty-hint" wx:if="{{recruiting.length === 0}}">暂无招募中货源，可发布新货源或前往「我的货源」管理</view>
+      <view class="empty-hint recruit-empty" wx:if="{{recruiting.length === 0}}">暂无招募中货源，可发布新货源或前往「我的货源」管理</view>
 
-        <view class="freight-card" wx:for="{{recruiting}}" wx:key="id" data-id="{{item.id}}" bindtap="goFreightDetail">
-          <view class="freight-top">
-            <text class="freight-title">{{item.title}}</text>
-            <text class="tag tag-green">招募中·自行上架</text>
-          </view>
-          <view class="freight-no text-hint">编号：{{item.freightNo}}</view>
-          <view class="route-line">{{item.route}}</view>
-          <view class="kv-row"><text class="kv-label">货物</text><text class="kv-value">{{item.cargoName}}</text></view>
-          <view class="kv-row"><text class="kv-label">装货时间</text><text class="kv-value">{{item.loadingTimeLabel}}</text></view>
-          <view class="kv-row"><text class="kv-label">可见性</text><text class="kv-value">{{item.visibilityLabel}}</text></view>
-          <view class="kv-row"><text class="kv-label">期望运费</text><text class="kv-value amount">{{item.amountText}}</text></view>
-          <view class="card-link">查看详情与装卸信息 →</view>
+      <view class="recruit-card" wx:for="{{recruiting}}" wx:key="id" data-id="{{item.id}}" bindtap="goFreightDetail">
+        <view class="recruit-head">当前招募中货源（自行上架）</view>
+        <view class="recruit-divider"></view>
+        <view class="recruit-route">
+          <text class="recruit-city">{{item.originText}}</text>
+          <text class="recruit-arrow">→</text>
+          <text class="recruit-city">{{item.destText}}</text>
         </view>
-
-        <button class="btn-plain more-btn" bindtap="goMyFreights">查看全部货源</button>
+        <view class="recruit-spec" wx:if="{{item.specText}}">{{item.specText}}</view>
+        <view class="recruit-divider"></view>
+        <view class="recruit-foot">
+          <text class="recruit-foot-item">期望运价：{{item.amountText}}{{item.pricingText}}</text>
+          <text class="recruit-foot-sep">|</text>
+          <text class="recruit-foot-item">装货时间：{{item.loadingText}}</text>
+        </view>
       </view>
     </block>
 

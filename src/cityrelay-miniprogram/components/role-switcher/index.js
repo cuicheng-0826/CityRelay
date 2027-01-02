@@ -13,7 +13,7 @@ Component({
     hasDriver: false,
     driverSummary: '',
     shipperSummary: '发布选车 · 自行上架 · 报价明细可查',
-    targetSummary: '浏览货源 · 摘要报价 · 撮合成交'
+    targetSummary: '浏览货源 · 摘要报价 · 成交记录'
   },
 
   methods: {
