@@ -4,6 +4,7 @@ const upload = require('../../utils/upload')
 const token = require('../../utils/token')
 const enums = require('../../utils/enums')
 const fmt = require('../../utils/format')
+const { BASE_URL } = require('../../config')
 
 Page({
   data: {
@@ -24,6 +25,9 @@ Page({
     frontFileName: '',
     backFileId: null,
     backFileName: '',
+    // 弹层表单正/反面照片的回显路径（本次上传的本地临时路径或经鉴权下载的临时路径）。
+    formFrontPath: '',
+    formBackPath: '',
     submitting: false,
     uploading: false
   },
@@ -99,7 +103,9 @@ Page({
       frontFileId: null,
       frontFileName: '',
       backFileId: null,
-      backFileName: ''
+      backFileName: '',
+      formFrontPath: '',
+      formBackPath: ''
     })
   },
 
@@ -116,8 +122,13 @@ Page({
       frontFileId: cert.frontFileId,
       frontFileName: cert.frontFileId ? '已上传正面（保留）' : '',
       backFileId: cert.backFileId,
-      backFileName: cert.backFileId ? '已上传反面（保留）' : ''
+      backFileName: cert.backFileId ? '已上传反面（保留）' : '',
+      formFrontPath: '',
+      formBackPath: ''
     })
+    // 既有照片经鉴权下载后回显到更新表单。
+    if (cert.frontFileId) this.loadFormPhoto(cert.frontFileId, 'front')
+    if (cert.backFileId) this.loadFormPhoto(cert.backFileId, 'back')
   },
 
   closeForm() {
@@ -144,7 +155,9 @@ Page({
     this.setData({ uploading: true })
     upload.chooseAndUpload(3)
       .then((file) => {
-        this.setData({ frontFileId: file.id, frontFileName: file.originalFileName })
+        const localPath = file && file.localPath ? file.localPath : ''
+        this.setData({ frontFileId: file.id, frontFileName: file.originalFileName, formFrontPath: localPath })
+        if (!localPath) this.loadFormPhoto(file.id, 'front')
       })
       .catch(() => {})
       .then(() => this.setData({ uploading: false }))
@@ -155,10 +168,38 @@ Page({
     this.setData({ uploading: true })
     upload.chooseAndUpload(3)
       .then((file) => {
-        this.setData({ backFileId: file.id, backFileName: file.originalFileName })
+        const localPath = file && file.localPath ? file.localPath : ''
+        this.setData({ backFileId: file.id, backFileName: file.originalFileName, formBackPath: localPath })
+        if (!localPath) this.loadFormPhoto(file.id, 'back')
       })
       .catch(() => {})
       .then(() => this.setData({ uploading: false }))
+  },
+
+  // 带鉴权头下载证件照片到临时路径，供弹层表单回显（不直接拼接文件内容地址）。
+  loadFormPhoto(fileId, side) {
+    if (!fileId) {
+      this.setData(side === 'front' ? { formFrontPath: '' } : { formBackPath: '' })
+      return
+    }
+    const seqKey = side === 'front' ? '_formFrontSeq' : '_formBackSeq'
+    const seq = (this[seqKey] || 0) + 1
+    this[seqKey] = seq
+    const pathKey = side === 'front' ? 'formFrontPath' : 'formBackPath'
+    const accessToken = token.getAccessToken()
+    wx.downloadFile({
+      url: BASE_URL + '/api/files/' + fileId + '/content',
+      header: accessToken ? { Authorization: 'Bearer ' + accessToken } : {},
+      success: (res) => {
+        if (seq !== this[seqKey]) return
+        if (res.statusCode === 200 && res.tempFilePath) {
+          this.setData({ [pathKey]: res.tempFilePath })
+        }
+      },
+      fail: () => {
+        // 回显失败时保留「已上传」文字占位，不影响替换与提交。
+      }
+    })
   },
 
   validate() {

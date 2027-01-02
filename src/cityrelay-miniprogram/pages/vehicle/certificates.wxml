@@ -67,16 +67,24 @@
       <view class="form-item">
         <label class="form-label">证件正面照片</label>
         <view class="upload-plus-box {{frontFileId ? 'upload-plus-done' : ''}} {{uploading ? 'upload-plus-busy' : ''}}" bindtap="chooseFront">
-          <text class="upload-plus-sign">+</text>
-          <text class="upload-plus-text">{{frontFileId ? '已上传 · 点击替换' : '点击上传'}}</text>
+          <image wx:if="{{frontFileId && formFrontPath}}" class="upload-plus-img" src="{{formFrontPath}}" mode="aspectFit" />
+          <block wx:else>
+            <text class="upload-plus-sign">+</text>
+            <text class="upload-plus-text">{{frontFileId ? '已上传 · 点击替换' : '点击上传'}}</text>
+          </block>
+          <view wx:if="{{frontFileId && formFrontPath}}" class="upload-plus-badge">点击替换</view>
         </view>
       </view>
 
       <view class="form-item">
         <label class="form-label">证件反面照片</label>
         <view class="upload-plus-box {{backFileId ? 'upload-plus-done' : ''}} {{uploading ? 'upload-plus-busy' : ''}}" bindtap="chooseBack">
-          <text class="upload-plus-sign">+</text>
-          <text class="upload-plus-text">{{backFileId ? '已上传 · 点击替换' : '点击上传'}}</text>
+          <image wx:if="{{backFileId && formBackPath}}" class="upload-plus-img" src="{{formBackPath}}" mode="aspectFit" />
+          <block wx:else>
+            <text class="upload-plus-sign">+</text>
+            <text class="upload-plus-text">{{backFileId ? '已上传 · 点击替换' : '点击上传'}}</text>
+          </block>
+          <view wx:if="{{backFileId && formBackPath}}" class="upload-plus-badge">点击替换</view>
         </view>
       </view>
 

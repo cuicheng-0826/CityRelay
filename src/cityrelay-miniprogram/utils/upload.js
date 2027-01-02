@@ -13,7 +13,11 @@ function chooseAndUpload(fileCategory) {
       success(res) {
         const filePath = res.tempFiles[0].tempFilePath
         uploadFile(filePath, fileCategory)
-          .then(resolve)
+          .then((file) => {
+            // 透传本地临时路径，供调用页在上传成功后立即回显图片，避免再次下载。
+            if (file && typeof file === 'object') file.localPath = filePath
+            resolve(file)
+          })
           .catch(reject)
       },
       fail(err) {

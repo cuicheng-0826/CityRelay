@@ -86,6 +86,9 @@ Page({
     expiryDate: '',
     frontFileId: null,
     backFileId: null,
+    // 编辑态表单中正/反面照片的展示路径（本地临时文件或鉴权下载后的临时路径），用于上传后回显图片。
+    formFrontPath: '',
+    formBackPath: '',
     submitting: false,
     uploading: false,
     // 当前证件是否处于「未提交」状态：可发起送审，展示「提交审核」按钮。
@@ -115,6 +118,9 @@ Page({
         frontFileId: draft.frontFileId || null,
         backFileId: draft.backFileId || null
       })
+      // 草稿仅保存文件 Id，重新载入后需拉取图片回显到表单。
+      if (draft.frontFileId) this.loadFormPhoto(draft.frontFileId, 'front')
+      if (draft.backFileId) this.loadFormPhoto(draft.backFileId, 'back')
     }
     wx.setNavigationBarTitle({ title: def.label + '详情' })
   },
@@ -140,7 +146,9 @@ Page({
       issueDate: this.data.issueDate,
       expiryDate: this.data.expiryDate,
       frontFileId: this.data.frontFileId,
-      backFileId: this.data.backFileId
+      backFileId: this.data.backFileId,
+      formFrontPath: this.data.formFrontPath,
+      formBackPath: this.data.formBackPath
     }
     if (firstLoad) this.setData({ loading: true })
     api.getCurrentDriverApi()
@@ -197,6 +205,8 @@ Page({
             expiryDate: keepEditing ? formState.expiryDate : (cert && cert.expiryDate ? fmt.formatDate(cert.expiryDate) : ''),
             frontFileId: keepEditing ? formState.frontFileId : (cert ? cert.frontFileId : null),
             backFileId: keepEditing ? formState.backFileId : (cert ? cert.backFileId : null),
+            formFrontPath: keepEditing ? formState.formFrontPath : '',
+            formBackPath: keepEditing ? formState.formBackPath : '',
             submitting: keepEditing ? this.data.submitting : false,
             uploading: keepEditing ? this.data.uploading : false,
             loading: false
@@ -282,15 +292,48 @@ Page({
 
   startEdit() {
     const cert = this.data.detail
+    const frontFileId = cert ? cert.frontFileId : null
+    const backFileId = cert ? cert.backFileId : null
     this.setData({
       editing: true,
       certificateNumber: '',
       issueDate: cert && cert.issueText !== '--' ? cert.issueText : '',
       expiryDate: cert && cert.expiryText !== '--' ? cert.expiryText : '',
-      frontFileId: cert ? cert.frontFileId : null,
-      backFileId: cert ? cert.backFileId : null
+      frontFileId: frontFileId,
+      backFileId: backFileId,
+      // 复用详情页已下载的照片路径，未就绪则重新拉取，确保更新表单直接展示已有照片。
+      formFrontPath: (cert && cert.frontState === 'ready' && cert.frontTempPath) || '',
+      formBackPath: (cert && cert.backState === 'ready' && cert.backTempPath) || ''
     })
+    if (frontFileId && !this.data.formFrontPath) this.loadFormPhoto(frontFileId, 'front')
+    if (backFileId && !this.data.formBackPath) this.loadFormPhoto(backFileId, 'back')
     this.persistDraft()
+  },
+
+  // 下载已上传证件照片到编辑表单展示路径，供上传/更新后回显与预览。
+  loadFormPhoto(fileId, side) {
+    if (!fileId) {
+      this.setData(side === 'front' ? { formFrontPath: '' } : { formBackPath: '' })
+      return
+    }
+    const seqKey = side === 'front' ? '_formFrontSeq' : '_formBackSeq'
+    const seq = (this[seqKey] || 0) + 1
+    this[seqKey] = seq
+    const pathKey = side === 'front' ? 'formFrontPath' : 'formBackPath'
+    const accessToken = token.getAccessToken()
+    wx.downloadFile({
+      url: BASE_URL + '/api/files/' + fileId + '/content',
+      header: accessToken ? { Authorization: 'Bearer ' + accessToken } : {},
+      success: (res) => {
+        if (seq !== this[seqKey]) return
+        if (res.statusCode === 200 && res.tempFilePath) {
+          this.setData({ [pathKey]: res.tempFilePath })
+        }
+      },
+      fail: () => {
+        // 回显失败时保留「已上传」文字占位，不影响替换与提交。
+      }
+    })
   },
 
   cancelEdit() {
@@ -331,7 +374,9 @@ Page({
     this.setData({ uploading: true })
     upload.chooseAndUpload(2)
       .then((file) => {
-        this.setData({ frontFileId: file.id })
+        const localPath = file && file.localPath ? file.localPath : ''
+        this.setData({ frontFileId: file.id, formFrontPath: localPath })
+        if (!localPath) this.loadFormPhoto(file.id, 'front')
         this.persistDraft()
       })
       .catch(() => {})
@@ -343,7 +388,9 @@ Page({
     this.setData({ uploading: true })
     upload.chooseAndUpload(2)
       .then((file) => {
-        this.setData({ backFileId: file.id })
+        const localPath = file && file.localPath ? file.localPath : ''
+        this.setData({ backFileId: file.id, formBackPath: localPath })
+        if (!localPath) this.loadFormPhoto(file.id, 'back')
         this.persistDraft()
       })
       .catch(() => {})
