@@ -15,7 +15,6 @@ const TAB_SETS = {
     { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: 'user', iconActive: 'user-active' }
   ],
   driver: [
-    { key: 'workbench', text: '工作台', path: '/pages/driver/home', icon: 'home', iconActive: 'home-active' },
     { key: 'hall', text: '货源大厅', path: '/pages/index/index', icon: 'shop', iconActive: 'shop-active' },
     { key: 'quotes', text: '我的报价', path: '/pages/quote/mine', icon: 'list', iconActive: 'list-active' },
     { key: 'deals', text: '成交记录', path: '/pages/deal/mine', icon: 'clock', iconActive: 'clock-active' },
