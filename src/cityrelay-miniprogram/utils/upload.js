@@ -16,8 +16,15 @@ function chooseAndUpload(fileCategory) {
           .then(resolve)
           .catch(reject)
       },
-      fail() {
-        // 用户取消选择，不视为错误。
+      fail(err) {
+        // 用户取消选择或选择失败时必须结束 Promise，
+        // 否则调用方的 uploading 状态无法复位，后续点击上传将无响应。
+        const errMsg = (err && err.errMsg) || ''
+        if (errMsg.indexOf('cancel') >= 0) {
+          reject({ status: 0, cancelled: true, message: '已取消选择图片' })
+        } else {
+          reject({ status: 0, message: '选择图片失败，请重试' })
+        }
       }
     })
   })

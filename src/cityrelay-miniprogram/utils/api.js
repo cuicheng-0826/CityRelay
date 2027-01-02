@@ -321,6 +321,15 @@ function getDriverCertificateToggleApi() {
   return request({ path: '/api/driver-certificates/toggle' })
 }
 
+// 提交司机证件审核：未提交或审核拒绝的当前版本可送审。
+// rowVersion 以 Base64 查询参数传递（与 Web 端契约一致），服务端做乐观并发校验。
+function submitDriverCertificateAuditApi(certificateId, rowVersion) {
+  return request({
+    path: '/api/driver-certificates/' + certificateId + '/audit?rowVersion=' + encodeURIComponent(rowVersion || ''),
+    method: 'POST'
+  })
+}
+
 // ===== 车辆证件 =====
 
 function getVehicleCertificatesApi(vehicleId) {
@@ -395,6 +404,7 @@ module.exports = {
   createDriverCertificateApi,
   updateDriverCertificateApi,
   getDriverCertificateToggleApi,
+  submitDriverCertificateAuditApi,
   getVehicleCertificatesApi,
   createVehicleCertificateApi,
   updateVehicleCertificateApi,

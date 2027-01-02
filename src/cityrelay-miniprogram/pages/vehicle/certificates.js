@@ -45,7 +45,8 @@ Page({
       this.setData({ loading: false })
       return
     }
-    this.setData({ loading: true })
+    // 选图面板关闭后 onShow 可能重入：仅首次进入显示整页加载态，避免弹层表单被刷新。
+    if (!this._loaded) this.setData({ loading: true })
 
     Promise.all([
       api.getVehicleDetailApi(this.data.vehicleId).catch(() => null),
@@ -62,6 +63,7 @@ Page({
           toggleEnabled: toggle ? toggle.manualAuditEnabled : null,
           loading: false
         })
+        this._loaded = true
       })
       .catch(() => {
         this.setData({ loading: false })

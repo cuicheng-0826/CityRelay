@@ -94,14 +94,15 @@
           </view>
         </view>
         <view class="audit-note" wx:if="{{detail.auditRemark}}">审核意见：{{detail.auditRemark}}</view>
-
-        <button class="btn-primary action-btn" bindtap="startEdit">更新证件</button>
         <view class="action-tip">同一证件类型更新后将以新版本提交审核</view>
       </block>
 
       <!-- 未生成或更新态：提交表单 -->
       <block wx:else>
-        <view class="form-hint">{{detail ? '脱敏号码仅供核对，出于安全更新时请重新输入完整证件号码' : '填写信息并上传正反面照片后提交审核'}}</view>
+        <view class="form-hint">
+          <sprite-icon name="ic-shield" size="26" />
+          <text>{{detail ? '脱敏号码仅供核对，出于安全更新时请重新输入完整证件号码' : '填写信息并上传正反面照片后提交审核'}}</text>
+        </view>
         <view class="form-photo-grid">
           <view class="form-photo-item">
             <view class="form-label">{{frontLabel}}照片</view>
@@ -120,23 +121,26 @@
         </view>
         <view class="form-item">
           <label class="form-label form-label-required">证件号码</label>
-          <input class="form-input" maxlength="50" placeholder="{{detail ? '请输入完整证件号码（不预填脱敏值）' : '请输入证件号码'}}" value="{{certificateNumber}}" bindinput="onNumberInput" />
+          <input class="form-input " maxlength="50" placeholder="{{detail ? '请输入完整证件号码（不预填脱敏值）' : '请输入证件号码'}}" value="{{certificateNumber}}" bindinput="onNumberInput" />
         </view>
         <view class="form-item">
           <label class="form-label form-label-required">签发日期</label>
           <picker mode="date" value="{{issueDate}}" bindchange="onIssueDateChange">
-            <view class="form-input">{{issueDate ? issueDate : '请选择签发日期'}}</view>
+            <view class="form-input form-picker">
+              <text>{{issueDate ? issueDate : '请选择签发日期'}}</text>
+              <view class="calendar-glyph"><view class="calendar-ring"></view></view>
+            </view>
           </picker>
         </view>
         <view class="form-item">
           <label class="form-label form-label-required">有效期至</label>
           <picker mode="date" value="{{expiryDate}}" bindchange="onExpiryDateChange">
-            <view class="form-input">{{expiryDate ? expiryDate : '请选择有效期至'}}</view>
+            <view class="form-input form-picker">
+              <text>{{expiryDate ? expiryDate : '请选择有效期至'}}</text>
+              <view class="calendar-glyph"><view class="calendar-ring"></view></view>
+            </view>
           </picker>
         </view>
-
-        <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit"> {{detail ? '提交更新' : '提交证件'}}        </button>
-        <button class="btn-plain sheet-submit" wx:if="{{detail}}" bindtap="cancelEdit">取消</button>
       </block>
     </view>
 
@@ -144,6 +148,17 @@
       <view class="privacy-row">
         <sprite-icon name="ic-check-circle-line" size="24" />
         <text>证件信息仅用于平台审核，将严格保密不泄露</text>
+      </view>
+    </view>
+
+    <!-- 固定底部操作栏：不随页面滚动，所有状态统一走 Flex 容器保证按钮全宽居中 -->
+    <view class="bottom-bar">
+      <view class="bottom-actions">
+        <button wx:if="{{editing && detail}}" class="bottom-btn bottom-btn-plain" bindtap="cancelEdit">取消</button>
+        <button wx:if="{{editing}}" class="bottom-btn {{detail ? 'bottom-btn-primary' : 'bottom-btn-full'}} btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">{{detail ? '提交更新' : '提交证件'}}</button>
+        <!-- 当前版本处于「未提交」时可送审：与「更新证件」并排，送审成功后按钮隐藏 -->
+        <button wx:if="{{!editing && canSubmitAudit}}" class="bottom-btn bottom-btn-audit" loading="{{submittingAudit}}" disabled="{{submittingAudit}}" bindtap="sendAudit">提交审核</button>
+        <button wx:if="{{!editing}}" class="bottom-btn {{canSubmitAudit ? 'bottom-btn-primary' : 'bottom-btn-full'}} btn-primary sheet-submit" bindtap="startEdit">更新证件</button>
       </view>
     </view>
   </block>

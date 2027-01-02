@@ -61,7 +61,8 @@ Page({
       this.setData({ isLoggedIn: loggedIn, loading: false, loadError: !this.data.vehicleId && loggedIn })
       return
     }
-    this.setData({ isLoggedIn: true, loading: true, loadError: false })
+    // 选图面板关闭后 onShow 可能重入：仅首次进入显示整页加载态，避免证件弹层被刷新。
+    if (!this._loaded) this.setData({ isLoggedIn: true, loading: true, loadError: false })
 
     Promise.all([
       api.getVehicleDetailApi(this.data.vehicleId),
@@ -87,6 +88,7 @@ Page({
           certificates: this.mapCertificates(list),
           loading: false
         })
+        this._loaded = true
       })
       .catch((err) => {
         if (err && err.status === 401) {
