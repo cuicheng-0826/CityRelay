@@ -1,15 +1,38 @@
 <view class="page has-tabbar">
+  <!-- 蓝色渐变头部（含未登录态） -->
+  <view class="hero-bg">
+    <view class="hero-deco hero-deco-a"></view>
+    <view class="hero-deco hero-deco-b"></view>
+
+    <view class="user-card">
+      <view class="avatar-wrap">
+        <image class="avatar avatar-img" wx:if="{{avatarPath}}" src="{{avatarPath}}" mode="aspectFill" />
+        <view class="avatar" wx:else>{{nickname ? nickname[0] : '?'}}</view>
+        <view class="avatar-badge" wx:if="{{isLoggedIn}}">✓</view>
+      </view>
+      <view class="user-info">
+        <view class="nickname-row">
+          <text class="nickname">{{isLoggedIn ? (nickname || '城际用户') : '未登录'}}</text>
+          <text class="role-badge" wx:if="{{isLoggedIn}}">
+            <sprite-icon name="ic-check-circle" size="22" />
+            <text>{{currentRole === 'driver' ? '个人司机' : '个人货主'}}</text>
+          </text>
+        </view>
+        <view class="user-no" wx:if="{{isLoggedIn && user && user.userNo}}">编号：{{user.userNo}}</view>
+        <view class="user-no" wx:elif="{{!isLoggedIn}}">登录后使用发布货源与报价功能</view>
+        <view class="identity-line" wx:if="{{isLoggedIn && identityLabel}}">
+          <sprite-icon name="ic-check-circle" size="22" />
+          <text>{{identityLabel}}</text>
+        </view>
+      </view>
+      <view class="switch-entry" wx:if="{{isLoggedIn}}" catchtap="openRoleSwitcher">切换身份 ›</view>
+    </view>
+  </view>
+
   <!-- 未登录 -->
   <block wx:if="{{!isLoggedIn}}">
-    <view class="user-card">
-      <view class="avatar avatar-empty">?</view>
-      <view class="user-info">
-        <view class="nickname">未登录</view>
-        <view class="text-hint">登录后使用发布货源与报价功能</view>
-      </view>
-    </view>
     <view class="submit-area">
-      <button class="btn-primary" bindtap="goLogin">立即登录</button>
+      <button class="login-cta" bindtap="goLogin">立即登录</button>
     </view>
   </block>
 
@@ -17,27 +40,16 @@
     <!-- 切换成功横幅 -->
     <view class="notice-bar notice-info switch-banner" wx:if="{{switchBanner}}">{{switchBanner}}</view>
 
-    <!-- 用户卡片 -->
-    <view class="user-card" bindtap="goSettings">
-      <image class="avatar avatar-img" wx:if="{{avatarPath}}" src="{{avatarPath}}" mode="aspectFill" />
-      <view class="avatar" wx:else>{{nickname ? nickname[0] : '?'}}</view>
-      <view class="user-info">
-        <view class="nickname-row">
-          <text class="nickname">{{nickname}}</text>
-          <text class="role-badge">{{currentRole === 'driver' ? '个人司机' : '个人货主'}}</text>
-        </view>
-        <view class="user-no text-hint">编号：{{user.userNo}}</view>
-        <view class="identity-line">{{identityLabel}}</view>
-      </view>
-      <view class="switch-entry" catchtap="openRoleSwitcher">切换身份 ›</view>
-    </view>
-
-    <!-- 统计头部 -->
+    <!-- 统计卡片：悬浮于蓝白交界 -->
     <view class="stats-card">
       <view class="stats-row">
         <view class="stat-cell" wx:for="{{stats}}" wx:key="label">
           <view class="stat-num">{{item.value}}</view>
-          <view class="stat-label">{{item.label}}</view>
+          <view class="stat-label-row">
+            <sprite-icon name="{{item.icon}}" size="28" />
+            <text class="stat-label">{{item.label}}</text>
+            <view class="stat-dot" wx:if="{{item.dot}}"></view>
+          </view>
         </view>
       </view>
       <view class="stats-note" wx:if="{{statsNote}}">{{statsNote}}</view>
@@ -45,7 +57,10 @@
 
     <!-- 分组菜单 -->
     <view class="menu-card" wx:for="{{menuGroups}}" wx:for-item="group" wx:key="key">
-      <view class="menu-title" wx:if="{{group.title}}">{{group.title}}</view>
+      <view class="menu-title" wx:if="{{group.title}}">
+        <view class="title-bar"></view>
+        <text>{{group.title}}</text>
+      </view>
       <view
         class="menu-item"
         wx:for="{{group.items}}"
@@ -55,6 +70,7 @@
         data-action="{{item.action}}"
         data-note="{{item.note}}"
         bindtap="handleMenuTap">
+        <sprite-icon class="menu-icon" name="{{item.icon}}" size="44" />
         <text class="menu-text {{item.danger ? 'menu-danger' : ''}}">{{item.text}}</text>
         <text class="menu-right">{{item.note || '›'}}</text>
       </view>

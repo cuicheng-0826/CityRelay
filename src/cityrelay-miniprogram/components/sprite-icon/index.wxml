@@ -1,0 +1,3 @@
+<view class="sprite-box" style="width:{{size}}rpx;height:{{size}}rpx;">
+  <image class="sprite-img" src="{{sprite}}" mode="scaleToFill" style="{{imgStyle}}" />
+</view>

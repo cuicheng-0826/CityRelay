@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "司机档案",
-  "usingComponents": {}
+  "usingComponents": {
+    "sprite-icon": "/components/sprite-icon/index"
+  }
 }

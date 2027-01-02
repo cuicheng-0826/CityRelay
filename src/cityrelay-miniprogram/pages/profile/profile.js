@@ -128,9 +128,9 @@ Page({
       const negotiating = quotations.filter((q) => q.quotationStatus === 2).length
       this.setData({
         stats: [
-          { value: currentQuotes, label: '当前报价' },
-          { value: negotiating, label: '议价中' },
-          { value: myDeals.length, label: '撮合成功' }
+          { value: currentQuotes, label: '当前报价', icon: 'ic-tag' },
+          { value: negotiating, label: '议价中', icon: 'ic-chat' },
+          { value: myDeals.length, label: '撮合成功', icon: 'ic-handshake-stat', dot: true }
         ],
         statsNote: '统计基于已加载的最近报价与成交记录'
       })
@@ -144,10 +144,10 @@ Page({
 
     this.setData({
       stats: [
-        { value: draftCount, label: '草稿货源' },
-        { value: recruitingCount, label: '招募中' },
-        { value: '—', label: '收到报价' },
-        { value: shipperDeals, label: '已成交' }
+        { value: draftCount, label: '草稿货源', icon: 'ic-freight' },
+        { value: recruitingCount, label: '招募中', icon: 'ic-tag' },
+        { value: '—', label: '收到报价', icon: 'ic-chat' },
+        { value: shipperDeals, label: '已成交', icon: 'ic-handshake-stat', dot: true }
       ],
       statsNote: '统计基于已加载的最近货源与成交记录'
     })
@@ -170,8 +170,8 @@ Page({
 
   buildMenus(hasDriver, currentRole) {
     const commonGroup = [
-      { key: 'account-settings', text: '账号与安全', path: '/pages/account/settings' },
-      { key: 'file-list', text: '文件管理', path: '/pages/file/list' }
+      { key: 'account-settings', text: '账号与安全', icon: 'ic-shield', path: '/pages/account/settings' },
+      { key: 'file-list', text: '文件管理', icon: 'ic-folder', path: '/pages/file/list' }
     ]
 
     const groups = currentRole === 'driver'
@@ -181,24 +181,24 @@ Page({
             title: '司机接单管理',
             items: hasDriver
               ? [
-                  { key: 'driver-home', text: '司机工作台', path: '/pages/driver/home' },
-                  { key: 'driver-profile', text: '司机档案与审核', path: '/pages/driver/profile' },
-                  { key: 'driver-certs', text: '司机证件管理', path: '/pages/driver/certificates' },
-                  { key: 'vehicles', text: '车辆绑定与授权', path: '/pages/vehicle/list' },
-                  { key: 'quote-history', text: '我的报价历史', path: 'tab:/pages/quote/mine' },
-                  { key: 'driver-deals', text: '成交记录', path: 'tab:/pages/deal/mine' }
+                  { key: 'driver-home', text: '司机工作台', icon: 'ic-workbench', path: '/pages/driver/home' },
+                  { key: 'driver-profile', text: '司机档案与审核', icon: 'ic-driver-file', path: '/pages/driver/profile' },
+                  { key: 'driver-certs', text: '司机证件管理', icon: 'ic-driver-cert', path: '/pages/driver/certificates' },
+                  { key: 'vehicles', text: '车辆绑定与授权', icon: 'ic-vehicle', path: '/pages/vehicle/list' },
+                  { key: 'quote-history', text: '我的报价历史', icon: 'ic-quote', path: 'tab:/pages/quote/mine' },
+                  { key: 'driver-deals', text: '成交记录', icon: 'ic-deal', path: 'tab:/pages/deal/mine' }
                 ]
               : [
-                  { key: 'driver-apply', text: '申请成为司机', path: '/pages/driver/apply' }
+                  { key: 'driver-apply', text: '申请成为司机', icon: 'ic-driver-file', path: '/pages/driver/apply' }
                 ]
           },
           {
             key: 'common',
             title: '平台服务与设置',
             items: commonGroup.concat([
-              { key: 'switch-role', text: '切换身份', action: 'switch-role' },
-              { key: 'deactivate-driver', text: '注销司机档案', action: 'deactivate-driver' },
-              { key: 'deactivate-account', text: '注销账户', action: 'deactivate-account', danger: true }
+              { key: 'switch-role', text: '切换身份', icon: 'ic-switch', action: 'switch-role' },
+              { key: 'deactivate-driver', text: '注销司机档案', icon: 'ic-lock', action: 'deactivate-driver' },
+              { key: 'deactivate-account', text: '注销账户', icon: 'ic-lock', action: 'deactivate-account', danger: true }
             ])
           }
         ]
@@ -207,21 +207,21 @@ Page({
             key: 'shipper',
             title: '货主核心管理',
             items: [
-              { key: 'my-freights', text: '我的货源管理', path: 'tab:/pages/freight/mine' },
-              { key: 'received-quotes', text: '收到的司机报价', path: 'tab:/pages/shipper/home' },
-              { key: 'shipper-deals', text: '我的成交单据', path: 'tab:/pages/deal/mine' },
-              { key: 'freight-attachments', text: '我的货源附件', path: 'tab:/pages/freight/mine', note: '货源详情内维护' }
+              { key: 'my-freights', text: '我的货源管理', icon: 'ic-freight', path: 'tab:/pages/freight/mine' },
+              { key: 'received-quotes', text: '收到的司机报价', icon: 'ic-quote', path: 'tab:/pages/shipper/home' },
+              { key: 'shipper-deals', text: '我的成交单据', icon: 'ic-deal', path: 'tab:/pages/deal/mine' },
+              { key: 'freight-attachments', text: '我的货源附件', icon: 'ic-folder', path: 'tab:/pages/freight/mine', note: '货源详情内维护' }
             ]
           },
           {
             key: 'common',
             title: '通用与安全',
             items: [
-              { key: 'driver-apply', text: '申请成为司机', path: '/pages/driver/apply' },
-              { key: 'switch-role', text: '切换身份', action: 'switch-role' },
-              { key: 'account-settings', text: '账号与安全', path: '/pages/account/settings' },
-              { key: 'file-list', text: '文件管理', path: '/pages/file/list' },
-              { key: 'deactivate-account', text: '注销账户', action: 'deactivate-account', danger: true }
+              { key: 'driver-apply', text: '申请成为司机', icon: 'ic-driver-cert', path: '/pages/driver/apply' },
+              { key: 'switch-role', text: '切换身份', icon: 'ic-switch', action: 'switch-role' },
+              { key: 'account-settings', text: '账号与安全', icon: 'ic-shield', path: '/pages/account/settings' },
+              { key: 'file-list', text: '文件管理', icon: 'ic-folder', path: '/pages/file/list' },
+              { key: 'deactivate-account', text: '注销账户', icon: 'ic-lock', action: 'deactivate-account', danger: true }
             ]
           }
         ]

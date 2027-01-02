@@ -2,7 +2,6 @@
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const enums = require('../../utils/enums')
-const fmt = require('../../utils/format')
 
 Page({
   data: {
@@ -43,9 +42,9 @@ Page({
           lengthLabel: v.vehicleLength ? enums.labelOf(enums.VehicleLengthLabels, v.vehicleLength) : '-',
           loadWeight: v.loadWeight == null ? '-' : v.loadWeight + ' 吨',
           statusLabel: v.vehicleStatus === 1 ? '正常' : v.vehicleStatus === 2 ? '已禁用' : '已注销',
+          statusValue: v.vehicleStatus,
           auditLabel: enums.labelOf(enums.VehicleAuditStatusLabels, v.auditStatus),
-          auditValue: v.auditStatus,
-          updatedText: fmt.formatDateTime(v.updatedAt)
+          auditValue: v.auditStatus
         }))
         const items = reset ? mapped : this.data.items.concat(mapped)
         this.setData({
@@ -74,15 +73,11 @@ Page({
       .then(() => this.setData({ loadingMore: false }))
   },
 
+  goDetail(e) {
+    wx.navigateTo({ url: '/pages/vehicle/detail?id=' + e.currentTarget.dataset.id })
+  },
+
   goEdit() {
     wx.navigateTo({ url: '/pages/vehicle/edit' })
-  },
-
-  goEditExisting(e) {
-    wx.navigateTo({ url: '/pages/vehicle/edit?id=' + e.currentTarget.dataset.id })
-  },
-
-  goCertificates(e) {
-    wx.navigateTo({ url: '/pages/vehicle/certificates?vehicleId=' + e.currentTarget.dataset.id })
   }
 })

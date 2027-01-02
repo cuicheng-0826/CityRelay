@@ -8,7 +8,9 @@
     data-key="{{tab.key}}"
     data-path="{{tab.path}}"
     bindtap="onTabTap">
-    <image class="tabbar-icon" src="{{tab.key === current ? tab.iconActive : tab.icon}}" mode="aspectFit" />
+    <view class="tabbar-icon">
+      <sprite-icon name="{{tab.key === current ? tab.iconActive : tab.icon}}" size="48" />
+    </view>
     <text class="tabbar-text">{{tab.text}}</text>
   </view>
 </view>

@@ -1,6 +1,6 @@
-// 司机工作台（由个人中心「司机接单管理」进入，不承载底部导航）：
-// 司机头部与接单状态只读、统计、资质自检清单与绑定车辆管理。
-// 货源大厅为独立 Tab 页（/pages/index/index），本页不再包含货源大厅区块。
+// 司机工作台（司机端 Tab 1，个人中心「司机接单管理」入口并存）：
+// 司机头部与接单状态只读、统计、资质自检清单与当前接单车辆。
+// 承载自绘底部导航（active="workbench"），不包含货源大厅区块。
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const role = require('../../utils/role')
@@ -75,8 +75,8 @@ Page({
     wx.navigateTo({ url: '/pages/driver/certificates' })
   },
 
-  goVehicleList() {
-    wx.navigateTo({ url: '/pages/vehicle/list' })
+  goVehicleDetail(e) {
+    wx.navigateTo({ url: '/pages/vehicle/detail?id=' + e.currentTarget.dataset.id })
   },
 
   goVehicleEdit() {
@@ -193,8 +193,7 @@ Page({
           plateNumber: v.plateNumber,
           vehicleTypeLabel: enums.labelOf(enums.VehicleTypeLabels, v.vehicleType),
           lengthLabel: v.vehicleLength ? v.vehicleLength + '米' : '-',
-          loadWeight: v.loadWeight == null ? '-' : v.loadWeight + ' 吨',
-          auditLabel: enums.labelOf(enums.VehicleAuditStatusLabels, v.auditStatus)
+          loadWeight: v.loadWeight == null ? '-' : v.loadWeight + ' 吨'
         })),
         viewState: 'ready'
       })

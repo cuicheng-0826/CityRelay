@@ -149,6 +149,7 @@ Page({
   },
 
   chooseFront() {
+    if (this.data.uploading) return
     this.setData({ uploading: true })
     upload.chooseAndUpload(2)
       .then((file) => {
@@ -159,6 +160,7 @@ Page({
   },
 
   chooseBack() {
+    if (this.data.uploading) return
     this.setData({ uploading: true })
     upload.chooseAndUpload(2)
       .then((file) => {

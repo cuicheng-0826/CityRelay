@@ -12,7 +12,7 @@
   <view class="login-card">
     <!-- 微信一键登录主入口 -->
     <button class="btn-wechat" loading="{{wechatLoading}}" disabled="{{wechatLoading}}" bindtap="handleWechatLogin">
-      <image class="wechat-icon" src="/assets/icons/wechat.png" mode="aspectFit" />
+      <sprite-icon class="wechat-icon" name="wechat" size="46" />
       <text>微信手机号一键登录</text>
     </button>
 

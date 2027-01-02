@@ -1,19 +1,26 @@
 <view class="page">
+  <!-- 蓝色渐变头部 -->
+  <view class="hero-bg">
+    <view class="hero-deco hero-deco-a"></view>
+    <view class="hero-deco hero-deco-b"></view>
+  </view>
+
   <!-- 未登录 -->
-  <view class="state-box" wx:if="{{!isLoggedIn}}">
+  <view class="state-card" wx:if="{{!isLoggedIn}}">
     <view class="state-title">登录后管理司机档案</view>
+    <view class="state-desc">建立档案并上传证件后即可参与货源报价</view>
     <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
   </view>
 
-  <view class="state-box" wx:elif="{{loading}}">
+  <view class="state-card" wx:elif="{{loading}}">
     <view class="state-title">正在加载…</view>
   </view>
 
   <!-- 未建档 -->
   <block wx:elif="{{!hasDriver}}">
-    <view class="card">
-      <view class="card-title">建立司机档案</view>
-      <view class="text-secondary tip">成为司机前请先建立档案，审核通过后即可参与报价</view>
+    <view class="state-card">
+      <view class="state-title">建立司机档案</view>
+      <view class="state-desc">成为司机前请先建立档案，审核通过后即可参与报价</view>
 
       <block wx:if="{{editing}}">
         <view class="form-item">
@@ -31,25 +38,89 @@
 
   <!-- 已建档 -->
   <block wx:else>
-    <view class="card">
-      <view class="detail-header">
-        <view class="card-title">司机档案</view>
-        <text class="tag {{driver.auditStatus === 3 ? 'tag-green' : driver.auditStatus === 2 ? 'tag-orange' : driver.auditStatus === 4 ? 'tag-red' : 'tag-gray'}}">{{auditLabel}}</text>
+    <!-- 档案总览卡 -->
+    <view class="profile-card">
+      <view class="card-top-row">
+        <text class="card-kicker">司机档案总览</text>
+        <text class="archive-status {{archiveStatusClass}}">档案状态：{{auditLabel}}</text>
       </view>
-      <view class="kv-row"><text class="kv-label">司机编号</text><text class="kv-value">{{driver.driverNo}}</text></view>
-      <view class="kv-row"><text class="kv-label">姓名</text><text class="kv-value">{{driver.driverName}}</text></view>
-      <view class="kv-row"><text class="kv-label">业务状态</text><text class="kv-value">{{statusLabel}}</text></view>
-      <view class="kv-row" wx:if="{{driver.lastAuditRemark}}"><text class="kv-label">审核意见</text><text class="kv-value">{{driver.lastAuditRemark}}</text></view>
-      <view class="kv-row" wx:if="{{auditedText}}"><text class="kv-label">最近审核时间</text><text class="kv-value">{{auditedText}}</text></view>
+
+      <view class="profile-top">
+        <view class="avatar-wrap">
+          <image class="avatar avatar-img" wx:if="{{avatarPath}}" src="{{avatarPath}}" mode="aspectFill" />
+          <view class="avatar" wx:else>{{avatarText}}</view>
+          <view class="avatar-badge" wx:if="{{driver.auditStatus === 3 || isVerified}}">
+            <sprite-icon name="ic-check-circle" size="22" />
+            <text>已认证</text>
+          </view>
+        </view>
+        <view class="profile-meta">
+          <view class="name-row">
+            <text class="profile-name">{{driver.driverName}}</text>
+            <text class="pill pill-blue">个人司机</text>
+            <text class="pill pill-green" wx:if="{{isVerified}}">实名认证</text>
+          </view>
+          <view class="id-row">
+            <text class="id-label">司机编号：</text>
+            <text class="id-value">{{driver.driverNo}}</text>
+            <view class="copy-btn" wx:if="{{driver.driverNo}}" catchtap="copyDriverNo">
+              <sprite-icon name="ic-copy" size="26" />
+            </view>
+          </view>
+          <view class="status-row">
+            <text class="status-label">业务状态：</text>
+            <view class="status-dot {{driver.driverStatus === 1 ? 'dot-green' : 'dot-gray'}}"></view>
+            <text class="status-value">{{statusLabel}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="meta-divider"></view>
+      <view class="meta-row">
+        <view class="meta-cell">
+          <text class="meta-label">用户编号：</text>
+          <text class="meta-value">{{userNo || '—'}}</text>
+        </view>
+        <view class="meta-cell">
+          <text class="meta-label">注册时间：</text>
+          <text class="meta-value">{{registeredText || '—'}}</text>
+        </view>
+      </view>
     </view>
 
-    <view class="card" wx:if="{{!editing}}">
-      <button class="btn-plain submit-btn" bindtap="startEdit">修改姓名</button>
-      <button class="btn-primary submit-btn" bindtap="goCertificates">我的证件</button>
-      <view class="form-hint tip-center">证件审核通过并保持有效是参与报价的前提</view>
+    <!-- 基本信息（编辑态复用本卡） -->
+    <view class="section-card" wx:if="{{!editing}}">
+      <view class="section-title-row">
+        <view class="title-bar"></view>
+        <text class="section-title-text">基本信息</text>
+        <text class="section-action" bindtap="startEdit">修改姓名</text>
+      </view>
+      <view class="info-row">
+        <view class="info-left">
+          <sprite-icon name="ic-person-line" size="32" />
+          <text>姓名</text>
+        </view>
+        <text class="info-value">{{driver.driverName}}</text>
+      </view>
+      <view class="info-divider"></view>
+      <view class="info-row">
+        <view class="info-left">
+          <sprite-icon name="ic-check-circle-line" size="32" />
+          <text>服务状态</text>
+        </view>
+        <text class="service-pill {{serviceClass}}">{{serviceText}}</text>
+      </view>
+      <view class="audit-note" wx:if="{{driver.lastAuditRemark || auditedText}}">
+        <text wx:if="{{driver.lastAuditRemark}}">审核意见：{{driver.lastAuditRemark}}</text>
+        <text wx:if="{{auditedText}}">最近审核：{{auditedText}}</text>
+      </view>
     </view>
 
-    <view class="card" wx:else>
+    <view class="section-card" wx:else>
+      <view class="section-title-row">
+        <view class="title-bar"></view>
+        <text class="section-title-text">修改司机姓名</text>
+      </view>
       <view class="form-item">
         <label class="form-label form-label-required">司机姓名</label>
         <input class="form-input" maxlength="30" value="{{driverName}}" bindinput="onNameInput" />
@@ -57,6 +128,40 @@
       <button class="btn-primary submit-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">保存修改</button>
       <button class="btn-plain submit-btn" bindtap="cancelEdit">取消</button>
       <view class="form-hint tip-center">修改姓名后档案将重新进入审核</view>
+    </view>
+
+    <!-- 证件资质审核 -->
+    <view class="section-card" wx:if="{{!editing}}">
+      <view class="section-title-row">
+        <view class="title-bar"></view>
+        <text class="section-title-text">证件资质审核</text>
+        <view class="section-right" bindtap="goCertificates">
+          <text>{{certSummaryText}}</text>
+          <text class="chevron">›</text>
+        </view>
+      </view>
+      <view class="cert-list">
+        <view class="cert-row" wx:for="{{certRows}}" wx:key="type">
+          <view class="cert-left">
+            <sprite-icon name="ic-id-card" size="32" />
+            <text class="cert-name">{{item.label}}</text>
+            <text class="cert-optional" wx:if="{{item.optional}}">（非必要）</text>
+          </view>
+          <text class="cert-status {{item.statusClass}}">{{item.statusText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 底部固定操作区 -->
+    <view class="bottom-bar">
+      <button class="cta-btn" bindtap="goCertificates">
+        <sprite-icon name="ic-id-card-white" size="34" />
+        <text>进入我的证件</text>
+      </button>
+      <view class="cta-hint">
+        <sprite-icon name="ic-info-circle" size="24" />
+        <text>证件审核通过并保持有效是参与报价的前提</text>
+      </view>
     </view>
   </block>
 </view>

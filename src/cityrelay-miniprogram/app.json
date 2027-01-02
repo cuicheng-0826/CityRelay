@@ -18,6 +18,7 @@
     "pages/driver/certificates",
     "pages/vehicle/list",
     "pages/vehicle/edit",
+    "pages/vehicle/detail",
     "pages/vehicle/certificates",
     "pages/account/settings",
     "pages/file/list"

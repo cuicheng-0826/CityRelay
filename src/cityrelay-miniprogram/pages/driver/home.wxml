@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page has-tabbar">
   <!-- 未登录 -->
   <view class="state-box" wx:if="{{!isLoggedIn}}">
     <view class="state-title">登录后进入司机工作台</view>
@@ -62,23 +62,7 @@
       </view>
     </view>
 
-    <!-- 快捷入口 -->
-    <view class="quick-grid">
-      <view class="quick-item" bindtap="goQuotes">
-        <view class="quick-icon">报</view>
-        <view class="quick-text">我的报价</view>
-      </view>
-      <view class="quick-item" bindtap="goDeals">
-        <view class="quick-icon">单</view>
-        <view class="quick-text">成交记录</view>
-      </view>
-      <view class="quick-item" bindtap="goCertificates">
-        <view class="quick-icon">证</view>
-        <view class="quick-text">证件管理</view>
-      </view>
-    </view>
-
-    <!-- 30 天内到期证件提醒（非阻断） -->
+     <!-- 30 天内到期证件提醒（非阻断） -->
     <view class="notice-bar notice-warning" wx:if="{{expiringCertificates.length > 0}}">
       <view>30 天内即将到期的证件：</view>
       <view wx:for="{{expiringCertificates}}" wx:key="*this">{{item}}</view>
@@ -100,21 +84,22 @@
       </view>
     </view>
 
-    <!-- 绑定车辆管理 -->
+    <!-- 当前接单车辆 -->
     <view class="card">
-      <view class="section-title">绑定车辆管理</view>
-      <view class="empty-hint" wx:if="{{vehicles.length === 0}}">暂未绑定可用车辆，请新增车辆并完善车辆证件</view>
-      <view class="vehicle-card" wx:for="{{vehicles}}" wx:key="id">
+      <view class="section-title">当前接单车辆</view>
+      <view class="vehicle-add-card" wx:if="{{vehicles.length === 0}}" bindtap="goVehicleEdit">
+        <view class="add-circle">＋</view>
+        <view class="add-title">添加接单车辆</view>
+        <view class="add-hint">添加车辆并提交行驶证核验，开启城际接单</view>
+      </view>
+      <view class="vehicle-card" wx:for="{{vehicles}}" wx:key="id" data-id="{{item.id}}" bindtap="goVehicleDetail">
         <view class="vehicle-top">
           <text class="vehicle-plate">{{item.plateNumber}}</text>
-          <text class="tag tag-blue">{{item.auditLabel}}</text>
+          <text class="vehicle-arrow">›</text>
         </view>
         <view class="text-secondary vehicle-meta">{{item.vehicleTypeLabel}} · {{item.lengthLabel}} · 载重 {{item.loadWeight}}</view>
       </view>
-      <view class="vehicle-actions">
-        <button class="btn-primary action-btn" size="mini" bindtap="goVehicleEdit">新增车辆</button>
-        <button class="btn-plain action-btn" size="mini" bindtap="goVehicleList">管理车辆</button>
-      </view>
     </view>
   </block>
+  <custom-tabbar id="tabbar" active="profile" />
 </view>

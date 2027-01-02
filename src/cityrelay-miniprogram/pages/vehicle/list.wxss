@@ -29,23 +29,54 @@
 }
 
 .vehicle-meta {
-  margin-top: 6rpx;
+  margin-top: 8rpx;
 }
 
-.vehicle-actions {
+.vehicle-arrow {
+  font-size: 34rpx;
+  color: #b8c0cc;
+}
+
+.status-row {
   display: flex;
-  gap: 16rpx;
-  border-top: 1rpx solid #f0f1f3;
+  align-items: center;
+}
+
+.status-extra {
+  margin-left: 10rpx;
+}
+
+.vehicle-add-card {
+  border: 2rpx dashed #b8c6da;
+  border-radius: 16rpx;
+  background: #ffffff;
+  padding: 48rpx 24rpx 40rpx;
+  margin: 28rpx 40rpx;
+  text-align: center;
+}
+
+.add-circle {
+  width: 88rpx;
+  height: 88rpx;
+  line-height: 84rpx;
+  border-radius: 50%;
+  background: #1f6feb;
+  color: #ffffff;
+  font-size: 44rpx;
+  margin: 0 auto;
+}
+
+.add-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1c2438;
   margin-top: 18rpx;
-  padding-top: 18rpx;
 }
 
-.action-btn {
-  margin: 0;
-}
-
-.submit-area {
-  margin: 20rpx 24rpx;
+.add-hint {
+  font-size: 24rpx;
+  color: #7a869a;
+  margin-top: 8rpx;
 }
 
 .login-btn {

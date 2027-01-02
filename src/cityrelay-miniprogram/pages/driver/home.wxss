@@ -223,12 +223,40 @@
   margin-top: 10rpx;
 }
 
-.vehicle-actions {
-  display: flex;
-  gap: 14rpx;
+.vehicle-arrow {
+  font-size: 32rpx;
+  color: #b8c0cc;
+}
+
+.vehicle-add-card {
+  border: 2rpx dashed #b8c6da;
+  border-radius: 16rpx;
+  background: #f7f9fc;
+  padding: 44rpx 24rpx 36rpx;
+  margin-top: 16rpx;
+  text-align: center;
+}
+
+.add-circle {
+  width: 88rpx;
+  height: 88rpx;
+  line-height: 84rpx;
+  border-radius: 50%;
+  background: #1f6feb;
+  color: #ffffff;
+  font-size: 44rpx;
+  margin: 0 auto;
+}
+
+.add-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1c2438;
   margin-top: 18rpx;
 }
 
-.action-btn {
-  margin: 0;
+.add-hint {
+  font-size: 24rpx;
+  color: #7a869a;
+  margin-top: 8rpx;
 }

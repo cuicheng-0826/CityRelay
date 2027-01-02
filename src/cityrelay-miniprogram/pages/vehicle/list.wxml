@@ -17,24 +17,22 @@
       <view class="text-hint">提交车辆并通过审核后即可用于报价</view>
     </view>
 
-    <view class="vehicle-card" wx:for="{{items}}" wx:key="id">
+    <view class="vehicle-card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="goDetail">
       <view class="vehicle-top">
         <text class="plate">{{item.plateNumber}}</text>
-        <text class="tag {{item.auditValue === 3 ? 'tag-green' : item.auditValue === 2 ? 'tag-orange' : item.auditValue === 4 ? 'tag-red' : 'tag-gray'}}">{{item.auditLabel}}</text>
+        <text class="vehicle-arrow">›</text>
       </view>
-      <view class="vehicle-meta text-secondary">{{item.vehicleTypeLabel}} · {{item.lengthLabel}} · 载重 {{item.loadWeight}}</view>
-      <view class="vehicle-meta text-secondary">业务状态：{{item.statusLabel}}</view>
-      <view class="vehicle-meta text-hint">更新时间：{{item.updatedText}}</view>
-      <view class="vehicle-actions">
-        <button class="btn-plain action-btn" size="mini" data-id="{{item.id}}" bindtap="goEditExisting">编辑</button>
-        <button class="btn-primary action-btn" size="mini" data-id="{{item.id}}" bindtap="goCertificates">车辆证件</button>
-      </view>
+      <view class="vehicle-meta text-secondary">车型/规格　{{item.vehicleTypeLabel}}<text wx:if="{{item.lengthLabel !== '-'}}"> · {{item.lengthLabel}}</text></view>
+      <view class="vehicle-meta text-secondary">载重　{{item.loadWeight}}</view>
+      <view class="vehicle-meta status-row">状态　<text class="tag {{item.auditValue === 3 ? 'tag-green' : item.auditValue === 2 ? 'tag-orange' : item.auditValue === 4 ? 'tag-red' : 'tag-gray'}}">{{item.auditLabel}}</text><text class="text-hint status-extra" wx:if="{{item.statusValue === 1}}">（当前接单）</text><text class="text-hint status-extra" wx:else>（{{item.statusLabel}}）</text></view>
     </view>
 
     <view class="loading-more" wx:if="{{hasMore}}">{{loadingMore ? '正在加载更多…' : '上拉加载更多'}}</view>
 
-    <view class="submit-area">
-      <button class="btn-primary" bindtap="goEdit">新增车辆</button>
+    <view class="vehicle-add-card" bindtap="goEdit">
+      <view class="add-circle">＋</view>
+      <view class="add-title">新增车辆</view>
+      <view class="add-hint">添加新车与提交车辆证件</view>
     </view>
   </block>
 </view>

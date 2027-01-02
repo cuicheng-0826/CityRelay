@@ -1,32 +1,31 @@
 // 自绘底部导航：双端 Tab 集合按登录态与身份动态渲染。
 // 货主端 / 司机端 / 未登录态三套集合；Tab 切换用 redirectTo 保持层级。
-// 说明：司机端 Tab 1 为货源大厅独立页（含司机头部、统计与快捷筛选），
-// 司机工作台由个人中心「司机接单管理」进入，不再承载底部导航。
+// 说明：司机端 Tab 1 为司机工作台（资质自检、接单状态与当前接单车辆），
+// Tab 2 为货源大厅独立页（含司机头部、统计与快捷筛选）。
 
 const role = require('../../utils/role')
 const token = require('../../utils/token')
 
-// 图标位于 assets/tabbar/：未选中灰色、选中蓝色（与设计图底部导航一致）。
-const ICON_BASE = '/assets/tabbar/'
-
+// 图标统一取自 assets/icons/sprite.png（合并精灵图），见 utils/icons.js 与 sprite-icon 组件。
 const TAB_SETS = {
   shipper: [
-    { key: 'shipper-home', text: '发货', path: '/pages/shipper/home', icon: ICON_BASE + 'truck.png', iconActive: ICON_BASE + 'truck-active.png' },
-    { key: 'mine-freights', text: '我的货源', path: '/pages/freight/mine', icon: ICON_BASE + 'list.png', iconActive: ICON_BASE + 'list-active.png' },
-    { key: 'deals', text: '成交记录', path: '/pages/deal/mine', icon: ICON_BASE + 'handshake.png', iconActive: ICON_BASE + 'handshake-active.png' },
-    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: ICON_BASE + 'user.png', iconActive: ICON_BASE + 'user-active.png' }
+    { key: 'shipper-home', text: '发货', path: '/pages/shipper/home', icon: 'truck', iconActive: 'truck-active' },
+    { key: 'mine-freights', text: '我的货源', path: '/pages/freight/mine', icon: 'list', iconActive: 'list-active' },
+    { key: 'deals', text: '成交记录', path: '/pages/deal/mine', icon: 'handshake', iconActive: 'handshake-active' },
+    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: 'user', iconActive: 'user-active' }
   ],
   driver: [
-    { key: 'hall', text: '货源大厅', path: '/pages/index/index', icon: ICON_BASE + 'shop.png', iconActive: ICON_BASE + 'shop-active.png' },
-    { key: 'quotes', text: '我的报价', path: '/pages/quote/mine', icon: ICON_BASE + 'list.png', iconActive: ICON_BASE + 'list-active.png' },
-    { key: 'deals', text: '成交记录', path: '/pages/deal/mine', icon: ICON_BASE + 'clock.png', iconActive: ICON_BASE + 'clock-active.png' },
-    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: ICON_BASE + 'user.png', iconActive: ICON_BASE + 'user-active.png' }
+    { key: 'workbench', text: '工作台', path: '/pages/driver/home', icon: 'home', iconActive: 'home-active' },
+    { key: 'hall', text: '货源大厅', path: '/pages/index/index', icon: 'shop', iconActive: 'shop-active' },
+    { key: 'quotes', text: '我的报价', path: '/pages/quote/mine', icon: 'list', iconActive: 'list-active' },
+    { key: 'deals', text: '成交记录', path: '/pages/deal/mine', icon: 'clock', iconActive: 'clock-active' },
+    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: 'user', iconActive: 'user-active' }
   ],
   guest: [
-    { key: 'home', text: '首页', path: '/pages/home/home', icon: ICON_BASE + 'home.png', iconActive: ICON_BASE + 'home-active.png' },
-    { key: 'hall', text: '货源大厅', path: '/pages/index/index', icon: ICON_BASE + 'shop.png', iconActive: ICON_BASE + 'shop-active.png' },
-    { key: 'login', text: '登录', path: '/pages/auth/login', icon: ICON_BASE + 'key.png', iconActive: ICON_BASE + 'key-active.png' },
-    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: ICON_BASE + 'user.png', iconActive: ICON_BASE + 'user-active.png' }
+    { key: 'home', text: '首页', path: '/pages/home/home', icon: 'home', iconActive: 'home-active' },
+    { key: 'hall', text: '货源大厅', path: '/pages/index/index', icon: 'shop', iconActive: 'shop-active' },
+    { key: 'login', text: '登录', path: '/pages/auth/login', icon: 'key', iconActive: 'key-active' },
+    { key: 'profile', text: '个人中心', path: '/pages/profile/profile', icon: 'user', iconActive: 'user-active' }
   ]
 }
 
@@ -54,7 +53,10 @@ Component({
   observers: {
     // 页面传入的 active 变化时同步高亮项。
     active(val) {
-      this.setData({ current: val })
+      const tabs = this.data.tabs || []
+      if (tabs.length === 0 || tabs.some((tab) => tab.key === val)) {
+        this.setData({ current: val })
+      }
     }
   },
 
@@ -76,8 +78,12 @@ Component({
         setKey = currentRole === 'driver' && driverAvailable !== false ? 'driver' : 'shipper'
       }
 
-      const active = this.data.active
-      this.setData({ tabs: TAB_SETS[setKey], current: active, setKey: setKey })
+      const tabs = TAB_SETS[setKey]
+      const requested = this.data.active
+      // 当前页标识不属于该身份集合时（如身份回落），回落至集合首项，
+      // 避免沿用上一个页面的高亮（例如从个人中心进入工作台后仍高亮个人中心）。
+      const active = tabs.some((tab) => tab.key === requested) ? requested : tabs[0].key
+      this.setData({ tabs: tabs, current: active, setKey: setKey })
 
       const titleMap = SHARED_TITLES[active]
       if (titleMap && titleMap[setKey]) {

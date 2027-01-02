@@ -1,0 +1,108 @@
+<view class="page">
+  <view class="state-box" wx:if="{{!isLoggedIn}}">
+    <view class="state-title">登录后查看车辆详情</view>
+    <button class="btn-primary login-btn" bindtap="goLogin">立即登录</button>
+  </view>
+
+  <view class="state-box" wx:elif="{{loading}}">
+    <view class="state-title">正在加载…</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{loadError}}">
+    <view class="state-title">车辆加载失败</view>
+    <view class="text-hint">车辆不存在或已被删除</view>
+  </view>
+
+  <block wx:else>
+    <!-- 车辆基本信息 -->
+    <view class="card">
+      <view class="card-title">车辆基本信息</view>
+      <view class="kv-row"><text class="kv-label">车辆号码</text><text class="kv-value kv-strong">{{plateNumber}}</text></view>
+      <view class="kv-row"><text class="kv-label">车辆车型</text><text class="kv-value">{{vehicleTypeLabel}}<text wx:if="{{lengthLabel}}"> / {{lengthLabel}}</text></text></view>
+      <view class="kv-row"><text class="kv-label">核定载量</text><text class="kv-value">{{loadWeight ? loadWeight : '-'}}</text></view>
+      <view class="kv-row"><text class="kv-label">业务状态</text><text class="kv-value">{{statusLabel}}</text></view>
+      <view class="kv-row"><text class="kv-label">审核状态</text><text class="kv-value status-value"><text class="tag {{auditValue === 3 ? 'tag-green' : auditValue === 2 ? 'tag-orange' : auditValue === 4 ? 'tag-red' : 'tag-gray'}}">{{auditLabel}}</text></text></view>
+      <view class="kv-row" wx:if="{{auditRemark}}"><text class="kv-label">审核意见</text><text class="kv-value">{{auditRemark}}</text></view>
+    </view>
+
+    <!-- 车辆证件信息 -->
+    <view class="card">
+      <view class="card-title">车辆证件信息</view>
+      <view class="notice-bar {{toggleEnabled === false ? 'notice-info' : 'notice-warning'}}" wx:if="{{toggleEnabled !== null}}">
+        {{toggleEnabled === false ? '证件人工审核未启用：提交后将自动审核通过' : '证件需人工审核：提交后请等待审核结果'}}
+      </view>
+      <view class="empty-hint" wx:if="{{certificates.length === 0}}">该车辆还没有提交过证件</view>
+
+      <view class="cert-item" wx:for="{{certificates}}" wx:key="id">
+        <view class="cert-head">
+          <text class="cert-type">{{item.typeLabel}}</text>
+          <text class="tag {{item.statusValue === 3 ? 'tag-green' : item.statusValue === 2 ? 'tag-orange' : item.statusValue === 4 || item.statusValue === 5 ? 'tag-red' : 'tag-gray'}}">{{item.statusLabel}}</text>
+        </view>
+        <view class="kv-row"><text class="kv-label">签发日期</text><text class="kv-value">{{item.issueDate}}</text></view>
+        <view class="kv-row"><text class="kv-label">有效期至</text><text class="kv-value">{{item.expiryDate}}</text></view>
+        <view class="kv-row" wx:if="{{item.auditRemark}}"><text class="kv-label">审核意见</text><text class="kv-value">{{item.auditRemark}}</text></view>
+        <view class="cert-update" data-id="{{item.id}}" bindtap="openUpdate">更新此证件 →</view>
+      </view>
+    </view>
+
+    <!-- 底部固定操作：编辑 / 提交审核 -->
+    <view class="footer-bar">
+      <view class="footer-inner safe-bottom">
+        <button class="btn-plain footer-btn" bindtap="goEdit">编辑</button>
+        <button class="btn-primary footer-btn" bindtap="openSubmitCert">提交审核</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 证件表单弹层 -->
+  <view class="mask" wx:if="{{showForm}}" bindtap="closeForm">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">{{isUpdate ? '更新证件' : '提交证件'}}</view>
+
+      <view class="form-item" wx:if="{{!isUpdate}}">
+        <label class="form-label form-label-required">证件类型</label>
+        <picker mode="selector" range="{{types}}" value="{{typeIndex}}" bindchange="onTypeChange">
+          <view class="form-input">{{types[typeIndex]}}</view>
+        </picker>
+      </view>
+      <view class="form-item" wx:else>
+        <label class="form-label">证件类型</label>
+        <view class="form-input picker-disabled">{{types[typeIndex]}}</view>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label form-label-required">签发日期</label>
+        <picker mode="date" value="{{issueDate}}" bindchange="onIssueDateChange">
+          <view class="form-input">{{issueDate ? issueDate : '请选择签发日期'}}</view>
+        </picker>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label form-label-required">有效期至</label>
+        <picker mode="date" value="{{expiryDate}}" bindchange="onExpiryDateChange">
+          <view class="form-input">{{expiryDate ? expiryDate : '请选择有效期至'}}</view>
+        </picker>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label">证件正面照片</label>
+        <view class="upload-plus-box {{frontFileId ? 'upload-plus-done' : ''}} {{uploading ? 'upload-plus-busy' : ''}}" bindtap="chooseFront">
+          <text class="upload-plus-sign">+</text>
+          <text class="upload-plus-text">{{frontFileId ? '已上传 · 点击替换' : '点击上传'}}</text>
+        </view>
+      </view>
+
+      <view class="form-item">
+        <label class="form-label">证件反面照片</label>
+        <view class="upload-plus-box {{backFileId ? 'upload-plus-done' : ''}} {{uploading ? 'upload-plus-busy' : ''}}" bindtap="chooseBack">
+          <text class="upload-plus-sign">+</text>
+          <text class="upload-plus-text">{{backFileId ? '已上传 · 点击替换' : '点击上传'}}</text>
+        </view>
+      </view>
+
+      <button class="btn-primary sheet-submit" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">
+        {{isUpdate ? '提交更新' : '提交证件'}}
+      </button>
+    </view>
+  </view>
+</view>

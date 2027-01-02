@@ -2,6 +2,7 @@
   "navigationBarTitleText": "个人中心",
   "usingComponents": {
     "custom-tabbar": "/components/custom-tabbar/index",
-    "role-switcher": "/components/role-switcher/index"
+    "role-switcher": "/components/role-switcher/index",
+    "sprite-icon": "/components/sprite-icon/index"
   }
 }

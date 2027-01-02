@@ -1,0 +1,35 @@
+// 全项目小图标合并精灵图：8 列 × 5 行，每格 96×96 逻辑像素。
+// 页面通过 components/sprite-icon 按名称裁剪显示，避免为单个图标维护独立图片文件。
+const SPRITE = '/assets/icons/sprite.png'
+const COLS = 8
+const ROWS = 5
+
+const NAMES = [
+  'home', 'home-active', 'shop', 'shop-active', 'list', 'list-active', 'clock', 'clock-active',
+  'truck', 'truck-active', 'user', 'user-active', 'key', 'key-active', 'handshake', 'handshake-active',
+  'wechat', 'ic-workbench', 'ic-driver-file', 'ic-driver-cert', 'ic-vehicle', 'ic-quote', 'ic-deal', 'ic-shield',
+  'ic-tag', 'ic-chat', 'ic-handshake-stat', 'ic-switch', 'ic-freight', 'ic-folder', 'ic-lock', 'ic-check-circle',
+  'ic-person-line', 'ic-check-circle-line', 'ic-id-card', 'ic-id-card-white', 'ic-copy', 'ic-info-circle'
+]
+
+const POSITIONS = {}
+NAMES.forEach((name, idx) => {
+  POSITIONS[name] = { col: idx % COLS, row: Math.floor(idx / COLS) }
+})
+
+// 生成整张精灵图在裁剪容器内的定位样式（单位 rpx，按 size 等比缩放）。
+function imageStyle(name, size) {
+  const s = size || 44
+  const pos = POSITIONS[name] || POSITIONS.home
+  return 'width:' + (COLS * s) + 'rpx;height:' + (ROWS * s) + 'rpx;'
+    + 'left:-' + (pos.col * s) + 'rpx;top:-' + (pos.row * s) + 'rpx;'
+}
+
+module.exports = {
+  SPRITE: SPRITE,
+  COLS: COLS,
+  ROWS: ROWS,
+  NAMES: NAMES,
+  POSITIONS: POSITIONS,
+  imageStyle: imageStyle
+}
