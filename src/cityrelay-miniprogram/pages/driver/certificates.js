@@ -6,8 +6,8 @@ const fmt = require('../../utils/format')
 
 const CERT_DEFS = [
   { type: 1, label: '身份证', optional: false, extraLabel: '有效期限', icon: 'ic-id-card-color' },
-  { type: 2, label: '驾驶证', optional: false, extraLabel: '准驾车型', icon: 'ic-driver-license-color' },
-  { type: 3, label: '从业资格证', optional: true, extraLabel: '从业类别', icon: 'ic-qualification-cert-color' }
+  { type: 2, label: '驾驶证', optional: false, extraLabel: '有效期限', icon: 'ic-driver-license-color' },
+  { type: 3, label: '从业资格证', optional: true, extraLabel: '有效期限', icon: 'ic-qualification-cert-color' }
 ]
 
 function statusOf(cert) {
@@ -55,9 +55,12 @@ Page({
             const current = matched.filter((c) => c.isCurrent === true)
             const cert = current.length ? current[current.length - 1] : null
             const st = statusOf(cert)
+            // 三类证件统一展示有效期限：当前版本签发日期 ~ 有效期至；缺失字段降级为 --。
             let extraText = '--'
-            if (def.type === 1 && cert && cert.issueDate && cert.expiryDate) {
+            if (cert && cert.issueDate && cert.expiryDate) {
               extraText = fmt.formatDate(cert.issueDate) + ' ~ ' + fmt.formatDate(cert.expiryDate)
+            } else if (cert && cert.expiryDate) {
+              extraText = fmt.formatDate(cert.expiryDate)
             }
             return {
               type: def.type,
