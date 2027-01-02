@@ -72,12 +72,12 @@
       <view class="tab" bindtap="goDeals">成交记录</view>
     </view>
 
-    <!-- 我的货源：招募中货源卡片（头部标题 / 路线 / 规格 / 期望运价 | 装货时间） -->
+    <!-- 我的货源：全状态货源卡片（头部标题随状态 / 路线 / 规格 / 期望运价 | 装货时间） -->
     <block wx:if="{{activeTab === 'freights'}}">
-      <view class="empty-hint recruit-empty" wx:if="{{recruiting.length === 0}}">暂无招募中货源，可发布新货源或前往「我的货源」管理</view>
+      <view class="empty-hint recruit-empty" wx:if="{{recruiting.length === 0}}">暂无我的货源，可发布新货源或前往「我的货源」管理</view>
 
       <view class="recruit-card" wx:for="{{recruiting}}" wx:key="id" data-id="{{item.id}}" bindtap="goFreightDetail">
-        <view class="recruit-head">当前招募中货源（自行上架）</view>
+        <view class="recruit-head">{{item.headText}}</view>
         <view class="recruit-divider"></view>
         <view class="recruit-route">
           <text class="recruit-city">{{item.originText}}</text>

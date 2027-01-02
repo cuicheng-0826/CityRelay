@@ -1,4 +1,4 @@
-// 货主工作台（货主端 Tab 1）：统计头部、发布入口、招募中货源、收到的报价前端聚合与快捷动作。
+// 货主工作台（货主端 Tab 1）：统计头部、发布入口、我的货源（全部状态）卡片、收到的报价前端聚合与快捷动作。
 // 报价聚合仅调用既有按货源维度接口，不新增后端聚合端点。
 const api = require('../../utils/api')
 const token = require('../../utils/token')
@@ -6,6 +6,25 @@ const enums = require('../../utils/enums')
 const regions = require('../../utils/regions')
 const fmt = require('../../utils/format')
 const freightCard = require('../../utils/freight-card')
+
+// 「我的货源」展示排序：招募中优先，其次待审核、草稿、暂停、下架、过期、已成交。
+const STATUS_ORDER = { 3: 0, 2: 1, 1: 2, 4: 3, 5: 4, 6: 5, 7: 6 }
+
+// 卡片头文案随货源状态变化：已上架（招募中）展示「自行上架」，未上架与历史货源展示对应状态。
+const FREIGHT_HEAD_TEXTS = {
+  1: '未上架货源（草稿）',
+  2: '未上架货源（待审核）',
+  3: '当前招募中货源（自行上架）',
+  4: '暂停招募货源（已暂停）',
+  5: '已下架货源（已下架）',
+  6: '已过期货源（已过期）',
+  7: '已成交货源（已成交）'
+}
+
+function sortMyFreights(items) {
+  const orderOf = (status) => (STATUS_ORDER[status] != null ? STATUS_ORDER[status] : 9)
+  return (items || []).slice().sort((a, b) => orderOf(a.freightStatus) - orderOf(b.freightStatus))
+}
 
 Page({
   data: {
@@ -79,7 +98,7 @@ Page({
         const items = freightPage.items || []
         const deals = dealPage.items || []
 
-        const recruitFreights = items.filter((f) => f.freightStatus === 3)
+        const recruitFreights = sortMyFreights(items)
 
         const myDealsCount = deals.filter((d) => d.AsShipper === true || d.asShipper === true).length
         const stats = {
@@ -125,16 +144,20 @@ Page({
       })
   },
 
-  // 逐条查询招募中货源详情，补齐区县、规格与装货时间；单条失败回退列表字段。
+  // 逐条查询货源详情，补齐区县、规格与装货时间；单条失败回退列表字段。卡片头按状态映射。
   enrichRecruiting(freights) {
     return freightCard
       .enrichFreightCards(freights, (id) => api.getFreightDetailApi(id, { silent: true }))
-      .then((cards) => cards.map((card) => card.view))
+      .then((cards) => cards.map((card, i) => Object.assign({}, card.view, {
+        headText: FREIGHT_HEAD_TEXTS[freights[i].freightStatus] || '我的货源'
+      })))
   },
 
-  // 招募中货源卡片：路线（城市 + 区县）、规格行、期望运价与装货时间。
+  // 货源卡片：路线（城市 + 区县）、规格行、期望运价与装货时间，头部括号展示实际状态。
   buildRecruitCard(freight, detail) {
-    return freightCard.buildCardView(freight, detail)
+    return Object.assign({}, freightCard.buildCardView(freight, detail), {
+      headText: FREIGHT_HEAD_TEXTS[freight.freightStatus] || '我的货源'
+    })
   },
 
   // 按本人活跃货源逐货源拉取报价，合并为按货源分组的列表。

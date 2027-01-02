@@ -1,12 +1,28 @@
 .page {
-  padding-bottom: 60rpx;
+  /* 底部留白需覆盖吸底操作栏（按钮高 + 间距），避免内容被遮挡 */
+  padding-bottom: calc(200rpx + env(safe-area-inset-bottom));
   min-height: 100vh;
 }
 
 .section-title {
+  display: flex;
+  align-items: center;
   font-size: 30rpx;
   font-weight: 600;
   margin-bottom: 8rpx;
+}
+
+.section-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: #1f6feb;
+  margin-right: 12rpx;
+  flex-shrink: 0;
+}
+
+.section-dot-origin {
+  background: #1f6feb;
 }
 
 .form-row {
@@ -28,13 +44,200 @@
   width: 320rpx;
 }
 
-.submit-area {
-  margin: 24rpx;
+/* 四步向导头部 */
+.wizard-head {
+  background: #ffffff;
+  padding: 24rpx 24rpx 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.wizard-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+
+.wizard-head-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1f1f1f;
+}
+
+.wizard-head-count {
+  font-size: 26rpx;
+  color: #1f6feb;
+  font-weight: 600;
+  margin-left: 4rpx;
+}
+
+.wizard-steps {
+  display: flex;
+  justify-content: space-between;
+}
+
+.wizard-step {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.wizard-step-dot {
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 40rpx;
+  border-radius: 50%;
+  background: #eef1f5;
+  color: #8a919f;
+  font-size: 22rpx;
+  font-weight: 600;
+  margin-bottom: 8rpx;
+}
+
+.wizard-step-name {
+  font-size: 20rpx;
+  color: #8a919f;
+  white-space: nowrap;
+}
+
+.wizard-step.active .wizard-step-dot {
+  background: #1f6feb;
+  color: #ffffff;
+}
+
+.wizard-step.active .wizard-step-name {
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+.wizard-step.done .wizard-step-dot {
+  background: #e8f1ff;
+  color: #1f6feb;
+}
+
+.wizard-step.done .wizard-step-name {
+  color: #1f6feb;
+}
+
+/* 定价模式选择 */
+.pricing-grid {
+  display: flex;
   gap: 16rpx;
 }
 
+.pricing-option {
+  flex: 1;
+  min-width: 0;
+  border: 2rpx solid #e3e8ef;
+  border-radius: 12rpx;
+  padding: 18rpx 10rpx;
+  text-align: center;
+  background: #f7f9fc;
+}
+
+.pricing-option.active {
+  border-color: #1f6feb;
+  background: #e8f1ff;
+}
+
+.pricing-label {
+  font-size: 26rpx;
+  color: #1f2329;
+  font-weight: 600;
+}
+
+.pricing-option.active .pricing-label {
+  color: #1f6feb;
+}
+
+.pricing-desc {
+  font-size: 20rpx;
+  color: #8a919f;
+  margin-top: 8rpx;
+  line-height: 1.4;
+}
+
+.pricing-tip {
+  margin: 20rpx 0 4rpx;
+  padding: 18rpx 24rpx;
+  border-radius: 12rpx;
+  background: #e8f1ff;
+  color: #1f6feb;
+  font-size: 24rpx;
+}
+
+/* 可见范围选择 */
+.visibility-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.visibility-option {
+  flex: 1 1 45%;
+  box-sizing: border-box;
+  border: 2rpx solid #e3e8ef;
+  border-radius: 12rpx;
+  padding: 20rpx 12rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: #1f2329;
+  background: #f7f9fc;
+}
+
+.visibility-option.active {
+  border-color: #1f6feb;
+  background: #e8f1ff;
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+/* 底部步骤操作栏：固定吸底、透明背景（不遮页面内容），与屏幕底部（安全区）留出间距 */
+.submit-area {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom));
+  z-index: 90;
+  padding: 0 24rpx;
+}
+
+.wizard-actions {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.wizard-actions button {
+  margin: 0;
+  padding: 0 16rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 28rpx;
+  border-radius: 12rpx;
+}
+
+.wizard-actions button::after {
+  border: none;
+}
+
+.action-back {
+  width: 160rpx;
+  flex-shrink: 0;
+}
+
+.action-draft {
+  flex: 1;
+}
+
+.action-next {
+  flex: 1.6;
+}
+
+/* 附件 */
 .attachment-grid {
   display: flex;
   flex-wrap: wrap;

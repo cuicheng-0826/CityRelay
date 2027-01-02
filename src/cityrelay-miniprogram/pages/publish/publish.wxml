@@ -1,4 +1,4 @@
-<view class="page has-tabbar">
+<view class="page">
   <!-- 未登录 -->
   <view class="state-box" wx:if="{{!isLoggedIn}}">
     <view class="state-title">登录后发布货源</view>
@@ -7,11 +7,27 @@
   </view>
 
   <block wx:else>
-    <view class="notice-bar notice-info">发布后进入审核流程，审核通过并上架后司机可见；也可保存草稿稍后上架</view>
+    <!-- 四步向导头部 -->
+    <view class="wizard-head">
+      <view class="wizard-head-row">
+        <view class="wizard-head-title">发布新货源</view>
+        <view class="wizard-head-count">（{{step}}/4）</view>
+      </view>
+      <view class="wizard-steps">
+        <view class="wizard-step {{index + 1 < step ? 'done' : ''}} {{index + 1 === step ? 'active' : ''}}" wx:for="{{steps}}" wx:key="key">
+          <view class="wizard-step-dot">{{index + 1 < step ? '✓' : index + 1}}</view>
+          <view class="wizard-step-name">{{item.name}}</view>
+        </view>
+      </view>
+    </view>
 
-    <!-- 分组 1：路线信息 -->
-    <view class="card">
-      <view class="section-title">1. 路线信息</view>
+    <view class="notice-bar notice-info" wx:if="{{step === 1}}">发布后进入审核流程，审核通过并上架后司机可见；也可保存草稿稍后上架</view>
+
+    <!-- 步骤 1：路线信息 -->
+    <view class="card" wx:if="{{step === 1}}">
+      <view class="section-title">
+        <text class="section-dot section-dot-origin"></text>路线信息
+      </view>
       <view class="form-item">
         <label class="form-label form-label-required">起点</label>
         <view class="form-row">
@@ -27,7 +43,7 @@
       </view>
       <view class="form-item">
         <label class="form-label">起点详细地址</label>
-        <input class="form-input" maxlength="200" placeholder="可选，如：白云区物流园" value="{{originAddress}}" bindinput="onOriginAddressInput" />
+        <input class="form-input" maxlength="200" placeholder="可选，如：浦东新区新江湾高科技园区A栋北门" value="{{originAddress}}" bindinput="onOriginAddressInput" />
       </view>
       <view class="form-row">
         <view class="form-item half">
@@ -55,7 +71,7 @@
       </view>
       <view class="form-item">
         <label class="form-label">终点详细地址</label>
-        <input class="form-input" maxlength="200" placeholder="可选，如：长沙县配送中心" value="{{destAddress}}" bindinput="onDestAddressInput" />
+        <input class="form-input" maxlength="200" placeholder="可选，如：萧山区萧山开发区建设三路128号" value="{{destAddress}}" bindinput="onDestAddressInput" />
       </view>
       <view class="form-row">
         <view class="form-item half">
@@ -76,20 +92,19 @@
       </view>
     </view>
 
-    <!-- 分组 2：货物与车型要求 -->
-    <view class="card">
-      <view class="section-title">2. 货物与车型要求</view>
+    <!-- 步骤 2：货物与车型要求 -->
+    <view class="card" wx:if="{{step === 2}}">
+      <view class="section-title">
+        <text class="section-dot"></text>货物与车型要求
+      </view>
       <view class="form-item">
         <label class="form-label form-label-required">货源标题</label>
-        <input class="form-input" maxlength="50" placeholder="如：广州→长沙 普货整车运输" value="{{freightTitle}}" bindinput="onTitleInput" />
+        <input class="form-input" maxlength="50" placeholder="默认根据起点与终点生成，可修改" value="{{freightTitle}}" bindinput="onTitleInput" />
+        <view class="form-hint">默认根据起点与终点自动生成，可自行修改</view>
       </view>
       <view class="form-item">
         <label class="form-label form-label-required">货物名称</label>
-        <input class="form-input" maxlength="50" placeholder="如：日用百货" value="{{cargoName}}" bindinput="onCargoNameInput" />
-      </view>
-      <view class="form-item">
-        <label class="form-label">货物描述与备注</label>
-        <input class="form-input" maxlength="200" placeholder="可选，最多 200 字" value="{{cargoDescription}}" bindinput="onDescriptionInput" />
+        <input class="form-input" maxlength="50" placeholder="如：机械配件" value="{{cargoName}}" bindinput="onCargoNameInput" />
       </view>
       <view class="form-row">
         <view class="form-item half">
@@ -115,18 +130,36 @@
       </view>
       <view class="form-item">
         <label class="form-label">要求车长（米）</label>
-        <input class="form-input" type="digit" placeholder="可选，如：9.6" value="{{requiredVehicleLength}}" bindinput="onRequiredVehicleLengthInput" />
+        <input class="form-input" type="digit" placeholder="可选，如：4.2" value="{{requiredVehicleLength}}" bindinput="onRequiredVehicleLengthInput" />
       </view>
     </view>
 
-    <!-- 分组 3：运费与备注 -->
-    <view class="card">
-      <view class="section-title">3. 运费与备注</view>
+    <!-- 步骤 3：运费与定价模式 -->
+    <view class="card" wx:if="{{step === 3}}">
+      <view class="section-title">
+        <text class="section-dot"></text>运费与定价模式
+      </view>
       <view class="form-item">
+        <label class="form-label form-label-required">定价模式</label>
+        <view class="pricing-grid">
+          <view class="pricing-option {{pricingType === item.value ? 'active' : ''}}" wx:for="{{pricingTypes}}" wx:key="value" data-value="{{item.value}}" bindtap="onPricingTypeChange">
+            <view class="pricing-label">{{item.label}}</view>
+            <view class="pricing-desc">{{item.desc}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="form-item" wx:if="{{pricingType !== 2}}">
         <label class="form-label form-label-required">期望运费（元）</label>
         <input class="form-input" type="digit" placeholder="请输入期望运费" value="{{expectedPrice}}" bindinput="onExpectedPriceInput" />
+        <view class="form-hint">{{pricingType === 1 ? '固定定价：司机按该价格接单，不可议价' : '固定价格可议价：标明期望运费，司机可出价或议价'}}</view>
       </view>
-      <view class="form-hint">可议价：司机可自由报价，期望运费作为参考</view>
+      <view class="pricing-tip" wx:else>司机报价模式：无需填写期望运费，由司机自由报价</view>
+
+      <view class="form-item">
+        <label class="form-label">备注</label>
+        <input class="form-input" maxlength="200" placeholder="可选，如：需防雨防潮大件货物" value="{{cargoDescription}}" bindinput="onDescriptionInput" />
+      </view>
       <view class="form-item">
         <label class="form-label">有效期至</label>
         <picker mode="date" value="{{expiryDate}}" bindchange="onExpiryDateChange">
@@ -135,14 +168,16 @@
       </view>
     </view>
 
-    <!-- 分组 4：可见性与附件 -->
-    <view class="card">
-      <view class="section-title">4. 可见性与附件</view>
+    <!-- 步骤 4：可见性与附件 -->
+    <view class="card" wx:if="{{step === 4}}">
+      <view class="section-title">
+        <text class="section-dot"></text>可见性与附件
+      </view>
       <view class="form-item">
         <label class="form-label form-label-required">可见范围</label>
-        <picker mode="selector" range="{{visibilityTypes}}" value="{{visibilityIndex}}" bindchange="onVisibilityChange">
-          <view class="form-input">{{visibilityTypes[visibilityIndex]}}</view>
-        </picker>
+        <view class="visibility-grid">
+          <view class="visibility-option {{visibilityIndex === index ? 'active' : ''}}" wx:for="{{visibilityTypes}}" wx:key="*this" data-index="{{index}}" bindtap="onVisibilitySelect">{{item}}</view>
+        </view>
       </view>
       <view class="form-item" wx:if="{{visibilityIndex > 0}}">
         <label class="form-label form-label-required">指定司机档案 ID</label>
@@ -151,7 +186,7 @@
       </view>
 
       <view class="form-item">
-        <label class="form-label">货物图片（最多 {{3}} 张）</label>
+        <label class="form-label">货物图片（最多 3 张）</label>
         <view class="attachment-grid">
           <view class="attachment-item" wx:for="{{attachments}}" wx:key="path">
             <image class="attachment-img" src="{{item.path}}" mode="aspectFill" />
@@ -162,11 +197,13 @@
       </view>
     </view>
 
+    <!-- 步骤操作栏 -->
     <view class="submit-area">
-      <button class="btn-plain" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSaveDraft">保存草稿</button>
-      <button class="btn-primary" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSubmit">确认并自行上架</button>
+      <view class="wizard-actions">
+        <button class="btn-plain action-back" wx:if="{{step > 1}}" bindtap="prevStep">上一步</button>
+        <button class="btn-plain action-draft" wx:if="{{step === 4}}" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleSaveDraft">保存草稿</button>
+        <button class="btn-primary action-next" wx:if="{{step < 4}}" bindtap="goNext">保存并下一步</button>
+      </view>
     </view>
   </block>
-
-  <custom-tabbar id="tabbar" active="shipper-home" />
 </view>
