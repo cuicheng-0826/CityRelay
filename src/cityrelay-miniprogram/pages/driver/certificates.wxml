@@ -18,13 +18,15 @@
   <block wx:else>
     <view class="notice-card">
       <sprite-icon name="ic-info-circle" size="30" />
-      <text>{{noticeText}}</text>
+      <text class="notice-text">{{noticeText}}</text>
+      <view class="notice-arrow"></view>
     </view>
 
     <view class="main-card">
       <view class="main-title-row">
         <sprite-icon name="ic-driver-cert" size="36" />
         <text class="main-title">我的证件</text>
+        <text class="main-subtitle">确保信息真实有效，保障接单权益</text>
       </view>
 
       <!-- 三类证件：点击整块进入对应详情 -->
@@ -37,12 +39,17 @@
           <text class="group-status {{item.statusClass}}">{{item.statusText}}</text>
         </view>
         <view class="group-body">
-          <view class="thumb {{item.hasCert ? 'thumb-done' : ''}}">
-            <sprite-icon class="thumb-icon" name="{{item.iconName}}" size="64" />
-            <text class="thumb-text">{{item.hasCert ? '已生成' : '未生成'}}</text>
+          <!-- 已上传：彩色证件卡插图（合并精灵图） -->
+          <view class="cert-card" wx:if="{{item.hasCert}}">
+            <sprite-icon name="{{item.iconName}}" size="144" />
+          </view>
+          <!-- 未上传：虚线 + 号占位 -->
+          <view class="thumb" wx:else>
+            <text class="thumb-plus">+</text>
+            <text class="thumb-text">未上传</text>
           </view>
           <view class="group-fields">
-            <view class="field-row">
+            <view class="field-row field-row-first">
               <text class="field-label">证件姓名：</text>
               <text class="field-value">{{item.nameText}}</text>
             </view>
@@ -55,6 +62,12 @@
               <text class="field-value">{{item.extraText}}</text>
             </view>
           </view>
+          <!-- 已提交：右上角「查看证件」；未上传：「去上传」 -->
+          <view class="group-action" wx:if="{{item.hasCert}}" catchtap="goDetail" data-type="{{item.type}}">
+            <text>查看证件</text>
+            <view class="group-action-arrow"></view>
+          </view>
+          <view class="upload-btn" wx:else catchtap="goDetail" data-type="{{item.type}}">+ 去上传</view>
         </view>
       </view>
 

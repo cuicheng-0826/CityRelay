@@ -76,6 +76,22 @@
   box-shadow: 0 6rpx 18rpx rgba(31, 111, 235, 0.08);
 }
 
+.notice-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.notice-arrow {
+  width: 14rpx;
+  height: 14rpx;
+  border-top: 3rpx solid #9db7e8;
+  border-right: 3rpx solid #9db7e8;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+  margin-right: 4rpx;
+}
+
 .main-card {
   position: relative;
   z-index: 2;
@@ -98,6 +114,12 @@
   font-size: 32rpx;
   font-weight: 700;
   color: #1c2438;
+}
+
+.main-subtitle {
+  font-size: 21rpx;
+  color: #8a919f;
+  margin-left: 4rpx;
 }
 
 .cert-group {
@@ -158,45 +180,94 @@
 }
 
 .group-body {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 24rpx;
+  gap: 20rpx;
 }
 
+/* 已上传：彩色证件卡插图容器（裁剪精灵图上下留白） */
+.cert-card {
+  width: 144rpx;
+  height: 112rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* 未上传：虚线 + 号占位 */
 .thumb {
-  width: 124rpx;
-  height: 128rpx;
-  border: 2rpx dashed #cbd5e1;
-  border-radius: 12rpx;
-  background: #f4f6fa;
+  width: 120rpx;
+  height: 120rpx;
+  margin: 0 12rpx;
+  border: 2rpx dashed #cfd5df;
+  border-radius: 14rpx;
+  background: #f8f9fb;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.thumb-done {
-  border-color: #86efac;
-  background: #f0fdf4;
-}
-
-.thumb-icon {
-  opacity: 0.4;
-}
-
-.thumb-done .thumb-icon {
-  opacity: 1;
+.thumb-plus {
+  font-size: 44rpx;
+  font-weight: 300;
+  line-height: 1;
+  color: #b6bcc8;
 }
 
 .thumb-text {
-  margin-top: 4rpx;
+  margin-top: 8rpx;
   font-size: 20rpx;
-  color: #8a919f;
+  color: #98a0ad;
 }
 
-.thumb-done .thumb-text {
-  color: #0f9d58;
+/* 已提交分组右上角「查看证件 >」 */
+.group-action {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 48rpx;
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  font-size: 22rpx;
+  color: #9098a6;
+  z-index: 2;
+}
+
+.group-action-arrow {
+  width: 10rpx;
+  height: 10rpx;
+  border-top: 2.5rpx solid #a3abb8;
+  border-right: 2.5rpx solid #a3abb8;
+  transform: rotate(45deg);
+  margin-left: 4rpx;
+}
+
+/* 未上传分组右下角「+ 去上传」 */
+.upload-btn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52rpx;
+  padding: 0 22rpx;
+  border: 1rpx solid #d5dae3;
+  border-radius: 26rpx;
+  background: #ffffff;
+  color: #2b3445;
+  font-size: 22rpx;
+  line-height: 1;
+  box-sizing: border-box;
+  z-index: 2;
+  box-shadow: 0 2rpx 8rpx rgba(28, 36, 56, 0.04);
 }
 
 .group-fields {
@@ -209,6 +280,11 @@
   align-items: center;
   font-size: 25rpx;
   line-height: 1.9;
+}
+
+/* 首行右侧预留「查看证件」位置 */
+.field-row-first {
+  padding-right: 156rpx;
 }
 
 .field-label {
@@ -254,29 +330,36 @@
   position: relative;
   height: 108rpx;
   border-radius: 10rpx;
-  background: #eef4ff;
-  border: 1rpx solid #dbe6f8;
+  background: #f7f9ff;
+  border: 1rpx solid #dbe4f7;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
+/* 迷你证件卡：左上标题条 + 多行信息条 */
 .sample-badge {
   position: absolute;
   left: 14rpx;
-  top: 14rpx;
-  width: 54rpx;
-  height: 36rpx;
+  top: 16rpx;
+  width: 40rpx;
+  height: 8rpx;
   border-radius: 4rpx;
-  background: #c7d9f8;
+  background: #b4c4ea;
+  box-shadow: 0 16rpx 0 #d3dcf1, 0 30rpx 0 #dfe6f5, 0 48rpx 0 #d3dcf1;
 }
 
+/* 迷你证件卡：右侧人像 */
 .sample-face {
   position: absolute;
-  right: 16rpx;
-  top: 18rpx;
-  width: 36rpx;
-  height: 46rpx;
-  border-radius: 18rpx 18rpx 6rpx 6rpx;
-  background: #b5cbf2;
+  right: 14rpx;
+  top: 16rpx;
+  width: 46rpx;
+  height: 58rpx;
+  border-radius: 6rpx;
+  background:
+    radial-gradient(circle at 50% 34%, #8ea3c9 0, #8ea3c9 20%, rgba(142, 163, 201, 0) 22%),
+    radial-gradient(ellipse at 50% 92%, #8ea3c9 0, #8ea3c9 36%, rgba(142, 163, 201, 0) 38%),
+    #e3eaf8;
 }
 
 .sample-blur {
@@ -284,9 +367,14 @@
   border-color: #e5e9f0;
 }
 
-.sample-blur .sample-badge,
+.sample-blur .sample-badge {
+  background: #c2c9d6;
+  box-shadow: 0 16rpx 0 #d3d7df, 0 30rpx 0 #d7dbe2, 0 48rpx 0 #d3d7df;
+}
+
 .sample-blur .sample-face {
-  background: #c9d0db;
+  background: #d3d8e1;
+  opacity: 0.85;
 }
 
 .sample-glare::after {

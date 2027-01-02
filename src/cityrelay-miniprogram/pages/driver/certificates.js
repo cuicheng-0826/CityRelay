@@ -5,13 +5,13 @@ const enums = require('../../utils/enums')
 const fmt = require('../../utils/format')
 
 const CERT_DEFS = [
-  { type: 1, label: '身份证', optional: false, extraLabel: '有效期限', icon: 'ic-id-card' },
-  { type: 2, label: '驾驶证', optional: false, extraLabel: '准驾车型', icon: 'ic-driver-license' },
-  { type: 3, label: '从业资格证', optional: true, extraLabel: '从业类别', icon: 'ic-qualification-cert' }
+  { type: 1, label: '身份证', optional: false, extraLabel: '有效期限', icon: 'ic-id-card-color' },
+  { type: 2, label: '驾驶证', optional: false, extraLabel: '准驾车型', icon: 'ic-driver-license-color' },
+  { type: 3, label: '从业资格证', optional: true, extraLabel: '从业类别', icon: 'ic-qualification-cert-color' }
 ]
 
 function statusOf(cert) {
-  if (!cert) return { text: '未生成', cls: 'st-idle' }
+  if (!cert) return { text: '未上传', cls: 'st-idle' }
   const status = cert.certificateStatus
   if (status === 3) return { text: '已认证', cls: 'st-approved' }
   if (status === 2) return { text: '待审核', cls: 'st-pending' }
@@ -26,7 +26,7 @@ Page({
     hasDriver: false,
     driverName: '',
     toggleEnabled: null,
-    noticeText: '您尚未生成任何证件，生成后可提交审核',
+    noticeText: '您尚未上传任何证件，上传后可提交审核',
     certGroups: [],
     hasAnyCert: false
   },
@@ -80,7 +80,7 @@ Page({
             ? (toggle && toggle.manualAuditEnabled === false
                 ? '证件人工审核未启用：提交后将自动审核通过'
                 : '证件需人工审核：提交后请等待审核结果')
-            : '您尚未生成任何证件，生成后可提交审核'
+            : '您尚未上传任何证件，上传后可提交审核'
           this.setData({
             toggleEnabled: toggle ? toggle.manualAuditEnabled : null,
             certGroups: groups,
