@@ -38,7 +38,7 @@
         </view>
         <view class="group-body">
           <view class="thumb {{item.hasCert ? 'thumb-done' : ''}}">
-            <text class="thumb-plus">+</text>
+            <sprite-icon class="thumb-icon" name="{{item.iconName}}" size="64" />
             <text class="thumb-text">{{item.hasCert ? '已生成' : '未生成'}}</text>
           </view>
           <view class="group-fields">

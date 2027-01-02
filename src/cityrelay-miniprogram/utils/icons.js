@@ -9,7 +9,8 @@ const NAMES = [
   'truck', 'truck-active', 'user', 'user-active', 'key', 'key-active', 'handshake', 'handshake-active',
   'wechat', 'ic-workbench', 'ic-driver-file', 'ic-driver-cert', 'ic-vehicle', 'ic-quote', 'ic-deal', 'ic-shield',
   'ic-tag', 'ic-chat', 'ic-handshake-stat', 'ic-switch', 'ic-freight', 'ic-folder', 'ic-lock', 'ic-check-circle',
-  'ic-person-line', 'ic-check-circle-line', 'ic-id-card', 'ic-id-card-white', 'ic-copy', 'ic-info-circle'
+  'ic-person-line', 'ic-check-circle-line', 'ic-id-card', 'ic-id-card-white', 'ic-copy', 'ic-info-circle',
+  'ic-driver-license', 'ic-qualification-cert'
 ]
 
 const POSITIONS = {}

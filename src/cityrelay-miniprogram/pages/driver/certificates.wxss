@@ -181,19 +181,16 @@
   background: #f0fdf4;
 }
 
-.thumb-plus {
-  font-size: 46rpx;
-  font-weight: 300;
-  line-height: 1;
-  color: #94a3b8;
+.thumb-icon {
+  opacity: 0.4;
 }
 
-.thumb-done .thumb-plus {
-  color: #0f9d58;
+.thumb-done .thumb-icon {
+  opacity: 1;
 }
 
 .thumb-text {
-  margin-top: 8rpx;
+  margin-top: 4rpx;
   font-size: 20rpx;
   color: #8a919f;
 }

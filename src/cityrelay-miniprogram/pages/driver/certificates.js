@@ -5,9 +5,9 @@ const enums = require('../../utils/enums')
 const fmt = require('../../utils/format')
 
 const CERT_DEFS = [
-  { type: 1, label: '身份证', optional: false, extraLabel: '有效期限' },
-  { type: 2, label: '驾驶证', optional: false, extraLabel: '准驾车型' },
-  { type: 3, label: '从业资格证', optional: true, extraLabel: '从业类别' }
+  { type: 1, label: '身份证', optional: false, extraLabel: '有效期限', icon: 'ic-id-card' },
+  { type: 2, label: '驾驶证', optional: false, extraLabel: '准驾车型', icon: 'ic-driver-license' },
+  { type: 3, label: '从业资格证', optional: true, extraLabel: '从业类别', icon: 'ic-qualification-cert' }
 ]
 
 function statusOf(cert) {
@@ -62,6 +62,7 @@ Page({
             return {
               type: def.type,
               label: def.label,
+              iconName: def.icon,
               optional: def.optional,
               extraLabel: def.extraLabel,
               hasCert: !!cert,
