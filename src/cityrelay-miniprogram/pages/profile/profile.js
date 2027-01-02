@@ -181,7 +181,7 @@ Page({
             title: '司机接单管理',
             items: hasDriver
               ? [
-                  { key: 'driver-home', text: '司机工作台', path: 'tab:/pages/driver/home' },
+                  { key: 'driver-home', text: '司机工作台', path: '/pages/driver/home' },
                   { key: 'driver-profile', text: '司机档案与审核', path: '/pages/driver/profile' },
                   { key: 'driver-certs', text: '司机证件管理', path: '/pages/driver/certificates' },
                   { key: 'vehicles', text: '车辆绑定与授权', path: '/pages/vehicle/list' },

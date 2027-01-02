@@ -1,4 +1,6 @@
-// 货源大厅：分页浏览可报价货源（需登录），支持起终点省市筛选与卡片内联报价。
+// 货源大厅（司机端 Tab 1 / 未登录可浏览公开货源）：司机身份下顶部展示
+// 司机头部（姓名、编号、车辆摘要、资质核验、接单状态只读）与统计（可看货源 /
+// 已报报价 / 今日撮合成交），并支持快捷筛选 chips（全部 / 匹配车型 / 尽快装货）。
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const role = require('../../utils/role')
@@ -8,6 +10,17 @@ const fmt = require('../../utils/format')
 
 const PAGE_SIZE = 10
 
+function safe(promise) {
+  return promise.catch(() => null)
+}
+
+function todayPrefix() {
+  const d = new Date()
+  const m = d.getMonth() + 1
+  const day = d.getDate()
+  return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day)
+}
+
 Page({
   // 卡片内联报价区点击占位：拦截冒泡，避免触发卡片跳转。
   noop() {},
@@ -15,6 +28,13 @@ Page({
   data: {
     isLoggedIn: false,
     canQuote: false,
+    // 司机视图头部（仅司机身份加载）
+    driverHeader: null,
+    driverStats: { visible: 0, quotes: 0, todayDeals: 0 },
+    // 快捷筛选 chips：all 全部 / vehicle 匹配车型 / loading 尽快装货
+    vehicleChipLabel: '',
+    matchVehicleType: 0,
+    activeChip: 'all',
     viewState: 'loading', // loading / ready / empty / error / unauthenticated
     items: [],
     totalCount: 0,
@@ -52,10 +72,13 @@ Page({
     if (loggedIn) {
       if (canQuote) {
         this.prepareQuoteContext()
+        this.loadDriverView()
+      } else {
+        this.setData({ driverHeader: null, driverStats: { visible: 0, quotes: 0, todayDeals: 0 }, activeChip: 'all', vehicleChipLabel: '' })
       }
       this.refresh()
     } else {
-      this.setData({ viewState: 'unauthenticated' })
+      this.setData({ viewState: 'unauthenticated', driverHeader: null, driverStats: { visible: 0, quotes: 0, todayDeals: 0 } })
     }
   },
 
@@ -75,6 +98,76 @@ Page({
       )
       this.setData({ qualification: qualification, myVehicles: vehicles })
     })
+  },
+
+  // 司机视图头部与统计：全部静默加载，失败仅影响对应区块展示。
+  loadDriverView() {
+    return Promise.all([
+      safe(api.getCurrentDriverApi()),
+      safe(api.getDriverQualificationApi()),
+      safe(api.getMyVehiclesApi(1)),
+      safe(api.getMyQuotationsApi(1, { silent: true })),
+      safe(api.getMyDealsApi(1, { silent: true }))
+    ]).then((results) => {
+      const driver = results[0]
+      const qualification = results[1]
+      const vehiclePage = results[2]
+      const quotationPage = results[3]
+      const dealPage = results[4]
+
+      if (!token.isLoggedIn()) return
+
+      const vehicles = ((vehiclePage && vehiclePage.items) || [])
+      const primaryVehicle = vehicles.find((v) => v.vehicleStatus === 1) || vehicles[0] || null
+      const vehicleSummary = primaryVehicle
+        ? primaryVehicle.plateNumber + ' | ' + enums.labelOf(enums.VehicleTypeLabels, primaryVehicle.vehicleType)
+          + (primaryVehicle.vehicleLength ? ' ' + primaryVehicle.vehicleLength + '米' : '')
+        : '暂未绑定车辆'
+
+      const isQualified = Boolean(qualification && qualification.isQualified)
+      const driverStatus = driver ? driver.driverStatus : 0
+
+      const deals = ((dealPage && dealPage.items) || []).filter(
+        (d) => d.AsShipper === false || d.asShipper === false
+      )
+      const prefix = todayPrefix()
+      const todayDeals = deals.filter((d) => String(d.acceptedAt || '').indexOf(prefix) === 0).length
+
+      // 匹配车型 chip：按本人第一辆启用车辆类型筛选；无启用车辆时不展示。
+      const normalVehicle = vehicles.find((v) => v.vehicleStatus === 1) || null
+
+      this.setData({
+        driverHeader: {
+          driverName: driver ? driver.driverName : '',
+          driverNo: driver ? driver.driverNo : '',
+          vehicleSummary: vehicleSummary,
+          qualificationLabel: isQualified ? '资质核验通过' : '资质待完善',
+          qualificationClass: isQualified ? 'tag-green' : 'tag-orange',
+          acceptLabel: driverStatus === 1 ? '接单状态：可接单' : '接单状态：平台已暂停接单',
+          acceptClass: driverStatus === 1 ? 'tag-green' : 'tag-orange'
+        },
+        driverStats: {
+          visible: this.data.totalCount,
+          quotes: (quotationPage && quotationPage.totalCount) || 0,
+          todayDeals: todayDeals
+        },
+        vehicleChipLabel: normalVehicle
+          ? '匹配车型' + (normalVehicle.vehicleLength ? '(' + normalVehicle.vehicleLength + '米)' : '')
+          : '',
+        matchVehicleType: normalVehicle ? normalVehicle.vehicleType : 0,
+        // 车辆信息变化后原「匹配车型」筛选可能失效，回退全部。
+        activeChip: this.data.activeChip === 'vehicle' && !normalVehicle ? 'all' : this.data.activeChip
+      })
+    })
+  },
+
+  // ===== 快捷筛选 chips =====
+
+  onChipTap(e) {
+    const chip = e.currentTarget.dataset.chip
+    if (chip === this.data.activeChip) return
+    this.setData({ activeChip: chip })
+    this.refresh()
   },
 
   refresh() {
@@ -99,6 +192,10 @@ Page({
           hasMore: items.length < page.totalCount,
           viewState: items.length === 0 ? 'empty' : 'ready'
         })
+        // 司机视图统计「可看货源」随列表口径同步。
+        if (this.data.canQuote && this.data.driverHeader) {
+          this.setData({ 'driverStats.visible': page.totalCount })
+        }
       })
       .catch((err) => {
         if (err && err.status === 401) {
@@ -126,6 +223,13 @@ Page({
     }
     if (this.data.destCityIndex >= 0 && this.data.destCities[this.data.destCityIndex]) {
       query.destinationCityCode = this.data.destCities[this.data.destCityIndex].code
+    }
+    // 快捷筛选 chips（仅司机身份展示）。
+    if (this.data.canQuote && this.data.activeChip === 'vehicle' && this.data.matchVehicleType) {
+      query.requiredVehicleType = this.data.matchVehicleType
+    }
+    if (this.data.canQuote && this.data.activeChip === 'loading') {
+      query.loadingTimeType = 3
     }
     return query
   },

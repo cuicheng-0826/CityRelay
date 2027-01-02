@@ -1,10 +1,10 @@
-// 司机工作台（司机端 Tab 1）：司机头部与接单状态只读、统计、资质自检清单、绑定车辆与推荐货源。
+// 司机工作台（由个人中心「司机接单管理」进入，不承载底部导航）：
+// 司机头部与接单状态只读、统计、资质自检清单与绑定车辆管理。
+// 货源大厅为独立 Tab 页（/pages/index/index），本页不再包含货源大厅区块。
 const api = require('../../utils/api')
 const token = require('../../utils/token')
 const role = require('../../utils/role')
 const enums = require('../../utils/enums')
-const regions = require('../../utils/regions')
-const fmt = require('../../utils/format')
 
 // 资格自检项与维护页映射（后端 DriverQualificationCheckDto.Code）。
 const CHECK_TARGETS = {
@@ -43,8 +43,7 @@ Page({
     stats: { visibleFreights: 0, quotations: '—', todayDeals: 0 },
     checks: [],
     expiringCertificates: [],
-    vehicles: [],
-    recommended: []
+    vehicles: []
   },
 
   onShow() {
@@ -84,20 +83,12 @@ Page({
     wx.navigateTo({ url: '/pages/vehicle/edit' })
   },
 
-  goHall() {
-    wx.redirectTo({ url: '/pages/index/index' })
-  },
-
   goDeals() {
     wx.redirectTo({ url: '/pages/deal/mine' })
   },
 
   goQuotes() {
     wx.redirectTo({ url: '/pages/quote/mine' })
-  },
-
-  goFreightDetail(e) {
-    wx.navigateTo({ url: '/pages/freight/detail?id=' + e.currentTarget.dataset.id })
   },
 
   goCheckTarget(e) {
@@ -112,7 +103,7 @@ Page({
       safe(api.getCurrentDriverApi()),
       safe(api.getDriverQualificationApi()),
       safe(api.getMyVehiclesApi(1)),
-      safe(api.browseFreightsApi({ pageIndex: 1, pageSize: 2 })),
+      safe(api.browseFreightsApi({ pageIndex: 1, pageSize: 1 })),
       safe(api.getMyDealsApi(1)),
       safe(api.getMyQuotationsApi(1, { silent: true }))
     ]).then((results) => {
@@ -177,17 +168,6 @@ Page({
       const prefix = todayPrefix()
       const todayDeals = deals.filter((d) => String(d.acceptedAt || '').indexOf(prefix) === 0).length
 
-      const recommended = ((browsePage && browsePage.items) || []).slice(0, 2).map((f) => ({
-        id: f.id,
-        freightNo: f.freightNo,
-        title: f.freightTitle,
-        cargoName: f.cargoName,
-        route: regions.cityNameOf(f.originCityCode) + ' → ' + regions.cityNameOf(f.destinationCityCode),
-        amountText: fmt.formatAmount(f.expectedPrice, f.currencyCode),
-        loadingTimeLabel: enums.labelOf(enums.LoadingTimeTypeLabels, f.loadingTimeType),
-        isAssignedDriver: f.isAssignedDriver === true
-      }))
-
       const stats = {
         visibleFreights: (browsePage && browsePage.totalCount) || 0,
         quotations: (quotationPage && quotationPage.totalCount) || 0,
@@ -216,7 +196,6 @@ Page({
           loadWeight: v.loadWeight == null ? '-' : v.loadWeight + ' 吨',
           auditLabel: enums.labelOf(enums.VehicleAuditStatusLabels, v.auditStatus)
         })),
-        recommended: recommended,
         viewState: 'ready'
       })
     })

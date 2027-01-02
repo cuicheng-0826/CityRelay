@@ -1,7 +1,4 @@
 {
   "navigationBarTitleText": "司机工作台",
-  "enablePullDownRefresh": true,
-  "usingComponents": {
-    "custom-tabbar": "/components/custom-tabbar/index"
-  }
+  "enablePullDownRefresh": true
 }

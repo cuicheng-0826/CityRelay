@@ -78,7 +78,7 @@ function deleteFileApi(fileId) {
 
 // ===== 货源 =====
 
-// 司机浏览可报价货源（需登录）。
+// 司机浏览可报价货源（需登录）；支持省市级筛选与快捷筛选（装货时间类型、车型要求）。
 function browseFreightsApi(query) {
   const data = {
     pageIndex: (query && query.pageIndex) || 1,
@@ -88,6 +88,8 @@ function browseFreightsApi(query) {
   if (query && query.originCityCode) data.originCityCode = query.originCityCode
   if (query && query.destinationProvinceCode) data.destinationProvinceCode = query.destinationProvinceCode
   if (query && query.destinationCityCode) data.destinationCityCode = query.destinationCityCode
+  if (query && query.loadingTimeType) data.loadingTimeType = query.loadingTimeType
+  if (query && query.requiredVehicleType) data.requiredVehicleType = query.requiredVehicleType
   return request({ path: '/api/freight-browse', data })
 }
 

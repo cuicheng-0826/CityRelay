@@ -1,4 +1,49 @@
 <view class="page has-tabbar">
+  <!-- 司机视图头部（仅司机身份） -->
+  <block wx:if="{{canQuote && driverHeader}}">
+    <view class="driver-hero">
+      <view class="hero-name-row">
+        <view class="avatar">司</view>
+        <view class="hero-identity">
+          <view class="hero-name">{{driverHeader.driverName}}</view>
+          <view class="hero-sub">个人司机 | 司机编号：{{driverHeader.driverNo}}</view>
+        </view>
+      </view>
+      <view class="hero-vehicle">{{driverHeader.vehicleSummary}}</view>
+      <view class="hero-badges">
+        <text class="hero-badge {{driverHeader.qualificationClass}}">{{driverHeader.qualificationLabel}}</text>
+        <text class="hero-badge {{driverHeader.acceptClass}}">{{driverHeader.acceptLabel}}</text>
+      </view>
+    </view>
+
+    <view class="stats-card">
+      <view class="stats-row">
+        <view class="stat-cell">
+          <view class="stat-num">{{driverStats.visible}}</view>
+          <view class="stat-label">可看货源</view>
+        </view>
+        <view class="stat-cell">
+          <view class="stat-num">{{driverStats.quotes}}</view>
+          <view class="stat-label">已报报价</view>
+        </view>
+        <view class="stat-cell">
+          <view class="stat-num">{{driverStats.todayDeals}}</view>
+          <view class="stat-label">今日撮合成交</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 货源大厅区块标题与快捷筛选 -->
+    <view class="hall-header">
+      <text class="hall-title">货源大厅 · 有权查看货源</text>
+      <view class="chip-row">
+        <text class="chip {{activeChip === 'all' ? 'chip-active' : ''}}" data-chip="all" bindtap="onChipTap">全部</text>
+        <text class="chip {{activeChip === 'vehicle' ? 'chip-active' : ''}}" wx:if="{{vehicleChipLabel}}" data-chip="vehicle" bindtap="onChipTap">{{vehicleChipLabel}}</text>
+        <text class="chip {{activeChip === 'loading' ? 'chip-active' : ''}}" data-chip="loading" bindtap="onChipTap">尽快装货</text>
+      </view>
+    </view>
+  </block>
+
   <!-- 筛选栏 -->
   <view class="filter-bar" wx:if="{{isLoggedIn && viewState !== 'unauthenticated'}}">
     <view class="filter-cell">

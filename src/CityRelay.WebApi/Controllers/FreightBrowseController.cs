@@ -1,5 +1,6 @@
 using CityRelay.Application.Freights;
 using CityRelay.Application.Freights.Models;
+using CityRelay.Domain.Enums;
 using CityRelay.WebApi.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 
@@ -26,6 +27,7 @@ public sealed class FreightBrowseController : CityRelayControllerBase
     /// <summary>
     /// 分页浏览可报价货源。
     /// 只返回招募中、审核通过且未过期的货源。
+    /// 支持按装货时间类型与车型要求筛选（小程序货源大厅快捷筛选 chips）。
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<FreightPageDto>> Browse(
@@ -33,6 +35,8 @@ public sealed class FreightBrowseController : CityRelayControllerBase
         [FromQuery] string? originCityCode,
         [FromQuery] string? destinationProvinceCode,
         [FromQuery] string? destinationCityCode,
+        [FromQuery] FreightLoadingTimeType? loadingTimeType,
+        [FromQuery] VehicleType? requiredVehicleType,
         [FromQuery] int pageIndex = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -48,6 +52,8 @@ public sealed class FreightBrowseController : CityRelayControllerBase
                     OriginCityCode = originCityCode,
                     DestinationProvinceCode = destinationProvinceCode,
                     DestinationCityCode = destinationCityCode,
+                    LoadingTimeType = loadingTimeType,
+                    RequiredVehicleType = requiredVehicleType,
                     PageIndex = pageIndex,
                     PageSize = pageSize
                 },

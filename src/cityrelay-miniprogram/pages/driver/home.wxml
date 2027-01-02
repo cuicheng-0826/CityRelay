@@ -1,4 +1,4 @@
-<view class="page has-tabbar">
+<view class="page">
   <!-- 未登录 -->
   <view class="state-box" wx:if="{{!isLoggedIn}}">
     <view class="state-title">登录后进入司机工作台</view>
@@ -64,10 +64,6 @@
 
     <!-- 快捷入口 -->
     <view class="quick-grid">
-      <view class="quick-item" bindtap="goHall">
-        <view class="quick-icon">货</view>
-        <view class="quick-text">货源大厅</view>
-      </view>
       <view class="quick-item" bindtap="goQuotes">
         <view class="quick-icon">报</view>
         <view class="quick-text">我的报价</view>
@@ -120,26 +116,5 @@
         <button class="btn-plain action-btn" size="mini" bindtap="goVehicleList">管理车辆</button>
       </view>
     </view>
-
-    <!-- 推荐货源 -->
-    <view class="card">
-      <view class="section-title">货源大厅 · 有权查看货源</view>
-      <view class="empty-hint" wx:if="{{recommended.length === 0}}">暂无可报价货源</view>
-      <view class="freight-card" wx:for="{{recommended}}" wx:key="id" data-id="{{item.id}}" bindtap="goFreightDetail">
-        <view class="freight-top">
-          <text class="tag tag-green">公开货源 · 招募中</text>
-          <text class="text-hint" wx:if="{{item.isAssignedDriver}}">指定司机优先</text>
-          <text class="text-hint" wx:else>编号：{{item.freightNo}}</text>
-        </view>
-        <view class="route-line">{{item.route}}</view>
-        <view class="kv-row"><text class="kv-label">货物</text><text class="kv-value">{{item.cargoName}}</text></view>
-        <view class="kv-row"><text class="kv-label">装货时间</text><text class="kv-value">{{item.loadingTimeLabel}}</text></view>
-        <view class="kv-row"><text class="kv-label">期望运费</text><text class="kv-value amount">{{item.amountText}}</text></view>
-        <view class="card-link">查看详情与报价 →</view>
-      </view>
-      <button class="btn-plain more-btn" bindtap="goHall">进入货源大厅</button>
-    </view>
   </block>
-
-  <custom-tabbar id="tabbar" active="hall" />
 </view>
