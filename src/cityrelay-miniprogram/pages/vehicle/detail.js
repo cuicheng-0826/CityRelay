@@ -1,5 +1,5 @@
-// 车辆详情：基本信息 + 车辆证件信息（含证件提交/更新弹层）。
-// 底部固定操作：编辑（基本信息维护）与提交审核（新证件提交）。
+// 车辆详情：基本信息 + 车辆证件信息（含车辆送审、证件提交/更新弹层）。
+// 基本信息整卡点击进入编辑页；证件列表下方加号卡打开新证件提交弹层。
 // 降级约束：车辆模型无颜色/VIN 字段、证件号码密文存储不回显、证件图片需鉴权头无法直接预览，均不展示。
 const api = require('../../utils/api')
 const upload = require('../../utils/upload')
@@ -7,6 +7,21 @@ const token = require('../../utils/token')
 const enums = require('../../utils/enums')
 const fmt = require('../../utils/format')
 const { BASE_URL } = require('../../config')
+
+// 车辆审核与证件状态胶囊配色：未提交 / 待审核为琥珀色，已通过绿色，已拒绝 / 已过期红色。
+function auditPillClass(value) {
+  if (value === 3) return 'pill-green'
+  if (value === 4 || value === 5) return 'pill-red'
+  if (value === 1 || value === 2) return 'pill-amber'
+  return 'pill-gray'
+}
+
+// 业务状态胶囊配色：1 正常绿色，2 已禁用红色，3 已注销灰色。
+function statusPillClass(value) {
+  if (value === 1) return 'pill-green'
+  if (value === 2) return 'pill-red'
+  return 'pill-gray'
+}
 
 Page({
   data: {
@@ -22,9 +37,14 @@ Page({
     loadWeight: '',
     statusLabel: '',
     statusValue: 0,
+    statusPillClass: 'pill-gray',
     auditLabel: '',
     auditValue: 0,
+    auditPillClass: 'pill-gray',
     auditRemark: '',
+    rowVersion: '',
+    canSubmitAudit: false,
+    auditSubmitting: false,
     // 证件
     toggleEnabled: null,
     certificates: [],
@@ -67,8 +87,12 @@ Page({
     }
     // 选图面板关闭后 onShow 可能重入：仅首次进入显示整页加载态，避免证件弹层被刷新。
     if (!this._loaded) this.setData({ isLoggedIn: true, loading: true, loadError: false })
+    this.fetchDetail()
+  },
 
-    Promise.all([
+  // 拉取车辆、证件与审核开关并写入页面数据（送审成功后也复用此方法刷新）。
+  fetchDetail() {
+    return Promise.all([
       api.getVehicleDetailApi(this.data.vehicleId),
       api.getVehicleCertificatesApi(this.data.vehicleId).catch(() => null),
       api.getVehicleCertificateToggleApi().catch(() => null)
@@ -85,9 +109,14 @@ Page({
           loadWeight: v.loadWeight == null ? '' : v.loadWeight + ' 吨',
           statusLabel: v.vehicleStatus === 1 ? '正常' : v.vehicleStatus === 2 ? '已禁用' : '已注销',
           statusValue: v.vehicleStatus,
+          statusPillClass: statusPillClass(v.vehicleStatus),
           auditLabel: enums.labelOf(enums.VehicleAuditStatusLabels, v.auditStatus),
           auditValue: v.auditStatus,
+          auditPillClass: auditPillClass(v.auditStatus),
           auditRemark: v.lastAuditRemark || '',
+          rowVersion: v.rowVersion || '',
+          // 与 Web 端口径一致：已注销不可送审，仅未提交（1）或已拒绝（4）可提交审核。
+          canSubmitAudit: v.vehicleStatus !== 3 && (v.auditStatus === 1 || v.auditStatus === 4),
           toggleEnabled: toggle ? toggle.manualAuditEnabled : null,
           certificates: this.mapCertificates(list),
           loading: false
@@ -117,6 +146,7 @@ Page({
         typeLabel: enums.labelOf(enums.VehicleCertificateTypeLabels, c.certificateType),
         statusLabel: enums.labelOf(enums.VehicleCertificateStatusLabels, c.certificateStatus),
         statusValue: c.certificateStatus,
+        pillClass: auditPillClass(c.certificateStatus),
         issueDate: c.issueDate ? fmt.formatDate(c.issueDate) : '-',
         expiryDate: c.expiryDate ? fmt.formatDate(c.expiryDate) : '-',
         auditRemark: c.auditRemark,
@@ -130,7 +160,31 @@ Page({
     wx.navigateTo({ url: '/pages/vehicle/edit?id=' + this.data.vehicleId })
   },
 
-  // 底部「提交审核」：提交新证件（表单弹层）。
+  // 基本信息卡右侧「提交审核」：确认后调用既有车辆送审接口并刷新详情。
+  // 按钮使用 catchtap，避免触发整卡跳转编辑页。
+  submitAudit() {
+    if (this.data.auditSubmitting || !this.data.canSubmitAudit) return
+    wx.showModal({
+      title: '提交审核',
+      content: '确认提交车辆资料审核吗？',
+      success: (res) => {
+        if (!res.confirm) return
+        this.setData({ auditSubmitting: true })
+        api.submitVehicleAuditApi(this.data.vehicleId, this.data.rowVersion)
+          .then(() => this.fetchDetail())
+          .then(() => {
+            wx.showToast({
+              title: this.data.auditValue === 3 ? '已提交，车辆已自动审核通过' : '已提交审核',
+              icon: 'none'
+            })
+          })
+          .catch(() => {})
+          .then(() => this.setData({ auditSubmitting: false }))
+      }
+    })
+  },
+
+  // 证件信息卡「新增车辆证件」卡：提交新证件（表单弹层）。
   openSubmitCert() {
     this.setData({
       showForm: true,

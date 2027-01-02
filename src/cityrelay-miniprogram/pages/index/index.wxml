@@ -38,52 +38,66 @@
       <text class="hall-title">货源大厅 · 有权查看货源</text>
       <view class="chip-row">
         <text class="chip {{activeChip === 'all' ? 'chip-active' : ''}}" data-chip="all" bindtap="onChipTap">全部</text>
-        <text class="chip {{activeChip === 'vehicle' ? 'chip-active' : ''}}" wx:if="{{vehicleChipLabel}}" data-chip="vehicle" bindtap="onChipTap">{{vehicleChipLabel}}</text>
+        <text class="chip {{activeChip === 'vehicle' ? 'chip-active' : 'chip-vehicle'}}" wx:if="{{vehicleChipLabel}}" data-chip="vehicle" bindtap="onChipTap">{{vehicleChipLabel}}</text>
         <text class="chip {{activeChip === 'loading' ? 'chip-active' : ''}}" data-chip="loading" bindtap="onChipTap">尽快装货</text>
       </view>
     </view>
   </block>
 
-  <!-- 筛选栏 -->
+  <!-- 筛选栏：起点 / 终点 省市级联卡片（先选省份再选城市） -->
   <view class="filter-bar" wx:if="{{isLoggedIn && viewState !== 'unauthenticated'}}">
-    <view class="filter-cell">
-      <picker mode="selector" range="{{provinces}}" value="{{originProvinceIndex >= 0 ? originProvinceIndex : 0}}" bindchange="onOriginProvinceChange">
-        <view class="picker-value">
-          <text class="{{originProvinceIndex >= 0 ? '' : 'picker-placeholder'}}">
-            {{originProvinceIndex >= 0 ? provinces[originProvinceIndex] : '起点省份'}}
-          </text>
-          <text class="picker-placeholder">▾</text>
+    <view class="filter-cards">
+      <view class="filter-card">
+        <picker mode="selector" range="{{provinces}}" value="{{originProvinceIndex >= 0 ? originProvinceIndex : 0}}" bindchange="onOriginProvinceChange">
+          <view class="filter-card-head">
+            <view class="filter-pin filter-pin-origin"></view>
+            <text class="filter-label">起点</text>
+            <view class="filter-caret"></view>
+          </view>
+        </picker>
+        <view class="filter-route">
+          <picker class="filter-route-pick" mode="selector" range="{{provinces}}" value="{{originProvinceIndex >= 0 ? originProvinceIndex : 0}}" bindchange="onOriginProvinceChange">
+            <text class="filter-route-text">{{originProvinceIndex >= 0 ? provinces[originProvinceIndex] : '选择省份'}}</text>
+          </picker>
+          <text class="filter-route-dash">-</text>
+          <view class="filter-route-pick" bindtap="openOriginCityModal">
+            <text class="filter-route-text">{{originCityLabel}}</text>
+          </view>
         </view>
-      </picker>
-      <picker mode="selector" range="{{originCities}}" range-key="name" value="{{originCityIndex >= 0 ? originCityIndex : 0}}" bindchange="onOriginCityChange" disabled="{{originProvinceIndex < 0}}">
-        <view class="picker-value city-picker">
-          <text class="{{originCityIndex >= 0 ? '' : 'picker-placeholder'}}">
-            {{originCityIndex >= 0 ? originCities[originCityIndex].name : '起点城市'}}
-          </text>
-          <text class="picker-placeholder">▾</text>
+        <view class="filter-divider"></view>
+        <view class="filter-hint-row">
+          <text class="filter-hint">{{originCityHint}}</text>
+          <text class="filter-clear" wx:if="{{originProvinceIndex >= 0}}" catchtap="clearOriginFilter">清除</text>
         </view>
-      </picker>
-      <view class="filter-clear" wx:if="{{originProvinceIndex >= 0}}" catchtap="clearOriginFilter">清除</view>
-    </view>
+      </view>
 
-    <view class="filter-cell">
-      <picker mode="selector" range="{{provinces}}" value="{{destProvinceIndex >= 0 ? destProvinceIndex : 0}}" bindchange="onDestProvinceChange">
-        <view class="picker-value">
-          <text class="{{destProvinceIndex >= 0 ? '' : 'picker-placeholder'}}">
-            {{destProvinceIndex >= 0 ? provinces[destProvinceIndex] : '终点省份'}}
-          </text>
-          <text class="picker-placeholder">▾</text>
+      <view class="filter-card">
+        <picker mode="selector" range="{{provinces}}" value="{{destProvinceIndex >= 0 ? destProvinceIndex : 0}}" bindchange="onDestProvinceChange">
+          <view class="filter-card-head">
+            <view class="filter-pin filter-pin-dest"></view>
+            <text class="filter-label">终点</text>
+            <view class="filter-caret"></view>
+          </view>
+        </picker>
+        <view class="filter-route">
+          <picker class="filter-route-pick" mode="selector" range="{{provinces}}" value="{{destProvinceIndex >= 0 ? destProvinceIndex : 0}}" bindchange="onDestProvinceChange">
+            <text class="filter-route-text">{{destProvinceIndex >= 0 ? provinces[destProvinceIndex] : '选择省份'}}</text>
+          </picker>
+          <text class="filter-route-dash">-</text>
+          <view class="filter-route-pick" bindtap="openDestCityModal">
+            <text class="filter-route-text">{{destCityLabel}}</text>
+          </view>
         </view>
-      </picker>
-      <picker mode="selector" range="{{destCities}}" range-key="name" value="{{destCityIndex >= 0 ? destCityIndex : 0}}" bindchange="onDestCityChange" disabled="{{destProvinceIndex < 0}}">
-        <view class="picker-value city-picker">
-          <text class="{{destCityIndex >= 0 ? '' : 'picker-placeholder'}}">
-            {{destCityIndex >= 0 ? destCities[destCityIndex].name : '终点城市'}}
-          </text>
-          <text class="picker-placeholder">▾</text>
+        <view class="filter-divider"></view>
+        <view class="filter-hint-row">
+          <text class="filter-hint">{{destCityHint}}</text>
+          <text class="filter-clear" wx:if="{{destProvinceIndex >= 0}}" catchtap="clearDestFilter">清除</text>
         </view>
-      </picker>
-      <view class="filter-clear" wx:if="{{destProvinceIndex >= 0}}" catchtap="clearDestFilter">清除</view>
+      </view>
+    </view>
+    <view class="filter-foot">
+      <text class="filter-foot-hint">选择省份后匹配城市（城市可多选）</text>
+      <text class="filter-foot-clear" wx:if="{{originProvinceIndex >= 0 || destProvinceIndex >= 0}}" catchtap="clearAllFilters">清除筛选</text>
     </view>
   </view>
 
@@ -170,6 +184,28 @@
     <view class="loading-more" wx:if="{{hasMore}}">{{loadingMore ? '正在加载更多…' : '上拉加载更多'}}</view>
     <view class="loading-more" wx:if="{{!hasMore && items.length > 0}}">— 没有更多了 —</view>
   </block>
+
+  <!-- 城市多选弹层（起点 / 终点共用） -->
+  <view class="city-mask" wx:if="{{cityModalVisible}}" catchtap="closeCityModal" catchtouchmove="noop">
+    <view class="city-sheet" catchtap="noop">
+      <view class="city-sheet-head">
+        <text class="city-sheet-title">{{cityModalTitle}}</text>
+        <text class="city-sheet-sub">可多选，已选 {{cityModalSelectedCount}} 个</text>
+      </view>
+      <scroll-view class="city-sheet-list" scroll-y>
+        <view class="city-option {{item.selected ? 'city-option-active' : ''}}" wx:for="{{cityModalOptions}}" wx:key="code" data-index="{{index}}" catchtap="toggleCityOption">
+          <text class="city-option-name">{{item.name}}</text>
+          <view class="city-option-check">
+            <text class="city-option-check-mark" wx:if="{{item.selected}}">✓</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view class="city-sheet-foot">
+        <view class="city-sheet-btn city-sheet-clear" catchtap="clearModalSelection">清空</view>
+        <view class="city-sheet-btn city-sheet-confirm" catchtap="confirmCityModal">{{cityModalConfirmText}}</view>
+      </view>
+    </view>
+  </view>
 
   <custom-tabbar id="tabbar" active="hall" />
 </view>

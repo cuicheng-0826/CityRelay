@@ -229,10 +229,20 @@ function getQuotationHistoryApi(quotationId) {
 // ===== 成交 =====
 
 // 我的成交列表（作为货主或司机参与，分页；dealStatus 可选 1/2/3/4）。
-function getMyDealsApi(pageIndex, dealStatus) {
+// options.silent 为 true 时失败不弹全局提示。
+// 兼容旧调用 getMyDealsApi(pageIndex, { silent: true })：第二参数为对象时视为请求选项，不写入 dealStatus。
+function getMyDealsApi(pageIndex, dealStatus, options) {
+  if (dealStatus && typeof dealStatus === 'object') {
+    options = dealStatus
+    dealStatus = null
+  }
   const data = { pageIndex: pageIndex || 1, pageSize: 10 }
-  if (dealStatus != null) data.dealStatus = dealStatus
-  return request({ path: '/api/deals/mine', data })
+  if (dealStatus != null && dealStatus !== '') data.dealStatus = dealStatus
+  return request({
+    path: '/api/deals/mine',
+    data,
+    silent: !!(options && options.silent)
+  })
 }
 
 function getDealDetailApi(dealId) {
@@ -300,6 +310,15 @@ function createVehicleApi(data) {
 
 function updateVehicleApi(vehicleId, data) {
   return request({ path: '/api/vehicles/' + vehicleId, method: 'PUT', data })
+}
+
+// 提交车辆资料审核（rowVersion 做乐观并发校验；未提交或已拒绝且未注销可送审）。
+function submitVehicleAuditApi(vehicleId, rowVersion) {
+  return request({
+    path: '/api/vehicles/' + vehicleId + '/audit',
+    method: 'POST',
+    data: { rowVersion }
+  })
 }
 
 // ===== 司机证件 =====
@@ -400,6 +419,7 @@ module.exports = {
   getVehicleDetailApi,
   createVehicleApi,
   updateVehicleApi,
+  submitVehicleAuditApi,
   getDriverCertificatesApi,
   createDriverCertificateApi,
   updateDriverCertificateApi,

@@ -21,6 +21,37 @@ function todayPrefix() {
   return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day)
 }
 
+// 城市多选展示文案：未选显示占位，单选显示城市名，多选显示「首城市等N城」（去掉「市」后缀避免卡片截断）。
+function cityLabelOf(cities, codes) {
+  if (!codes || codes.length === 0) return '选择城市'
+  const names = codes
+    .map((code) => {
+      const city = (cities || []).find((item) => item.code === code)
+      return city ? city.name : ''
+    })
+    .filter((name) => name)
+  if (names.length === 0) return '选择城市'
+  if (names.length === 1) return names[0]
+  return names[0].replace(/市$/, '') + '等' + names.length + '城'
+}
+
+function cityHintOf(provinceIndex, codes) {
+  if (provinceIndex < 0) return '先选省份再选城市'
+  if (!codes || codes.length === 0) return '请选择城市（可多选）'
+  return '已选' + codes.length + '个城市，点击修改'
+}
+
+// 与后端列表排序口径一致：指定司机优先、发布时间倒序、主键正序。
+function compareFreight(a, b) {
+  const assignedA = a.isAssignedDriver === true ? 1 : 0
+  const assignedB = b.isAssignedDriver === true ? 1 : 0
+  if (assignedA !== assignedB) return assignedB - assignedA
+  const publishedA = String(a.publishedAt || '')
+  const publishedB = String(b.publishedAt || '')
+  if (publishedA !== publishedB) return publishedA < publishedB ? 1 : -1
+  return (a.id || 0) - (b.id || 0)
+}
+
 Page({
   // 卡片内联报价区点击占位：拦截冒泡，避免触发卡片跳转。
   noop() {},
@@ -41,14 +72,25 @@ Page({
     pageIndex: 1,
     hasMore: false,
     loadingMore: false,
-    // 筛选（省市级联 picker 索引）
+    // 筛选（省市级联；城市支持多选）
     provinces: [],
     originProvinceIndex: -1,
-    originCityIndex: -1,
+    originCityCodes: [],
     originCities: [],
+    originCityLabel: '选择城市',
+    originCityHint: '先选省份再选城市',
     destProvinceIndex: -1,
-    destCityIndex: -1,
+    destCityCodes: [],
     destCities: [],
+    destCityLabel: '选择城市',
+    destCityHint: '先选省份再选城市',
+    // 城市多选弹层
+    cityModalVisible: false,
+    cityModalSide: '',
+    cityModalTitle: '',
+    cityModalOptions: [],
+    cityModalSelectedCount: 0,
+    cityModalConfirmText: '确定',
     // 内联报价
     activeQuoteId: 0,
     myVehicles: [],
@@ -107,7 +149,7 @@ Page({
       safe(api.getDriverQualificationApi()),
       safe(api.getMyVehiclesApi(1)),
       safe(api.getMyQuotationsApi(1, { silent: true })),
-      safe(api.getMyDealsApi(1, { silent: true }))
+      safe(api.getMyDealsApi(1, null, { silent: true }))
     ]).then((results) => {
       const driver = results[0]
       const qualification = results[1]
@@ -171,17 +213,19 @@ Page({
   },
 
   refresh() {
+    this._browseCache = {}
     this.setData({ viewState: 'loading', activeQuoteId: 0 })
     this.loadPage(1, true)
   },
 
   // 加载指定页数据。reset 为 true 时替换列表，否则追加。
   loadPage(pageIndex, reset) {
-    const query = this.buildQuery()
-    query.pageIndex = pageIndex
-    query.pageSize = PAGE_SIZE
+    const combos = this.buildBrowseCombos()
+    const request = combos.length === 1
+      ? this.fetchSinglePage(combos[0], pageIndex)
+      : this.fetchMergedPage(combos, pageIndex)
 
-    return api.browseFreightsApi(query)
+    return request
       .then((page) => {
         const mapped = page.items.map((item) => this.mapItem(item))
         const items = reset ? mapped : this.data.items.concat(mapped)
@@ -210,19 +254,61 @@ Page({
       })
   },
 
-  buildQuery() {
+  fetchSinglePage(query, pageIndex) {
+    return api.browseFreightsApi(Object.assign({}, query, { pageIndex: pageIndex, pageSize: PAGE_SIZE }))
+  },
+
+  // 城市多选：后端每次仅接受单一起点 / 终点城市，按所选城市（两端同时多选时取组合）
+  // 拆分请求；各城市组合互不重叠。为凑满前 pageIndex 页，每个组合取第 1..pageIndex 页
+  // 后按后端排序口径重排、去重并截取当前页，结果页按组合缓存供上拉加载复用。
+  fetchMergedPage(combos, pageIndex) {
+    const cache = this._browseCache || (this._browseCache = {})
+    const tasks = []
+    combos.forEach((combo) => {
+      const key = JSON.stringify(combo)
+      const entry = cache[key] || (cache[key] = { pages: {} })
+      for (let p = 1; p <= pageIndex; p++) {
+        if (entry.pages[p]) continue
+        tasks.push(
+          api.browseFreightsApi(Object.assign({}, combo, { pageIndex: p, pageSize: PAGE_SIZE }))
+            .then((page) => {
+              entry.pages[p] = { items: page.items || [], totalCount: page.totalCount || 0 }
+            })
+        )
+      }
+    })
+    return Promise.all(tasks).then(() => {
+      const seen = {}
+      const merged = []
+      let totalCount = 0
+      combos.forEach((combo) => {
+        const entry = cache[JSON.stringify(combo)]
+        const firstPage = entry.pages[1]
+        totalCount += firstPage ? firstPage.totalCount : 0
+        for (let p = 1; p <= pageIndex; p++) {
+          const page = entry.pages[p]
+          if (!page) continue
+          page.items.forEach((item) => {
+            if (seen[item.id]) return
+            seen[item.id] = true
+            merged.push(item)
+          })
+        }
+      })
+      merged.sort(compareFreight)
+      const start = (pageIndex - 1) * PAGE_SIZE
+      return { items: merged.slice(start, start + PAGE_SIZE), totalCount: totalCount }
+    })
+  },
+
+  // 基础筛选条件（省 + 快捷 chips，不含城市）。
+  buildBaseQuery() {
     const query = {}
     if (this.data.originProvinceIndex >= 0) {
       query.originProvinceCode = regions.ProvinceOptions[this.data.originProvinceIndex].code
     }
-    if (this.data.originCityIndex >= 0 && this.data.originCities[this.data.originCityIndex]) {
-      query.originCityCode = this.data.originCities[this.data.originCityIndex].code
-    }
     if (this.data.destProvinceIndex >= 0) {
       query.destinationProvinceCode = regions.ProvinceOptions[this.data.destProvinceIndex].code
-    }
-    if (this.data.destCityIndex >= 0 && this.data.destCities[this.data.destCityIndex]) {
-      query.destinationCityCode = this.data.destCities[this.data.destCityIndex].code
     }
     // 快捷筛选 chips（仅司机身份展示）。
     if (this.data.canQuote && this.data.activeChip === 'vehicle' && this.data.matchVehicleType) {
@@ -232,6 +318,23 @@ Page({
       query.loadingTimeType = 3
     }
     return query
+  },
+
+  // 按已选起点 / 终点城市组合出单次请求条件；未选城市的一侧仅保留省份条件。
+  buildBrowseCombos() {
+    const base = this.buildBaseQuery()
+    const originCodes = this.data.originCityCodes.length > 0 ? this.data.originCityCodes : [null]
+    const destCodes = this.data.destCityCodes.length > 0 ? this.data.destCityCodes : [null]
+    const combos = []
+    originCodes.forEach((originCode) => {
+      destCodes.forEach((destCode) => {
+        const query = Object.assign({}, base)
+        if (originCode) query.originCityCode = originCode
+        if (destCode) query.destinationCityCode = destCode
+        combos.push(query)
+      })
+    })
+    return combos
   },
 
   mapItem(item) {
@@ -275,17 +378,11 @@ Page({
     const province = regions.ProvinceOptions[index]
     this.setData({
       originProvinceIndex: index,
-      originCityIndex: -1,
-      originCities: regions.CityOptionsByProvince[province.code] || []
+      originCityCodes: [],
+      originCities: regions.CityOptionsByProvince[province.code] || [],
+      originCityLabel: '选择城市',
+      originCityHint: '请选择城市（可多选）'
     })
-    this.refresh()
-  },
-
-  onOriginCityChange(e) {
-    if (this.data.originProvinceIndex < 0) {
-      return
-    }
-    this.setData({ originCityIndex: Number(e.detail.value) })
     this.refresh()
   },
 
@@ -294,27 +391,148 @@ Page({
     const province = regions.ProvinceOptions[index]
     this.setData({
       destProvinceIndex: index,
-      destCityIndex: -1,
-      destCities: regions.CityOptionsByProvince[province.code] || []
+      destCityCodes: [],
+      destCities: regions.CityOptionsByProvince[province.code] || [],
+      destCityLabel: '选择城市',
+      destCityHint: '请选择城市（可多选）'
     })
     this.refresh()
   },
 
-  onDestCityChange(e) {
-    if (this.data.destProvinceIndex < 0) {
+  // 城市多选弹层：起点 / 终点共用，未选省份时先提示选省。
+  openOriginCityModal() {
+    this.openCityModal('origin')
+  },
+
+  openDestCityModal() {
+    this.openCityModal('dest')
+  },
+
+  openCityModal(side) {
+    const provinceIndex = side === 'origin' ? this.data.originProvinceIndex : this.data.destProvinceIndex
+    if (provinceIndex < 0) {
+      wx.showToast({ title: '请先选择省份', icon: 'none' })
       return
     }
-    this.setData({ destCityIndex: Number(e.detail.value) })
+    const cities = side === 'origin' ? this.data.originCities : this.data.destCities
+    const selectedCodes = side === 'origin' ? this.data.originCityCodes : this.data.destCityCodes
+    const options = cities.map((city) => ({
+      code: city.code,
+      name: city.name,
+      selected: selectedCodes.indexOf(city.code) >= 0
+    }))
+    const count = options.filter((item) => item.selected).length
+    this.setData({
+      cityModalVisible: true,
+      cityModalSide: side,
+      cityModalTitle: side === 'origin' ? '选择起点城市' : '选择终点城市',
+      cityModalOptions: options,
+      cityModalSelectedCount: count,
+      cityModalConfirmText: count > 0 ? '确定(' + count + ')' : '确定'
+    })
+  },
+
+  toggleCityOption(e) {
+    const index = Number(e.currentTarget.dataset.index)
+    const options = this.data.cityModalOptions.map((item, i) =>
+      i === index ? { code: item.code, name: item.name, selected: !item.selected } : item
+    )
+    const count = options.filter((item) => item.selected).length
+    this.setData({
+      cityModalOptions: options,
+      cityModalSelectedCount: count,
+      cityModalConfirmText: count > 0 ? '确定(' + count + ')' : '确定'
+    })
+  },
+
+  clearModalSelection() {
+    const options = this.data.cityModalOptions.map((item) => ({
+      code: item.code,
+      name: item.name,
+      selected: false
+    }))
+    this.setData({
+      cityModalOptions: options,
+      cityModalSelectedCount: 0,
+      cityModalConfirmText: '确定'
+    })
+  },
+
+  closeCityModal() {
+    this.setData({
+      cityModalVisible: false,
+      cityModalSide: '',
+      cityModalTitle: '',
+      cityModalOptions: [],
+      cityModalSelectedCount: 0,
+      cityModalConfirmText: '确定'
+    })
+  },
+
+  confirmCityModal() {
+    const side = this.data.cityModalSide
+    const options = this.data.cityModalOptions
+    const cities = side === 'origin' ? this.data.originCities : this.data.destCities
+    const codes = options.filter((item) => item.selected).map((item) => item.code)
+    const patch = {
+      cityModalVisible: false,
+      cityModalSide: '',
+      cityModalTitle: '',
+      cityModalOptions: [],
+      cityModalSelectedCount: 0,
+      cityModalConfirmText: '确定'
+    }
+    const label = cityLabelOf(cities, codes)
+    const hint = cityHintOf(side === 'origin' ? this.data.originProvinceIndex : this.data.destProvinceIndex, codes)
+    if (side === 'origin') {
+      patch.originCityCodes = codes
+      patch.originCityLabel = label
+      patch.originCityHint = hint
+    } else {
+      patch.destCityCodes = codes
+      patch.destCityLabel = label
+      patch.destCityHint = hint
+    }
+    this.setData(patch)
     this.refresh()
   },
 
   clearOriginFilter() {
-    this.setData({ originProvinceIndex: -1, originCityIndex: -1, originCities: [] })
+    this.setData({
+      originProvinceIndex: -1,
+      originCityCodes: [],
+      originCities: [],
+      originCityLabel: '选择城市',
+      originCityHint: '先选省份再选城市'
+    })
     this.refresh()
   },
 
   clearDestFilter() {
-    this.setData({ destProvinceIndex: -1, destCityIndex: -1, destCities: [] })
+    this.setData({
+      destProvinceIndex: -1,
+      destCityCodes: [],
+      destCities: [],
+      destCityLabel: '选择城市',
+      destCityHint: '先选省份再选城市'
+    })
+    this.refresh()
+  },
+
+  // 清空起点与终点筛选，恢复全部货源列表。
+  clearAllFilters() {
+    this.setData({
+      originProvinceIndex: -1,
+      originCityCodes: [],
+      originCities: [],
+      originCityLabel: '选择城市',
+      originCityHint: '先选省份再选城市',
+      destProvinceIndex: -1,
+      destCityCodes: [],
+      destCities: [],
+      destCityLabel: '选择城市',
+      destCityHint: '先选省份再选城市'
+    })
     this.refresh()
   },
 

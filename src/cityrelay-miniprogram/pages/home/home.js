@@ -18,10 +18,10 @@ Page({
   onShow() {
     const loggedIn = token.isLoggedIn()
     if (loggedIn) {
-      // 已登录用户访问首页：进入当前身份对应端首页。
+      // 已登录用户访问首页：司机进入货源大厅，货主进入发货工作台。
       const driverAvailable = role.getDriverAvailable()
       const target = role.getRole() === 'driver' && driverAvailable !== false
-        ? '/pages/driver/home'
+        ? '/pages/index/index'
         : '/pages/shipper/home'
       wx.redirectTo({ url: target })
       return

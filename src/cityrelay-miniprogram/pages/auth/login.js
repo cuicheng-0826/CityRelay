@@ -81,7 +81,8 @@ Page({
     app.resetDriverCache()
 
     const activeRole = role.applyAfterLogin()
-    const homePath = activeRole === 'driver' ? '/pages/driver/home' : '/pages/shipper/home'
+    // 司机登录后默认进入货源大厅；货主进入发货工作台。
+    const homePath = activeRole === 'driver' ? '/pages/index/index' : '/pages/shipper/home'
 
     if (this.redirectTo) {
       wx.redirectTo({ url: this.redirectTo })

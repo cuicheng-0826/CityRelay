@@ -124,50 +124,273 @@
   color: #4a5568;
   background: #ffffff;
   border: 1rpx solid #e2e8f2;
-  border-radius: 28rpx;
-  padding: 10rpx 24rpx;
+  border-radius: 30rpx;
+  padding: 12rpx 30rpx;
+  line-height: 1.4;
 }
 
-.chip-active {
+/* 匹配车型 chip 未选中时为浅蓝描边，与设计图一致。 */
+.chip-vehicle {
   color: #1f6feb;
+  border-color: #9cc2ff;
+  background: #f2f7ff;
+}
+
+/* 选中态：品牌蓝实心胶囊 + 白字。 */
+.chip-active {
+  color: #ffffff;
   border-color: #1f6feb;
-  background: #eaf2ff;
+  background: #1f6feb;
   font-weight: 600;
 }
 
-/* 筛选栏 */
+/* 筛选栏：起点 / 终点省市级联卡片 */
 .filter-bar {
-  display: flex;
-  background: #ffffff;
-  padding: 20rpx 24rpx;
-  gap: 16rpx;
+  padding: 20rpx 24rpx 0;
 }
 
-.filter-cell {
+.filter-cards {
+  display: flex;
+  gap: 18rpx;
+}
+
+.filter-card {
   flex: 1;
-  display: flex;
-  flex-direction: column;
+  min-width: 0;
+  background: #ffffff;
+  border: 1rpx solid #e6ebf3;
+  border-radius: 16rpx;
+  padding: 18rpx 20rpx 14rpx;
+  box-sizing: border-box;
 }
 
-.picker-value {
-  background: #f5f7fa;
-  border-radius: 10rpx;
-  padding: 14rpx 20rpx;
+.filter-card-head {
+  display: flex;
+  align-items: center;
+}
+
+.filter-pin {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  margin-right: 10rpx;
+  flex-shrink: 0;
+}
+
+.filter-pin-origin {
+  background: #22c55e;
+}
+
+.filter-pin-dest {
+  background: #f97316;
+}
+
+.filter-label {
   font-size: 26rpx;
+  color: #4a5568;
+  font-weight: 600;
+}
+
+.filter-caret {
+  margin-left: auto;
+  width: 0;
+  height: 0;
+  border-left: 9rpx solid transparent;
+  border-right: 9rpx solid transparent;
+  border-top: 10rpx solid #8a919f;
+}
+
+.filter-route {
+  display: flex;
+  align-items: center;
+  margin-top: 10rpx;
+}
+
+.filter-route-pick {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.filter-route-text {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 700;
   color: #1f2329;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filter-route-dash {
+  margin: 0 10rpx;
+  font-size: 28rpx;
+  color: #1f2329;
+  flex-shrink: 0;
+}
+
+.filter-divider {
+  height: 1rpx;
+  background: #eef1f6;
+  margin: 14rpx 0 10rpx;
+}
+
+.filter-hint-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.picker-placeholder {
-  color: #8a919f;
+.filter-hint {
+  font-size: 22rpx;
+  color: #9aa3b2;
 }
 
 .filter-clear {
   font-size: 22rpx;
   color: #1f6feb;
-  padding: 8rpx 0 0 8rpx;
+  padding-left: 12rpx;
+  flex-shrink: 0;
+}
+
+.filter-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14rpx;
+  padding: 0 4rpx;
+}
+
+.filter-foot-hint {
+  font-size: 22rpx;
+  color: #9aa3b2;
+}
+
+.filter-foot-clear {
+  font-size: 22rpx;
+  color: #1f6feb;
+}
+
+/* 城市多选弹层 */
+.city-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 900;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.city-sheet {
+  background: #ffffff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 28rpx 28rpx 36rpx;
+  box-sizing: border-box;
+}
+
+.city-sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.city-sheet-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1c2438;
+}
+
+.city-sheet-sub {
+  font-size: 22rpx;
+  color: #7a869a;
+}
+
+.city-sheet-list {
+  max-height: 620rpx;
+  height: 620rpx;
+}
+
+.city-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 20rpx;
+  margin-bottom: 12rpx;
+  border-radius: 12rpx;
+  background: #f5f7fa;
+  border: 1rpx solid #eef1f6;
+}
+
+.city-option-active {
+  background: #eaf2ff;
+  border-color: #9cc2ff;
+}
+
+.city-option-name {
+  font-size: 28rpx;
+  color: #1f2329;
+}
+
+.city-option-active .city-option-name {
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+.city-option-check {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  border: 2rpx solid #c6cfdd;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.city-option-active .city-option-check {
+  background: #1f6feb;
+  border-color: #1f6feb;
+}
+
+.city-option-check-mark {
+  font-size: 24rpx;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.city-sheet-foot {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 22rpx;
+}
+
+.city-sheet-btn {
+  flex: 1;
+  height: 80rpx;
+  line-height: 80rpx;
+  text-align: center;
+  border-radius: 40rpx;
+  font-size: 28rpx;
+}
+
+.city-sheet-clear {
+  color: #4a5568;
+  background: #f5f7fa;
+  border: 1rpx solid #e2e8f2;
+  flex: 0 0 200rpx;
+}
+
+.city-sheet-confirm {
+  color: #ffffff;
+  background: #1f6feb;
+  font-weight: 600;
 }
 
 /* 统计条 */
